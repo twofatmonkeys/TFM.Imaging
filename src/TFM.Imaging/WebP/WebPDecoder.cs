@@ -217,7 +217,7 @@ internal static class WebPDecoder
                 }
             }
 
-            return new DecodedImage(ImageFormat.WebP, canvasWidth, canvasHeight, ColourModel.Rgb, 8, rgb, alpha, exif: exif);
+            return new DecodedImage(ImageFormat.WebP, canvasWidth, canvasHeight, ColourModel.Rgb, 8, rgb, alpha, resolution: ResolutionOf(exif), exif: exif);
         }
         catch
         {
@@ -258,7 +258,7 @@ internal static class WebPDecoder
                 }
             }
 
-            return new DecodedImage(ImageFormat.WebP, width, height, ColourModel.Rgb, 8, rgb, alpha, exif: exif);
+            return new DecodedImage(ImageFormat.WebP, width, height, ColourModel.Rgb, 8, rgb, alpha, resolution: ResolutionOf(exif), exif: exif);
         }
         catch
         {
@@ -272,6 +272,12 @@ internal static class WebPDecoder
     /// Decodes a 'VP8 ' bitstream into packed RGB rows, top row first. This is the single point
     /// where the lossy decoder plugs in: <c>Vp8Decoder.DecodeRgb(vp8, rgb)</c>.
     /// </summary>
+    /// <summary>
+    /// WebP has no resolution field of its own; the only source is an EXIF chunk.
+    /// </summary>
+    internal static Resolution ResolutionOf(ExifData? exif) =>
+        exif is not null && exif.TryGetResolution(out var resolution) ? resolution : Resolution.Unknown;
+
     private static void DecodeLossyRgb(ReadOnlySpan<byte> vp8, Span<byte> rgb) =>
         Lossy.Vp8Decoder.DecodeRgb(vp8, rgb);
 

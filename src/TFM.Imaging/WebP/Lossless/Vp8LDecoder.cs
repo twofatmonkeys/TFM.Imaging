@@ -760,7 +760,7 @@ internal ref struct Vp8LDecoder
                 alpha = null;
             }
 
-            return new DecodedImage(ImageFormat.WebP, width, height, ColourModel.Rgb, 8, rgb, alpha, exif: exif);
+            return new DecodedImage(ImageFormat.WebP, width, height, ColourModel.Rgb, 8, rgb, alpha, resolution: WebPDecoder.ResolutionOf(exif), exif: exif);
         }
         catch
         {
@@ -851,7 +851,8 @@ internal ref struct Vp8LDecoder
             if (needsAlpha)
                 alpha = IndexedAlpha(output, width, height, stride, depth, palette);
 
-            return new DecodedImage(ImageFormat.WebP, width, height, ColourModel.Indexed, depth, pixels, alpha, paletteRgb, key, exif: exif);
+            return new DecodedImage(ImageFormat.WebP, width, height, ColourModel.Indexed, depth, pixels, alpha, paletteRgb, key,
+                resolution: WebPDecoder.ResolutionOf(exif), exif: exif);
         }
         catch
         {

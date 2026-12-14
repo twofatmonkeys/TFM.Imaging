@@ -133,6 +133,24 @@ public class WebPTests
         Assert.Equal(ImagingErrorKind.Corrupt, error.Kind);
     }
 
+    [Theory]
+    [InlineData("vp8x_exif.webp")]
+    [InlineData("vp8x_exif_prefixed.webp")]
+    [InlineData("anim_crafted_offset_exif.webp")]
+    public void Resolution_ComesFromTheExifChunk(string file)
+    {
+        // WebP has no resolution field of its own, so EXIF's XResolution and YResolution are it.
+        using var image = ImageDecoder.Decode(Fixtures.Load(Folder, file));
+        Assert.Equal(new Resolution(72, 72, ResolutionUnit.PixelsPerInch), image.Resolution);
+    }
+
+    [Fact]
+    public void Resolution_IsUnknownWithoutExif()
+    {
+        using var image = ImageDecoder.Decode(Fixtures.Load(Folder, "lossy_simple.webp"));
+        Assert.False(image.Resolution.IsKnown);
+    }
+
     [Fact]
     public void Lossy_WithoutAlpha_IsRgbWithNoAlphaPlane()
     {

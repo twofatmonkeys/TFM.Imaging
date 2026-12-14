@@ -164,34 +164,13 @@ internal static class JpegReader
         // them with an APP14 Adobe segment. Without that segment the samples are not inverted.
         bool inverted = components == 4 && adobe;
 
-        var resolution = jfifResolution.IsKnown ? jfifResolution : ExifResolution(exif) ?? jfifResolution;
+        var resolution = jfifResolution.IsKnown ? jfifResolution
+            : exif is not null && exif.TryGetResolution(out var fromExif) ? fromExif
+            : jfifResolution;
 
         var encoded = new EncodedImage(EncodedImageKind.Jpeg, data, inverted);
         return new DecodedImage(ImageFormat.Jpeg, width, height, colour, 8, pixels: null,
             encoded: encoded, resolution: resolution, exif: exif);
-    }
-
-    /// <summary>The XResolution, YResolution and ResolutionUnit of the primary EXIF directory.</summary>
-    internal static Resolution? ExifResolution(ExifData? exif)
-    {
-        if (exif is null)
-            return null;
-
-        var x = exif.Find(0x011A, ExifDirectory.Primary);
-        var y = exif.Find(0x011B, ExifDirectory.Primary);
-        if (x is null || y is null || x.Numbers.Count == 0 || y.Numbers.Count == 0 || x.Numbers[0] <= 0 || y.Numbers[0] <= 0)
-            return null;
-
-        var unitEntry = exif.Find(0x0128, ExifDirectory.Primary);
-        double unit = unitEntry is { Numbers.Count: > 0 } ? unitEntry.Numbers[0] : 2;
-        var resolutionUnit = unit switch
-        {
-            3 => ResolutionUnit.PixelsPerCentimetre,
-            1 => ResolutionUnit.AspectRatio,
-            _ => ResolutionUnit.PixelsPerInch
-        };
-
-        return new Resolution(x.Numbers[0], y.Numbers[0], resolutionUnit);
     }
 
     private static string DescribeFrame(byte marker) => marker switch

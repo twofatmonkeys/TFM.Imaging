@@ -132,6 +132,32 @@ public sealed class ExifData : IReadOnlyList<ExifEntry>
     }
 
     /// <summary>
+    /// The resolution the primary directory declares (XResolution, YResolution and
+    /// ResolutionUnit, which defaults to inches as the specification says). Returns
+    /// <see langword="false"/> when either resolution is missing or not positive.
+    /// </summary>
+    public bool TryGetResolution(out Resolution resolution)
+    {
+        resolution = Resolution.Unknown;
+        var x = Find(0x011A, ExifDirectory.Primary);
+        var y = Find(0x011B, ExifDirectory.Primary);
+        if (x is null || y is null || x.Numbers.Count == 0 || y.Numbers.Count == 0 || x.Numbers[0] <= 0 || y.Numbers[0] <= 0)
+            return false;
+
+        var unitEntry = Find(0x0128, ExifDirectory.Primary);
+        double unit = unitEntry is { Numbers.Count: > 0 } ? unitEntry.Numbers[0] : 2;
+        var resolutionUnit = unit switch
+        {
+            3 => ResolutionUnit.PixelsPerCentimetre,
+            1 => ResolutionUnit.AspectRatio,
+            _ => ResolutionUnit.PixelsPerInch
+        };
+
+        resolution = new Resolution(x.Numbers[0], y.Numbers[0], resolutionUnit);
+        return true;
+    }
+
+    /// <summary>
     /// The GPS position as signed decimal degrees (south and west negative), combining each
     /// degrees, minutes and seconds triple with its hemisphere reference.
     /// </summary>
