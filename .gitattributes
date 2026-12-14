@@ -11,7 +11,16 @@
 *.targets text
 *.slnx    text
 
+# Image fixtures and test data: never line-ending converted or text diffed.
 *.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.tif binary
+*.tiff binary
+*.webp binary
+*.vp8 binary
+*.gz binary
 *.ico binary
 *.pfx binary
 *.snk binary
