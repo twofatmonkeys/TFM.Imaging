@@ -44,6 +44,10 @@ public class RobustnessTests
 
     private static byte[] Mutate(byte[] original, Random random)
     {
+        // An empty file has nothing to flip or truncate; decoding it as it is still has to fail cleanly.
+        if (original.Length == 0)
+            return original;
+
         switch (random.Next(4))
         {
             case 0:
