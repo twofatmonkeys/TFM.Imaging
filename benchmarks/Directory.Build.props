@@ -1,0 +1,16 @@
+<Project>
+
+  <!-- Chain up to the repo root props for the shared language and repository settings. Benchmarks
+       are never packed, and one target framework is enough to measure. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <OutputType>Exe</OutputType>
+    <!-- BenchmarkDotNet needs full optimisation and no debugger attached; Release is enforced at run time. -->
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+</Project>

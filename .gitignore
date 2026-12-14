@@ -36,3 +36,7 @@ appsettings.*.local.json
 # Python bytecode from the fixture generators
 __pycache__/
 *.pyc
+
+# Benchmark corpus and results, generated on demand
+benchmarks/corpus/out/
+BenchmarkDotNet.Artifacts/

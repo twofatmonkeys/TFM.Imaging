@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Measures TFM.Imaging against SixLabors.ImageSharp on the corpus from
+    ..\corpus\generate_corpus.py. ImageSharp is referenced here only, for comparison; it is never
+    a dependency of the TFM.Imaging package.
+  -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TFM.Imaging\TFM.Imaging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+    <!-- 3.1.12 is the version TFM.Scryber.Core ships, so it is the "before" being replaced. From
+         3.2 the package fails the build without a Six Labors licence key. -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+  </ItemGroup>
+
+</Project>
