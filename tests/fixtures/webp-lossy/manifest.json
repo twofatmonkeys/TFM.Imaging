@@ -1,0 +1,2271 @@
+[
+  {
+    "file": "combined_simple_segments_partitions.vp8",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 136,
+    "expected": "expected/combined_simple_segments_partitions.rgb.gz",
+    "sha256": "b0fb78845e713c532fba32605036295b038fa7b3f824e5ca0ce8b546f44d8fee",
+    "source": "photo_128x136_q75_m4, simple filter, segment deltas and 4 partitions together",
+    "features": {
+      "filter": "simple",
+      "filterLevel": 32,
+      "sharpness": 4,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "delta",
+      "partitions": 4,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        4
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 40,
+      "i4Macroblocks": 32,
+      "i16Modes": [
+        0,
+        1,
+        2
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "corrupt_bad_profile.vp8",
+    "outcome": "corrupt",
+    "source": "profile 5"
+  },
+  {
+    "file": "corrupt_bad_start_code.vp8",
+    "outcome": "corrupt",
+    "source": "start code 9d 01 2b"
+  },
+  {
+    "file": "corrupt_first_partition_too_long.vp8",
+    "outcome": "corrupt",
+    "source": "first partition length past the end of the data"
+  },
+  {
+    "file": "corrupt_first_partition_truncated.vp8",
+    "outcome": "corrupt",
+    "source": "first partition cut to a third, token data kept"
+  },
+  {
+    "file": "corrupt_last_partition_empty.vp8",
+    "outcome": "corrupt",
+    "source": "partition 0 size covers all token data, last partition empty"
+  },
+  {
+    "file": "corrupt_not_shown.vp8",
+    "outcome": "corrupt",
+    "source": "frame tag show_frame bit clear"
+  },
+  {
+    "file": "corrupt_partition_sizes_truncated.vp8",
+    "outcome": "corrupt",
+    "source": "8 partitions declared, 5 bytes of sizes"
+  },
+  {
+    "file": "corrupt_tokens_one_byte.vp8",
+    "outcome": "corrupt",
+    "source": "token partition of a single byte"
+  },
+  {
+    "file": "corrupt_tokens_truncated.vp8",
+    "outcome": "corrupt",
+    "source": "token partition cut at two thirds of the data"
+  },
+  {
+    "file": "corrupt_truncated_header.vp8",
+    "outcome": "corrupt",
+    "source": "frame header cut at 9 bytes"
+  },
+  {
+    "file": "corrupt_zero_height.vp8",
+    "outcome": "corrupt",
+    "source": "height 0"
+  },
+  {
+    "file": "corrupt_zero_width.vp8",
+    "outcome": "corrupt",
+    "source": "width 0"
+  },
+  {
+    "file": "detail_33x31_q75_m5.vp8",
+    "outcome": "decoded",
+    "width": 33,
+    "height": 31,
+    "expected": "expected/detail_33x31_q75_m5.rgb.gz",
+    "sha256": "6d08a5fe373b1b3fb1b0c5eb960e6c291505972a28a98a34d069be34578023f9",
+    "source": "Pillow quality=75 method=5",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 10,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 32,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 1,
+      "i4Macroblocks": 5,
+      "i16Modes": [
+        0
+      ],
+      "i4Modes": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "file": "detail_96x64_q30_m3.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/detail_96x64_q30_m3.rgb.gz",
+    "sha256": "7c8e928954a3b32dc8de68a05749c355df611eeaf293d8bcea034f17131463d0",
+    "source": "Pillow quality=30 method=3",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 22,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 64,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 10,
+      "i4Macroblocks": 14,
+      "i16Modes": [
+        0,
+        2
+      ],
+      "i4Modes": [
+        0,
+        1,
+        4,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "detail_96x64_q75_m6.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/detail_96x64_q75_m6.rgb.gz",
+    "sha256": "07a702266712086a1d2226b3864c73b441d3a7a915b9e3aa90e13492436fce68",
+    "source": "Pillow quality=75 method=6",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 10,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 33,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 24,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "file": "detail_96x64_q95_m4.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/detail_96x64_q95_m4.rgb.gz",
+    "sha256": "0de93efddb01471467df3cbab2462d17d7a7a3fa56c495b71fd0ba20af948b8d",
+    "source": "Pillow quality=95 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 2,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 5,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 24,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "file": "detail_9x130_q75_m1.vp8",
+    "outcome": "decoded",
+    "width": 9,
+    "height": 130,
+    "expected": "expected/detail_9x130_q75_m1.rgb.gz",
+    "sha256": "f91e94826c979234f91a743f973c743e5c515f419f471fb0ac9156b399cdef95",
+    "source": "Pillow quality=75 method=1",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 10,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 34,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 9,
+      "i4Macroblocks": 0,
+      "i16Modes": [
+        2,
+        3
+      ],
+      "i4Modes": [],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "filter_deltas_normal.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/filter_deltas_normal.rgb.gz",
+    "sha256": "c80708f018c51daec658af26f336c6dd47193b685882243b3deb9727f9e3183a",
+    "source": "photo_64x48_q75_m4, loop filter deltas for intra and B_PRED",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 63,
+      "sharpness": 0,
+      "loopFilterDeltas": true,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "filter_deltas_simple_clamped.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/filter_deltas_simple_clamped.rgb.gz",
+    "sha256": "9d09da0fe425e146ff8b7684e7cadf7fdec8ab6f1fa0354513640152f245a91f",
+    "source": "detail_96x64_q75_m6, simple filter, deltas pushing levels past 63 and below 0",
+    "features": {
+      "filter": "simple",
+      "filterLevel": 60,
+      "sharpness": 0,
+      "loopFilterDeltas": true,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 33,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 24,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "file": "filter_normal_level10_sharp5.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/filter_normal_level10_sharp5.rgb.gz",
+    "sha256": "15bf8a7b8a221c001a3dcc66ad4278e0db4d8909b53ae7c1f29032d712a5cf38",
+    "source": "detail_96x64_q30_m3, low level (no high edge variance threshold)",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 10,
+      "sharpness": 5,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 64,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 10,
+      "i4Macroblocks": 14,
+      "i16Modes": [
+        0,
+        2
+      ],
+      "i4Modes": [
+        0,
+        1,
+        4,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "filter_normal_level50_sharp3.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/filter_normal_level50_sharp3.rgb.gz",
+    "sha256": "602d3135b60a2194292e3023f1e191d0c682580f054a57f7c9611e5f6b011c6e",
+    "source": "photo_64x48_q75_m4, sharpness 3",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 50,
+      "sharpness": 3,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "filter_normal_level63_sharp7.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/filter_normal_level63_sharp7.rgb.gz",
+    "sha256": "9d09da0fe425e146ff8b7684e7cadf7fdec8ab6f1fa0354513640152f245a91f",
+    "source": "detail_96x64_q75_m6, sharpness 7",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 63,
+      "sharpness": 7,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 33,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 24,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "file": "filter_off.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/filter_off.rgb.gz",
+    "sha256": "78bf5953eb80e8252bb68dcb64123b868f962e207a482dc39d37fae1cfb9c865",
+    "source": "photo_64x48_q30_m2, loop filter off",
+    "features": {
+      "filter": "none",
+      "filterLevel": 0,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 68,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "filter_simple_level20.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/filter_simple_level20.rgb.gz",
+    "sha256": "fc86564621f38a0a463c0d36b4cb7a7b761d73f11483b27e4de20265b0b017df",
+    "source": "photo_64x48_q75_m4, simple filter",
+    "features": {
+      "filter": "simple",
+      "filterLevel": 20,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "filter_simple_level40_sharp6.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/filter_simple_level40_sharp6.rgb.gz",
+    "sha256": "d57e0261e1c0bd11aa73c3ddff3427002d123602ccc1a4612efa47f8a38370ba",
+    "source": "detail_96x64_q75_m6, simple filter, sharpness 6",
+    "features": {
+      "filter": "simple",
+      "filterLevel": 40,
+      "sharpness": 6,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 33,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 24,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "file": "filter_simple_level63_sharp2.vp8",
+    "outcome": "decoded",
+    "width": 80,
+    "height": 48,
+    "expected": "expected/filter_simple_level63_sharp2.rgb.gz",
+    "sha256": "9579ef10f83ad11f31f8d6e34b5b23ad07658c86510715d3e31fd5ca580d8eac",
+    "source": "flat_80x48_q75_m4, simple filter, sharpness 2",
+    "features": {
+      "filter": "simple",
+      "filterLevel": 63,
+      "sharpness": 2,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        0
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 13,
+      "i4Macroblocks": 2,
+      "i16Modes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "flat_160x96_q30_m0.vp8",
+    "outcome": "decoded",
+    "width": 160,
+    "height": 96,
+    "expected": "expected/flat_160x96_q30_m0.rgb.gz",
+    "sha256": "41b13e675282d53a5f0774ce9691002d5f08660d07ba68d4099d21002eac7b86",
+    "source": "Pillow quality=30 method=0",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 24,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 68,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        -2
+      ],
+      "skipProbability": true,
+      "skippedI16": 31,
+      "skippedI4": 0,
+      "i16Macroblocks": 60,
+      "i4Macroblocks": 0,
+      "i16Modes": [
+        0,
+        2,
+        3
+      ],
+      "i4Modes": [],
+      "uvModes": [
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "file": "flat_80x48_q100_m1.vp8",
+    "outcome": "decoded",
+    "width": 80,
+    "height": 48,
+    "expected": "expected/flat_80x48_q100_m1.rgb.gz",
+    "sha256": "3271803c34b8e97f03238ca0ec3e08b994888b0bc096e3b29694ebad7b1499e6",
+    "source": "Pillow quality=100 method=1",
+    "features": {
+      "filter": "none",
+      "filterLevel": 0,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 0,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        0
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 15,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        9
+      ],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "flat_80x48_q5_m6.vp8",
+    "outcome": "decoded",
+    "width": 80,
+    "height": 48,
+    "expected": "expected/flat_80x48_q5_m6.rgb.gz",
+    "sha256": "58059cc1ee9f7c0275f48c890a3c9beb3d5e7b6949e154711ac4b8bf54bd0e6d",
+    "source": "Pillow quality=5 method=6",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 50,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 102,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        0
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 12,
+      "i4Macroblocks": 3,
+      "i16Modes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        4
+      ],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "flat_80x48_q75_m4.vp8",
+    "outcome": "decoded",
+    "width": 80,
+    "height": 48,
+    "expected": "expected/flat_80x48_q75_m4.rgb.gz",
+    "sha256": "96e4ead924a645442dfedf201f53217a0362d0f17e45eafde9e688b5daceff34",
+    "source": "Pillow quality=75 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 11,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        0
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 13,
+      "i4Macroblocks": 2,
+      "i16Modes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "flat_96x80_q90_m0.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 80,
+    "expected": "expected/flat_96x80_q90_m0.rgb.gz",
+    "sha256": "da77549d693b902e369312f90070198dea35cd3323ac7a84ca4765530cf4b91b",
+    "source": "Pillow quality=90 method=0",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 4,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 12,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        -1
+      ],
+      "skipProbability": true,
+      "skippedI16": 0,
+      "skippedI4": 11,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 30,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "file": "partitions_2.vp8",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 136,
+    "expected": "expected/partitions_2.rgb.gz",
+    "sha256": "a3a2007a3a36879cf3731bff06c58b323e7ec2cccb9d11dd0e863c6e9ec6f7a7",
+    "source": "photo_128x136_q75_m4, 2 token partitions",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 44,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 2,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        4
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 40,
+      "i4Macroblocks": 32,
+      "i16Modes": [
+        0,
+        1,
+        2
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "partitions_4.vp8",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 136,
+    "expected": "expected/partitions_4.rgb.gz",
+    "sha256": "a3a2007a3a36879cf3731bff06c58b323e7ec2cccb9d11dd0e863c6e9ec6f7a7",
+    "source": "photo_128x136_q75_m4, 4 token partitions",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 44,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 4,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        4
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 40,
+      "i4Macroblocks": 32,
+      "i16Modes": [
+        0,
+        1,
+        2
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "partitions_8.vp8",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 136,
+    "expected": "expected/partitions_8.rgb.gz",
+    "sha256": "a3a2007a3a36879cf3731bff06c58b323e7ec2cccb9d11dd0e863c6e9ec6f7a7",
+    "source": "photo_128x136_q75_m4, 8 token partitions",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 44,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 8,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        4
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 40,
+      "i4Macroblocks": 32,
+      "i16Modes": [
+        0,
+        1,
+        2
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "partitions_8_two_rows.vp8",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 9,
+    "expected": "expected/partitions_8_two_rows.rgb.gz",
+    "sha256": "dc4eba6934403df2cf680a9352a7cb28c7f1c41b8848e20195b7ecc1cccc0a49",
+    "source": "photo_17x9_q75_m4, 8 token partitions, most never used",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 11,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 8,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 2,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        6
+      ],
+      "uvModes": [
+        0,
+        3
+      ]
+    }
+  },
+  {
+    "file": "photo_128x136_q75_m4.vp8",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 136,
+    "expected": "expected/photo_128x136_q75_m4.rgb.gz",
+    "sha256": "a3a2007a3a36879cf3731bff06c58b323e7ec2cccb9d11dd0e863c6e9ec6f7a7",
+    "source": "Pillow quality=75 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 44,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        4
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 40,
+      "i4Macroblocks": 32,
+      "i16Modes": [
+        0,
+        1,
+        2
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "photo_16x16_q75_m4.vp8",
+    "outcome": "decoded",
+    "width": 16,
+    "height": 16,
+    "expected": "expected/photo_16x16_q75_m4.rgb.gz",
+    "sha256": "92050b10054c5c9cb6595e12c96b89250518f4bfbb42d5a255c453ccd6ab8ac1",
+    "source": "Pillow quality=75 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 8,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 26,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 1,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2
+      ],
+      "uvModes": [
+        0
+      ]
+    }
+  },
+  {
+    "file": "photo_17x9_q75_m4.vp8",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 9,
+    "expected": "expected/photo_17x9_q75_m4.rgb.gz",
+    "sha256": "dc4eba6934403df2cf680a9352a7cb28c7f1c41b8848e20195b7ecc1cccc0a49",
+    "source": "Pillow quality=75 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 11,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 2,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        6
+      ],
+      "uvModes": [
+        0,
+        3
+      ]
+    }
+  },
+  {
+    "file": "photo_1x1_q75_m4.vp8",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "expected": "expected/photo_1x1_q75_m4.rgb.gz",
+    "sha256": "37a96c7cacbb7ddef2f42a0c2b4171eab0e1e9ec67c2029a98b67924fd2556bd",
+    "source": "Pillow quality=75 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 8,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 26,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        3
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 1,
+      "i4Macroblocks": 0,
+      "i16Modes": [
+        0
+      ],
+      "i4Modes": [],
+      "uvModes": [
+        0
+      ]
+    }
+  },
+  {
+    "file": "photo_255x17_q75_m2.vp8",
+    "outcome": "decoded",
+    "width": 255,
+    "height": 17,
+    "expected": "expected/photo_255x17_q75_m2.rgb.gz",
+    "sha256": "57741619d9566c678f70e4789d35d88fb7c2be612f3ca10db651d9070c1def6e",
+    "source": "Pillow quality=75 method=2",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 11,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 17,
+      "i4Macroblocks": 15,
+      "i16Modes": [
+        1,
+        3
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "photo_2x2_q30_m4.vp8",
+    "outcome": "decoded",
+    "width": 2,
+    "height": 2,
+    "expected": "expected/photo_2x2_q30_m4.rgb.gz",
+    "sha256": "9e2bc1037cbf012559186444ab262c812e8f02e015fa2d8bdedd2850c2079a6b",
+    "source": "Pillow quality=30 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 16,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 52,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        4
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 1,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1
+      ],
+      "uvModes": [
+        0
+      ]
+    }
+  },
+  {
+    "file": "photo_3x5_q95_m4.vp8",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 5,
+    "expected": "expected/photo_3x5_q95_m4.rgb.gz",
+    "sha256": "55fdc0b7f27b6329131ad6c69ab7b76a962e349ae076c21bebadceca9074ec84",
+    "source": "Pillow quality=95 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 2,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 4,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 1,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1
+      ],
+      "uvModes": [
+        3
+      ]
+    }
+  },
+  {
+    "file": "photo_64x48_q100_m5.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/photo_64x48_q100_m5.rgb.gz",
+    "sha256": "351879b24a8655daf7fcd728942e601a2c439c027f94acc34c58ffb88e0e1cdd",
+    "source": "Pillow quality=100 method=5",
+    "features": {
+      "filter": "none",
+      "filterLevel": 0,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 0,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "photo_64x48_q30_m2.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/photo_64x48_q30_m2.rgb.gz",
+    "sha256": "636ad37fae257ec49a8995bf86606c2283151f593ae664a4a6173401159f44dd",
+    "source": "Pillow quality=30 method=2",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 24,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 68,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "photo_64x48_q5_m0.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/photo_64x48_q5_m0.rgb.gz",
+    "sha256": "44e1c9db62e167f29949193dfa2aed6f382d8737f5f961c5dff29db25b62c2a6",
+    "source": "Pillow quality=5 method=0",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 50,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 102,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 12,
+      "i4Macroblocks": 0,
+      "i16Modes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "i4Modes": [],
+      "uvModes": [
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "file": "photo_64x48_q75_m1.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/photo_64x48_q75_m1.rgb.gz",
+    "sha256": "f3df0a91bd1a7d54661d49dc0fc70d96b7136417e91c8f9d15019355dab03df0",
+    "source": "Pillow quality=75 method=1",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 11,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 11,
+      "i4Macroblocks": 1,
+      "i16Modes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "i4Modes": [
+        0,
+        1,
+        6
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "photo_64x48_q75_m3.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/photo_64x48_q75_m3.rgb.gz",
+    "sha256": "808d1efc528199be41dbc462a426899a5ca7f8f4ab1f11ba8ae4c2700ff5445f",
+    "source": "Pillow quality=75 method=3",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 63,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "photo_64x48_q75_m4.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/photo_64x48_q75_m4.rgb.gz",
+    "sha256": "85cdb88598d6f8f4fc9f3fdf8542b271e8b5d0564c3bc6636e1d3ed50c3d5a12",
+    "source": "Pillow quality=75 method=4",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 63,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "photo_64x48_q95_m6.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/photo_64x48_q95_m6.rgb.gz",
+    "sha256": "77ad379fa19272ac7ed22fb2545ec94524625fac413f1e162fa2c08bcf363b84",
+    "source": "Pillow quality=95 method=6",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 2,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 6,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "quant_deltas.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/quant_deltas.rgb.gz",
+    "sha256": "6a61c3388d1c0260a5036bcde2b8e4b3d7add7f52b6c7e643651fadc1d2dc5eb",
+    "source": "photo_64x48_q75_m4, every quantiser delta set",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 63,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        7,
+        -5,
+        8,
+        -15,
+        15
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "quant_extremes.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/quant_extremes.rgb.gz",
+    "sha256": "9ceaf272e995dfaa39a67794f10853fc55c5f81cb550e5039c685a527a4d79f6",
+    "source": "photo_64x48_q5_m0, quantiser index 127 with clipped deltas",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 50,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 127,
+      "quantizerDeltas": [
+        15,
+        15,
+        -15,
+        15,
+        -15
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 12,
+      "i4Macroblocks": 0,
+      "i16Modes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "i4Modes": [],
+      "uvModes": [
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "file": "quant_zero.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/quant_zero.rgb.gz",
+    "sha256": "bcc5c8321aa0606e884c50bb4469dc06fbd758a525dc89f95cbecb74b9aec308",
+    "source": "photo_64x48_q100_m5, quantiser index 0 with clipped deltas",
+    "features": {
+      "filter": "none",
+      "filterLevel": 0,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 0,
+      "quantizerDeltas": [
+        -15,
+        -15,
+        -15,
+        -15,
+        -15
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "segments_absolute.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/segments_absolute.rgb.gz",
+    "sha256": "2e56534e82ad23e09ecccab5ffe34af9d6c1e9e37809a39c6c516de35fbc7797",
+    "source": "photo_64x48_q75_m4, absolute segment quantisers and filter levels",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 63,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "segments_delta.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "expected": "expected/segments_delta.rgb.gz",
+    "sha256": "9d5fbab90671c06e112b38b39cee7de35fa503717cde52bd699e77839836d541",
+    "source": "detail_96x64_q75_m6, segment quantiser and filter deltas",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 10,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "delta",
+      "partitions": 1,
+      "quantizer": 33,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 24,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "uvModes": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "file": "segments_map_probs.vp8",
+    "outcome": "decoded",
+    "width": 80,
+    "height": 48,
+    "expected": "expected/segments_map_probs.rgb.gz",
+    "sha256": "96e4ead924a645442dfedf201f53217a0362d0f17e45eafde9e688b5daceff34",
+    "source": "flat_80x48_q75_m4, segment map with other tree probabilities",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 11,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        0
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 13,
+      "i4Macroblocks": 2,
+      "i16Modes": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        2,
+        3
+      ]
+    }
+  },
+  {
+    "file": "segments_off.vp8",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "expected": "expected/segments_off.rgb.gz",
+    "sha256": "5f39ae9536927a02230ddb01af05328f6e566390f690a442b7d000d83900bf6b",
+    "source": "photo_64x48_q75_m4, segmentation off",
+    "features": {
+      "filter": "normal",
+      "filterLevel": 63,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": false,
+      "segmentMap": false,
+      "segmentData": "none",
+      "partitions": 1,
+      "quantizer": 36,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        6
+      ],
+      "skipProbability": false,
+      "skippedI16": 0,
+      "skippedI4": 0,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 12,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1,
+        2
+      ]
+    }
+  },
+  {
+    "file": "skip_partitions_simple.vp8",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 80,
+    "expected": "expected/skip_partitions_simple.rgb.gz",
+    "sha256": "bc49a45879f0c06d58c2eb5276d910b7793fd95f9e01a15c3312f3207743c8ce",
+    "source": "flat_96x80_q90_m0, skipped B_PRED macroblocks, simple filter, 2 partitions",
+    "features": {
+      "filter": "simple",
+      "filterLevel": 30,
+      "sharpness": 0,
+      "loopFilterDeltas": false,
+      "segmentation": true,
+      "segmentMap": true,
+      "segmentData": "absolute",
+      "partitions": 2,
+      "quantizer": 12,
+      "quantizerDeltas": [
+        0,
+        0,
+        0,
+        -2,
+        -1
+      ],
+      "skipProbability": true,
+      "skippedI16": 0,
+      "skippedI4": 11,
+      "i16Macroblocks": 0,
+      "i4Macroblocks": 30,
+      "i16Modes": [],
+      "i4Modes": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        9
+      ],
+      "uvModes": [
+        0,
+        1
+      ]
+    }
+  },
+  {
+    "file": "unsupported_inter_frame.vp8",
+    "outcome": "unsupported",
+    "source": "frame tag marks an inter frame"
+  }
+]
