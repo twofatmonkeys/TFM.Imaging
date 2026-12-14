@@ -1,0 +1,954 @@
+[
+  {
+    "file": "bad_deflate.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "be_grey16_deflate_predictor.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "be_grey16_whiteiszero_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "be_planar_cmyk_packbits.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Cmyk",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "cmykSha256": "fdd0a564aa70a5ff06de95ca72fae55e26ebe2a52b3ade01d958a62c0fa007b0"
+  },
+  {
+    "file": "be_rgb16_lzw_predictor.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "be_rgb_none_strips.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "be_rgba16_associated_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "0bd2d3e286a44b654bdec9350ec7da3a01108454c3c84456524683076f77e430"
+  },
+  {
+    "file": "bigtiff_be_grey_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "bigtiff_rgb_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "bilevel_whiteiszero_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "803f9e850d4bfbc81a8f0999430d5a1890fb9396070abf3308f9d354874d57c6"
+  },
+  {
+    "file": "ccitt_8bit.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "ccitt_g3_1d.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": 0,
+      "blackIs1": true,
+      "encodedByteAlign": false,
+      "endOfLine": true
+    },
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_g3_1d_fill_whiteiszero.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": 0,
+      "blackIs1": false,
+      "encodedByteAlign": true,
+      "endOfLine": true
+    },
+    "rgbaSha256": "00b6b0d88bbacb53d2b71164948b80c1794e48851826cdafd08dc20a001a6d00",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_g3_2d.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": 4,
+      "blackIs1": true,
+      "encodedByteAlign": false,
+      "endOfLine": true
+    },
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_g3_2d_fill.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": 4,
+      "blackIs1": true,
+      "encodedByteAlign": true,
+      "endOfLine": true
+    },
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_g3_2d_fill_strips.tif",
+    "outcome": "decoded",
+    "width": 2800,
+    "height": 90,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe"
+  },
+  {
+    "file": "ccitt_g4.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": -1,
+      "blackIs1": true,
+      "encodedByteAlign": false,
+      "endOfLine": false
+    },
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_g4_fillorder2.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": -1,
+      "blackIs1": true,
+      "encodedByteAlign": false,
+      "endOfLine": false
+    },
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_g4_one_tile.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": -1,
+      "blackIs1": true,
+      "encodedByteAlign": false,
+      "endOfLine": false
+    },
+    "rgbaSha256": "01103d06acc738d735cbea913074f40a47ce08433cef1d70700ff02a40ad6999",
+    "width": 64,
+    "height": 40
+  },
+  {
+    "file": "ccitt_g4_strips.tif",
+    "outcome": "decoded",
+    "width": 2800,
+    "height": 90,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe"
+  },
+  {
+    "file": "ccitt_g4_strips_bad_code.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "ccitt_g4_strips_truncated.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "ccitt_g4_strips_whiteiszero_fillorder2.tif",
+    "outcome": "decoded",
+    "width": 2800,
+    "height": 90,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "00b6b0d88bbacb53d2b71164948b80c1794e48851826cdafd08dc20a001a6d00"
+  },
+  {
+    "file": "ccitt_g4_tiles.tif",
+    "outcome": "decoded",
+    "width": 100,
+    "height": 40,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "e2df5867c6d2dc8467211f861f55a531ad19e91352feab010667b25d06316b6b"
+  },
+  {
+    "file": "ccitt_g4_whiteiszero.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": -1,
+      "blackIs1": false,
+      "encodedByteAlign": false,
+      "endOfLine": false
+    },
+    "rgbaSha256": "00b6b0d88bbacb53d2b71164948b80c1794e48851826cdafd08dc20a001a6d00",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_mh.tif",
+    "outcome": "encoded",
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "ccitt": {
+      "k": 0,
+      "blackIs1": true,
+      "encodedByteAlign": true,
+      "endOfLine": false
+    },
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe",
+    "width": 2800,
+    "height": 90
+  },
+  {
+    "file": "ccitt_mh_strips.tif",
+    "outcome": "decoded",
+    "width": 2800,
+    "height": 90,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "0e042a46eda1399a0a0f8f9e37f4eaad6564fe06c188993e52492df48d0c54fe"
+  },
+  {
+    "file": "cielab.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "cmyk16_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Cmyk",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "cmykSha256": "fdd0a564aa70a5ff06de95ca72fae55e26ebe2a52b3ade01d958a62c0fa007b0"
+  },
+  {
+    "file": "directory_outside.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "exif.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f",
+    "resolution": [
+      200,
+      200,
+      "PixelsPerInch"
+    ],
+    "exif": {
+      "Make": "Acme",
+      "Model": "TiffScan 200",
+      "DateTimeOriginal": "2024:03:15 10:30:00",
+      "ISOSpeedRatings": 200
+    }
+  },
+  {
+    "file": "fillorder2_bilevel_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "803f9e850d4bfbc81a8f0999430d5a1890fb9396070abf3308f9d354874d57c6"
+  },
+  {
+    "file": "fillorder2_grey_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "float32.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "grey16_lzw_predictor.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "grey2_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 2,
+    "hasAlpha": false,
+    "rgbaSha256": "7910e0d60750053b102c19799800690c7422ed1e4a1e052a29c86f46e21cc808"
+  },
+  {
+    "file": "grey4_packbits.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 4,
+    "hasAlpha": false,
+    "rgbaSha256": "a6bd4cf0c296e528179b716f091cb06f37d420cd17abd551fd23db0bcc10601e"
+  },
+  {
+    "file": "grey4_whiteiszero_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 4,
+    "hasAlpha": false,
+    "rgbaSha256": "a6bd4cf0c296e528179b716f091cb06f37d420cd17abd551fd23db0bcc10601e"
+  },
+  {
+    "file": "grey8_whiteiszero.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "grey_alpha_associated_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "e7214d1d4750368b0834b4f0fb92a71e1a03d35b4bb18a815391d792e1eba8f7"
+  },
+  {
+    "file": "huge_dimensions.tif",
+    "outcome": "limit"
+  },
+  {
+    "file": "huge_tile.tif",
+    "outcome": "limit"
+  },
+  {
+    "file": "inkset_not_cmyk.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "jpeg2000_compression.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "jpeg_compression.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "missing_bytecounts_lzw.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "missing_photometric.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "missing_width.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "mixed_depths.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "no_bytecounts_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "old_jpeg_compression.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "old_style_lzw.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "palette16.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "palette1_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Indexed",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "cf3a740fab152682e5633fbe90711d6e6929ef644829d6f429a5c4312a6a4ae9"
+  },
+  {
+    "file": "palette2_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Indexed",
+    "bitsPerComponent": 2,
+    "hasAlpha": false,
+    "rgbaSha256": "f3225e55770d9f3c2f428a5371522f2313e7235bbf23bec0df265cb659a3524c"
+  },
+  {
+    "file": "palette4_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "hasAlpha": false,
+    "rgbaSha256": "2176e844ceb6c8f2e109e9cab9a6ce0d86ae66bde3060b32dea12f23b153219f"
+  },
+  {
+    "file": "palette8_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "9bdfa83ed3721a63b8be58662d126975ad9ecde17d5d8a80990f79f8974d55e2"
+  },
+  {
+    "file": "palette_without_colormap.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "pil_bilevel_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "803f9e850d4bfbc81a8f0999430d5a1890fb9396070abf3308f9d354874d57c6"
+  },
+  {
+    "file": "pil_bilevel_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "803f9e850d4bfbc81a8f0999430d5a1890fb9396070abf3308f9d354874d57c6"
+  },
+  {
+    "file": "pil_bilevel_packbits.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "803f9e850d4bfbc81a8f0999430d5a1890fb9396070abf3308f9d354874d57c6"
+  },
+  {
+    "file": "pil_cmyk_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Cmyk",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "cmykSha256": "fdd0a564aa70a5ff06de95ca72fae55e26ebe2a52b3ade01d958a62c0fa007b0"
+  },
+  {
+    "file": "pil_grey16_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "pil_grey_alpha_packbits.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "8dd77b8603da7ff0b43fabad373d2b7ddc38cfcbeb08feade3842329bcc8bb74"
+  },
+  {
+    "file": "pil_grey_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "pil_palette8_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "ff29592526724f1013773ed9b82391c70b0125939afa316026b8ea97617ff4a5"
+  },
+  {
+    "file": "pil_rgb_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "pil_rgb_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "pil_rgb_lzw_predictor_strips.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "pil_rgb_none_300dpi.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72",
+    "resolution": [
+      300,
+      300,
+      "PixelsPerInch"
+    ]
+  },
+  {
+    "file": "pil_rgb_packbits.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "pil_rgba_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "82e885549724c71832d9d4117f0b45f24455229a67a1a7c63b44d4f4c99b2c57"
+  },
+  {
+    "file": "pil_rgba_opaque_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "planar_rgb_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "planar_rgb_unspecified_alpha.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "82e885549724c71832d9d4117f0b45f24455229a67a1a7c63b44d4f4c99b2c57"
+  },
+  {
+    "file": "planar_rgba_deflate_predictor.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "82e885549724c71832d9d4117f0b45f24455229a67a1a7c63b44d4f4c99b2c57"
+  },
+  {
+    "file": "predictor_4bit.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "predictor_float.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "resolution_aspect_ratio.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f",
+    "resolution": [
+      2,
+      1,
+      "AspectRatio"
+    ]
+  },
+  {
+    "file": "resolution_centimetre.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f",
+    "resolution": [
+      118.11,
+      118.12,
+      "PixelsPerCentimetre"
+    ]
+  },
+  {
+    "file": "rgb16_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "rgb8_deflate_predictor.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "rgb8_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "rgb8_lzw_large.tif",
+    "outcome": "decoded",
+    "width": 300,
+    "height": 200,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "6b1e781f0a51011319da4890e36c4528668609201a44f2f2d10824e27c6926d6"
+  },
+  {
+    "file": "rgb_4bit.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "rgb_unspecified_extra.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "rgb_unspecified_then_alpha.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "82e885549724c71832d9d4117f0b45f24455229a67a1a7c63b44d4f4c99b2c57"
+  },
+  {
+    "file": "rgba_associated_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "0bd2d3e286a44b654bdec9350ec7da3a01108454c3c84456524683076f77e430"
+  },
+  {
+    "file": "rowsperstrip_max.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "short_deflate.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "short_lzw.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "short_packbits.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "short_uncompressed.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "signed16.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "strip_offset_outside.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "strip_past_end.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "tiles_bilevel_packbits.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 1,
+    "hasAlpha": false,
+    "rgbaSha256": "803f9e850d4bfbc81a8f0999430d5a1890fb9396070abf3308f9d354874d57c6"
+  },
+  {
+    "file": "tiles_grey4_odd_width.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 4,
+    "hasAlpha": false,
+    "rgbaSha256": "a6bd4cf0c296e528179b716f091cb06f37d420cd17abd551fd23db0bcc10601e"
+  },
+  {
+    "file": "tiles_grey_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Grey",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "b39422c0b31ce6d85f276c4bb23740ffcaa9c81b9dbd07ac8a9bef3d1668696f"
+  },
+  {
+    "file": "tiles_planar_rgba_lzw.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": true,
+    "rgbaSha256": "82e885549724c71832d9d4117f0b45f24455229a67a1a7c63b44d4f4c99b2c57"
+  },
+  {
+    "file": "tiles_rgb16_lzw_predictor.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "tiles_rgb_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "98608a2bf9154b5457d90c52e23ba53200588ffaaec196d61c4f93d28f200f72"
+  },
+  {
+    "file": "too_few_offsets.tif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "ycbcr_deflate.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "2e22edb73196b8ec2daa29c9d2f808fd23cf4f69ece90f0881b4e6903d300d83"
+  },
+  {
+    "file": "ycbcr_none.tif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "hasAlpha": false,
+    "rgbaSha256": "2e22edb73196b8ec2daa29c9d2f808fd23cf4f69ece90f0881b4e6903d300d83"
+  },
+  {
+    "file": "ycbcr_subsampled.tif",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "zero_rowsperstrip.tif",
+    "outcome": "corrupt"
+  }
+]
