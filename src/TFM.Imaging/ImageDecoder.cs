@@ -1,6 +1,7 @@
 using TFM.Imaging.Jpeg;
 using TFM.Imaging.Png;
 using TFM.Imaging.WebP;
+using TFM.Imaging.Tiff;
 
 namespace TFM.Imaging;
 
@@ -59,6 +60,7 @@ public static class ImageDecoder
             ImageFormat.Png => PngDecoder.Decode(data, options),
             ImageFormat.Gif => Gif.GifDecoder.Decode(data, options),
             ImageFormat.WebP => WebPDecoder.Decode(data, options),
+            ImageFormat.Tiff => TiffDecoder.Decode(data, options),
             ImageFormat.Unknown => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format."),
             _ => throw ImagingException.Unsupported(format, $"{format} decoding is not available in this version.")
         };
