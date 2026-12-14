@@ -1,5 +1,5 @@
 // Tables from libwebp src/dec/tree_dec.c, quant_dec.c and vp8_dec.c, which take them from RFC 6386.
-// Copyright 2010 Google Inc. BSD-3-Clause, see LICENCE-libwebp.txt in this folder.
+// Copyright 2010 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
 namespace TFM.Imaging.WebP.Lossy;
 

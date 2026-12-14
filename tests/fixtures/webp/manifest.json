@@ -1,0 +1,705 @@
+[
+  {
+    "file": "alph_filter0_lossless.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter0_lossless.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 84,
+      "width": 64,
+      "height": 48,
+      "compression": 1,
+      "filter": 0,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "alph_filter0_raw.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter0_raw.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 3073,
+      "width": 64,
+      "height": 48,
+      "compression": 0,
+      "filter": 0,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "alph_filter1_lossless.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter1_lossless.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 81,
+      "width": 64,
+      "height": 48,
+      "compression": 1,
+      "filter": 1,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "alph_filter1_raw.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter1_raw.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 3073,
+      "width": 64,
+      "height": 48,
+      "compression": 0,
+      "filter": 1,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "alph_filter2_lossless.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter2_lossless.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 84,
+      "width": 64,
+      "height": 48,
+      "compression": 1,
+      "filter": 2,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "alph_filter2_raw.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter2_raw.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 3073,
+      "width": 64,
+      "height": 48,
+      "compression": 0,
+      "filter": 2,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "alph_filter3_lossless.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter3_lossless.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 112,
+      "width": 64,
+      "height": 48,
+      "compression": 1,
+      "filter": 3,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "alph_filter3_raw.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/alph_filter3_raw.rgba.gz",
+      "rgbaSha256": "0c12d34cb0dd920c2c51097f5de5c50f9a0a0ae12df8a0f804af6d6d1636714d",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 3073,
+      "width": 64,
+      "height": 48,
+      "compression": 0,
+      "filter": 3,
+      "preprocessing": 0,
+      "alphaSha256": "2e0e682ff573a196e3214a33ba130d929bd7c65fa07cc59c3039cdb17f27f8e7"
+    }
+  },
+  {
+    "file": "anim_crafted_offset_exif.webp",
+    "outcome": "decoded",
+    "width": 48,
+    "height": 40,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "77b1f21718e7480c08f655cd8d3171435c2ecc03800ff9e07cda8b68c28f7dd5",
+    "firstFrame": [
+      6,
+      4,
+      20,
+      10
+    ],
+    "exif": {
+      "Make": "Acme"
+    }
+  },
+  {
+    "file": "anim_lossless_full_frame.webp",
+    "outcome": "decoded",
+    "width": 48,
+    "height": 40,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "6c68d9f95d0504f8dd547a5c357b6dec5f851aa03866336cb0ba4474afff8c36",
+    "firstFrame": [
+      0,
+      0,
+      48,
+      40
+    ]
+  },
+  {
+    "file": "anim_lossless_offset.webp",
+    "outcome": "decoded",
+    "width": 48,
+    "height": 40,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "dfc7155ddeb83118dcd758ef2c9426e09eff0d385c70a87685ee101cb21f930a",
+    "firstFrame": [
+      10,
+      6,
+      24,
+      20
+    ]
+  },
+  {
+    "file": "anim_lossy.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 48,
+      "height": 40,
+      "rgba": "expected/anim_lossy.rgba.gz",
+      "rgbaSha256": "6e924c04433b4a27e2b6cfecab750d307b18c273041dbf1c79033ccc482bff68",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    }
+  },
+  {
+    "file": "bad_signature.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "bad_version.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "canvas_mismatch.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "crafted_backrefs_cache.webp",
+    "outcome": "decoded",
+    "width": 23,
+    "height": 17,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "4b1ace45dc478c76abcd4a767945fb0844958c61fdbc72d88a9410928ccf418d"
+  },
+  {
+    "file": "crafted_cache_bits_12.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "crafted_code_length_overrun.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "crafted_copy_before_start.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "crafted_cross_colour_subtract_green.webp",
+    "outcome": "decoded",
+    "width": 30,
+    "height": 11,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "41b4bd9ddd4043aa1e8a7ec2887576d7b8f640b1c04ab336e3eac194f2c02a33"
+  },
+  {
+    "file": "crafted_distance_clamp.webp",
+    "outcome": "decoded",
+    "width": 2,
+    "height": 5,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "a09215d38498050f61d0425009907ae403f865255a71806b28eaa9d6f9b2eec4"
+  },
+  {
+    "file": "crafted_incomplete_code.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "crafted_meta_codes.webp",
+    "outcome": "decoded",
+    "width": 14,
+    "height": 9,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "c11c4d84768c3e3f47eb676a8a949f0cd73f7148986b5e9cedac31c2f17fff5c"
+  },
+  {
+    "file": "crafted_palette_out_of_range.webp",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 2,
+    "opaque": false,
+    "rgbaSha256": "57176ada4067c5a314c9b3b1f83bc8d1ad2a9bdeca61bc8d190191e3218b80ce"
+  },
+  {
+    "file": "crafted_palette_then_predictor.webp",
+    "outcome": "decoded",
+    "width": 21,
+    "height": 9,
+    "colour": "Indexed",
+    "bitsPerComponent": 1,
+    "opaque": true,
+    "rgbaSha256": "ee105db4674511c798f2d194193d5c90ac4c03d71f6ecdfbae7e8ecf614f2e84"
+  },
+  {
+    "file": "crafted_predictor_all_modes.webp",
+    "outcome": "decoded",
+    "width": 41,
+    "height": 13,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "c5906115302f0b5bba1687043f73f023e1baaf17e9da0dd6905c3009a689468f"
+  },
+  {
+    "file": "crafted_repeated_transform.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "crafted_simple_codes.webp",
+    "outcome": "decoded",
+    "width": 9,
+    "height": 4,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "d95994b1b1eb53171e507281606c95e90061f63e11070174a82f5e483cb668c9"
+  },
+  {
+    "file": "crafted_subtract_green_then_palette.webp",
+    "outcome": "decoded",
+    "width": 19,
+    "height": 8,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "f740953a2684f6db472db589787a6937dba7b98f97919fa116f370a48e075789"
+  },
+  {
+    "file": "crafted_trivial_code.webp",
+    "outcome": "decoded",
+    "width": 6,
+    "height": 3,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "3e8ddc49148748740d3559fee830a902e1e1a13f876c57ba983e941c73bd6ba9"
+  },
+  {
+    "file": "crafted_truncated.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "frame_outside_canvas.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "frame_size_mismatch.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "frame_without_anim.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "lossless_alpha_m1.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "36421bb1569460744155313b7f21a733031d244af756bd1ad49db1b3cd3ddd73"
+  },
+  {
+    "file": "lossless_alpha_m5.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "36421bb1569460744155313b7f21a733031d244af756bd1ad49db1b3cd3ddd73"
+  },
+  {
+    "file": "lossless_large_m2.webp",
+    "outcome": "decoded",
+    "width": 192,
+    "height": 144,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "f770594a6cc0c26d8d1d46e1b07c1ab257988381087d876e3fd89d881e8e9835"
+  },
+  {
+    "file": "lossless_large_m6.webp",
+    "outcome": "decoded",
+    "width": 192,
+    "height": 144,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "f770594a6cc0c26d8d1d46e1b07c1ab257988381087d876e3fd89d881e8e9835"
+  },
+  {
+    "file": "lossless_m0_q0.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "c8d13f9e75ff50af76e503353a0c1be4773f7abbc939ecc4e8733d2381df5913"
+  },
+  {
+    "file": "lossless_m4_q75.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "c8d13f9e75ff50af76e503353a0c1be4773f7abbc939ecc4e8733d2381df5913"
+  },
+  {
+    "file": "lossless_m6_q100.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "c8d13f9e75ff50af76e503353a0c1be4773f7abbc939ecc4e8733d2381df5913"
+  },
+  {
+    "file": "lossy_alpha.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/lossy_alpha.rgba.gz",
+      "rgbaSha256": "1060ab44d62761b869453fedc9132ad9e94d3c9a2d73ad2bce7ab88d89a15722",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 35,
+      "width": 64,
+      "height": 48,
+      "compression": 1,
+      "filter": 0,
+      "preprocessing": 0,
+      "alphaSha256": "53615a11f0f15acd78b9d4128f1487f887a27115eb7f4d87ffeb7c58276ca89f"
+    }
+  },
+  {
+    "file": "lossy_alpha_quantised.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/lossy_alpha_quantised.rgba.gz",
+      "rgbaSha256": "86a1e5b11ca22bb9e6590c70b3bdf5d6ab2ed3207e12ecc2317eaaebee8e3b33",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    },
+    "alph": {
+      "offset": 38,
+      "length": 64,
+      "width": 64,
+      "height": 48,
+      "compression": 1,
+      "filter": 0,
+      "preprocessing": 1,
+      "alphaSha256": "73e65d5b0c866cfced649cfb5c8f25e929a372cd73878a2a897ffb9c8e06a15b"
+    }
+  },
+  {
+    "file": "lossy_simple.webp",
+    "outcome": "lossy",
+    "lossy": {
+      "width": 64,
+      "height": 48,
+      "rgba": "expected/lossy_simple.rgba.gz",
+      "rgbaSha256": "50be020d13afcd5d8be8ebd2cf8a922f12228a7c87d2b720a5722a7457035f07",
+      "decodedBy": "Pillow 13.0.0, libwebp 1.6.0, default options (fancy upsampling)",
+      "tolerance": "exact: the VP8 decoder ports libwebp, including its fancy upsampling and YUV to RGB"
+    }
+  },
+  {
+    "file": "no_image_chunk.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "one_column.webp",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 41,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "4856a98caf311421b9a1b4ba0fcdc4bbf32e8eea3dcf237259634c6863c5d6f8"
+  },
+  {
+    "file": "one_pixel.webp",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "07b154e3ed4d8d7450d838057cefb164a6622f8ce66dbcee812423ea7bb43c73"
+  },
+  {
+    "file": "one_row.webp",
+    "outcome": "decoded",
+    "width": 53,
+    "height": 1,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "1717882cc406185d955e54e30a26269885b2dbe60c73377c0aacd5415c1df534"
+  },
+  {
+    "file": "palette_16.webp",
+    "outcome": "decoded",
+    "width": 45,
+    "height": 31,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "opaque": true,
+    "rgbaSha256": "f67a7e9867972cfac38abda9f04ced06dee421549c37b8f770bf56386e4eb4f2"
+  },
+  {
+    "file": "palette_16_one_transparent.webp",
+    "outcome": "decoded",
+    "width": 45,
+    "height": 31,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "opaque": false,
+    "rgbaSha256": "ef420ac677677de09512b1a5cf30059290927d3245b88adf50bc5afcc1ef6f30"
+  },
+  {
+    "file": "palette_16_transparent.webp",
+    "outcome": "decoded",
+    "width": 45,
+    "height": 31,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "opaque": false,
+    "rgbaSha256": "58edfcdfbfd74622a24ae6a9ab9725ed75571c75e8a2a928c2fb2ee9dac5b47d"
+  },
+  {
+    "file": "palette_2.webp",
+    "outcome": "decoded",
+    "width": 61,
+    "height": 37,
+    "colour": "Indexed",
+    "bitsPerComponent": 1,
+    "opaque": true,
+    "rgbaSha256": "8187008269d72b72aebf783409d34b18b727a4f6178ad02a80e4c037567a0371"
+  },
+  {
+    "file": "palette_256.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "0503c97062148d100aa03c146cad05f3d7b6bdca44626eaa57f2e0bb13b83093"
+  },
+  {
+    "file": "palette_4.webp",
+    "outcome": "decoded",
+    "width": 61,
+    "height": 37,
+    "colour": "Indexed",
+    "bitsPerComponent": 2,
+    "opaque": true,
+    "rgbaSha256": "1b501f25454fec98e801d55083a6de478b7e631d70ca9da3bb4dfe2d776de70b"
+  },
+  {
+    "file": "palette_8_alpha_levels.webp",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 23,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "opaque": false,
+    "rgbaSha256": "bb8c21626194a289bf9f392f6cbc36103422a72592c18576a4a268cbfd6b64cd"
+  },
+  {
+    "file": "riff_size_too_small.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "single_colour.webp",
+    "outcome": "decoded",
+    "width": 33,
+    "height": 17,
+    "colour": "Indexed",
+    "bitsPerComponent": 1,
+    "opaque": true,
+    "rgbaSha256": "6b58a196624bfeff020c9c840b73a76a42bca50cd2969959a7d6e7e7148a1b96"
+  },
+  {
+    "file": "trailing_data.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "c8d13f9e75ff50af76e503353a0c1be4773f7abbc939ecc4e8733d2381df5913"
+  },
+  {
+    "file": "truncated_bitstream.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "truncated_file.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "unknown_first_chunk.webp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "vp8x_exif.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "c8d13f9e75ff50af76e503353a0c1be4773f7abbc939ecc4e8733d2381df5913",
+    "exif": {
+      "Make": "Acme",
+      "Model": "TestCam 1000",
+      "Orientation": 1,
+      "FNumber": 2.8,
+      "DateTimeOriginal": "2024:03:15 10:30:00"
+    }
+  },
+  {
+    "file": "vp8x_exif_prefixed.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "c8d13f9e75ff50af76e503353a0c1be4773f7abbc939ecc4e8733d2381df5913",
+    "exif": {
+      "Make": "Acme"
+    }
+  },
+  {
+    "file": "vp8x_icc_xmp.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": false,
+    "rgbaSha256": "36421bb1569460744155313b7f21a733031d244af756bd1ad49db1b3cd3ddd73"
+  },
+  {
+    "file": "vp8x_unknown_chunks.webp",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "opaque": true,
+    "rgbaSha256": "c8d13f9e75ff50af76e503353a0c1be4773f7abbc939ecc4e8733d2381df5913"
+  }
+]

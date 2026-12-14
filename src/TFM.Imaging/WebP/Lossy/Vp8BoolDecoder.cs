@@ -1,5 +1,5 @@
 // Ported from libwebp src/utils/bit_reader_utils.c and bit_reader_inl_utils.h.
-// Copyright 2010 Google Inc. BSD-3-Clause, see LICENCE-libwebp.txt in this folder.
+// Copyright 2010 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
 using System.Buffers.Binary;
 using System.Numerics;

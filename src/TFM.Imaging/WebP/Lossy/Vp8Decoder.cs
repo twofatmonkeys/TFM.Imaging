@@ -1,5 +1,5 @@
 // Ported from libwebp src/dec/vp8_dec.c (VP8GetInfo, VP8GetHeaders).
-// Copyright 2010 Google Inc. BSD-3-Clause, see LICENCE-libwebp.txt in this folder.
+// Copyright 2010 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
 namespace TFM.Imaging.WebP.Lossy;
 

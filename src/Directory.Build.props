@@ -24,6 +24,8 @@
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)..\images\icon.png" Pack="true" PackagePath="\" Visible="false" />
     <None Include="$(MSBuildThisFileDirectory)..\LICENSE.txt" Pack="true" PackagePath="\" Visible="false" />
+    <!-- Licences of code this repo is derived from, which must travel with the binaries. -->
+    <None Include="$(MSBuildThisFileDirectory)..\THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" Visible="false" Condition="Exists('$(MSBuildThisFileDirectory)..\THIRD-PARTY-NOTICES.txt')" />
     <None Include="$(MSBuildThisFileDirectory)..\README.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 
