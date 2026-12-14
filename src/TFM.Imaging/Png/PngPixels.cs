@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.Png;
@@ -346,14 +348,7 @@ internal static class PngPixels
                     }
                     break;
                 case (3, 1):
-                    for (int p = 0; p < alpha.Length; p++)
-                    {
-                        int s = 4 * p, o = 3 * p;
-                        output[o] = raw[s];
-                        output[o + 1] = raw[s + 1];
-                        output[o + 2] = raw[s + 2];
-                        alpha[p] = raw[s + 3];
-                    }
+                    SplitRgba8(raw, output, alpha, Vector128.IsHardwareAccelerated);
                     break;
                 default:
                     for (int p = 0; p < alpha.Length; p++)
@@ -388,6 +383,39 @@ internal static class PngPixels
                 int bit = i * depth;
                 alpha[i] = table[(indices[bit >> 3] >> (8 - depth - (bit & 7))) & mask];
             }
+        }
+    }
+
+    /// <summary>
+    /// Separates a row of 8-bit RGBA into RGB and alpha, one pixel per byte of <paramref name="alpha"/>.
+    /// <paramref name="vectorised"/> is off only in tests, to compare the two paths.
+    /// </summary>
+    internal static void SplitRgba8(ReadOnlySpan<byte> raw, Span<byte> output, Span<byte> alpha, bool vectorised)
+    {
+        raw = raw[..(4 * alpha.Length)];
+        output = output[..(3 * alpha.Length)];
+        int p = 0;
+        if (vectorised)
+        {
+            // Four pixels a step. The colour store is a whole vector, 12 bytes of colour and 4 of
+            // scratch that the next step overwrites, so the steps stop while 16 bytes still fit.
+            ref byte source = ref MemoryMarshal.GetReference(raw);
+            ref byte colour = ref MemoryMarshal.GetReference(output);
+            for (int last = alpha.Length - 6; p <= last; p += 4)
+            {
+                var pixels = Vector128.LoadUnsafe(ref source, (nuint)(4 * p));
+                Vector128.Shuffle(pixels, Vector128.Create((byte)0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0x80, 0x80, 0x80, 0x80)).StoreUnsafe(ref colour, (nuint)(3 * p));
+                MemoryMarshal.Write(alpha[p..], Vector128.Shuffle(pixels, Vector128.Create((byte)3, 7, 11, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80)).AsUInt32().ToScalar());
+            }
+        }
+
+        for (; p < alpha.Length; p++)
+        {
+            int s = 4 * p, o = 3 * p;
+            output[o] = raw[s];
+            output[o + 1] = raw[s + 1];
+            output[o + 2] = raw[s + 2];
+            alpha[p] = raw[s + 3];
         }
     }
 
