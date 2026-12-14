@@ -1,0 +1,78 @@
+namespace TFM.Imaging.Tests;
+
+/// <summary>
+/// Decoders read untrusted files, so a damaged file must fail with <see cref="ImagingException"/>
+/// and nothing else: never an index, overflow or decompression exception, never a hang. This
+/// mutates every committed fixture of every format and decodes the result.
+/// </summary>
+public class RobustnessTests
+{
+    private const int MutationsPerFixture = 300;
+
+    public static TheoryData<string, string> AllFixtures()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var (folder, file) in Fixtures.All())
+            data.Add(folder, file);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(AllFixtures))]
+    public void MutatedFixture_FailsOnlyWithImagingException(string folder, string file)
+    {
+        var original = Fixtures.Load(folder, file);
+        var random = new Random(HashCode.Combine(folder.Length, file.Length, original.Length));
+        var options = new ImageDecodeOptions { MaxPixels = 4_000_000, MaxDecodedBytes = 64L << 20 };
+
+        for (int i = 0; i < MutationsPerFixture; i++)
+        {
+            var mutated = Mutate(original, random);
+            try
+            {
+                using var image = ImageDecoder.Decode(mutated, options);
+            }
+            catch (ImagingException)
+            {
+            }
+            catch (Exception other)
+            {
+                Assert.Fail($"{folder}/{file} mutation {i} threw {other.GetType().Name}: {other.Message}");
+            }
+        }
+    }
+
+    private static byte[] Mutate(byte[] original, Random random)
+    {
+        switch (random.Next(4))
+        {
+            case 0:
+                return original[..random.Next(original.Length)];
+            case 1:
+            {
+                var copy = (byte[])original.Clone();
+                int flips = 1 + random.Next(8);
+                for (int f = 0; f < flips; f++)
+                    copy[random.Next(copy.Length)] ^= (byte)(1 << random.Next(8));
+                return copy;
+            }
+            case 2:
+            {
+                var copy = (byte[])original.Clone();
+                int at = random.Next(copy.Length);
+                int run = Math.Min(copy.Length - at, 1 + random.Next(16));
+                random.NextBytes(copy.AsSpan(at, run));
+                return copy;
+            }
+            default:
+            {
+                var copy = (byte[])original.Clone();
+                int at = random.Next(Math.Max(1, copy.Length - 4));
+                copy[at] = 0xFF;
+                if (at + 1 < copy.Length)
+                    copy[at + 1] = (byte)random.Next(256);
+                return copy;
+            }
+        }
+    }
+}

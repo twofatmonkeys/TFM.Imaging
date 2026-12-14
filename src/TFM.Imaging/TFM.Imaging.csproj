@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Everything shared lives in ..\Directory.Build.props and ..\..\Directory.Build.props. A package
+    csproj should only carry what is genuinely specific to this package: its identity, its
+    description, its tags and its dependencies.
+
+    No package dependencies, deliberately: decoding is pure managed code on the base class library
+    (System.IO.Compression for zlib), which keeps it Blazor WebAssembly safe.
+  -->
+
+  <PropertyGroup>
+    <PackageId>TFM.Imaging</PackageId>
+    <Title>TFM.Imaging</Title>
+    <RootNamespace>TFM.Imaging</RootNamespace>
+    <Description>Fast, pure managed image decoding for JPEG, PNG, GIF, TIFF and WebP, with EXIF, built for PDF output and Blazor WebAssembly.</Description>
+    <PackageTags>imaging;png;jpeg;gif;tiff;webp;exif;decoder</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Keep the list to real test projects: every entry here is a hole in the assembly boundary. -->
+    <InternalsVisibleTo Include="TFM.Imaging.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,95 @@
+<Project>
+
+  <!--
+    Repo-wide MSBuild defaults. Applies to every project in the repo: src, tests, samples and
+    benchmarks alike. Packaging-only concerns live in src\Directory.Build.props so that test and
+    sample projects never inherit them.
+  -->
+
+  <PropertyGroup Label="Frameworks">
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- Warnings fail the build in CI only. A local build still shows them but stays runnable, so
+         a new analyzer arriving with an SDK bump cannot block someone mid-change. -->
+    <TreatWarningsAsErrors Condition="'$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Versioning">
+    <!--
+      Version schema: MAJOR.YY.DDD.N
+        MAJOR - the only part a human edits, and only for a breaking release.
+        YY    - two digit year, Australia/Sydney.
+        DDD   - day of year, 1 to 366, no leading zeros.
+        N     - revision within that day, starting at 1.
+
+      .github\workflows\tag-and-release.yml computes the whole version on every push to master and
+      passes it in as -p:VersionPrefix, so no file in the repo is edited per release. N comes from
+      the highest existing v$(VersionMajor).YY.DDD.* git tag plus one, which makes the tag history
+      the source of truth and keeps master free of version bump commits.
+
+      A push to beta or alpha also passes -p:VersionSuffix=beta.M or alpha.M, giving a prerelease
+      package such as 1.26.325.4-beta.2. AssemblyVersion and FileVersion below still take the
+      numeric VersionPrefix only. See docs\versioning.md.
+    -->
+    <VersionMajor>1</VersionMajor>
+    <!-- Local and pull request builds get a 0.0.0 placeholder so a dev build can never be mistaken
+         for a released one. The condition lets the CI override win. -->
+    <VersionPrefix Condition="'$(VersionPrefix)' == ''">$(VersionMajor).0.0.0</VersionPrefix>
+    <AssemblyVersion>$(VersionPrefix)</AssemblyVersion>
+    <FileVersion>$(VersionPrefix)</FileVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Ownership">
+    <Authors>Two Fat Monkeys</Authors>
+    <Company>Two Fat Monkeys</Company>
+    <Product>TFM</Product>
+    <Copyright>Copyright © Two Fat Monkeys</Copyright>
+    <NeutralLanguage>en-AU</NeutralLanguage>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Repository">
+    <!-- CHANGE ME per repo. PackageProjectUrl deliberately follows RepositoryUrl so there is one
+         URL to update, not two. -->
+    <RepositoryUrl>https://github.com/twofatmonkeys/TFM.Imaging</RepositoryUrl>
+    <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+    <RepositoryType>git</RepositoryType>
+    <!-- SourceLink. The .NET SDK includes the GitHub provider, so these three properties are all
+         that is needed for "go to definition" to land on the real source for a consumer. -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Output">
+    <!-- Every pack in the repo lands here, local and CI alike, so the publish step can push
+         artifacts\*.nupkg by wildcard without knowing how many packages the repo ships. -->
+    <PackageOutputPath>$(MSBuildThisFileDirectory)artifacts\</PackageOutputPath>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Publishing">
+    <!--
+      Read by .github\workflows\tag-and-release.yml. Every release publishes to GitHub Packages;
+      this decides whether a stable release from master also pushes to nuget.org.
+
+      Turning it on is not sufficient on its own. nuget.org will only accept the push if a trusted
+      publishing policy naming this repository and this workflow already exists, so the real gate is
+      on nuget.org and this is the local switch. Leave it false for internal packages: a package on
+      nuget.org is public and effectively permanent. See docs\publishing.md.
+
+      It lives here rather than in the workflow so that the workflow files stay byte identical in
+      every package repo. Anything absent or not exactly "true" means no nuget.org push.
+    -->
+    <PublishToNuGetOrg>false</PublishToNuGetOrg>
+    <!--
+      Whether alpha and beta packages also go to nuget.org. Only takes effect when
+      PublishToNuGetOrg is true as well, so an internal package can never reach the public feed
+      through a prerelease branch. Leave it false unless consumers outside GitHub Packages really
+      need early builds: every alpha or beta push would add a public, permanent version.
+    -->
+    <PublishPrereleaseToNuGetOrg>false</PublishPrereleaseToNuGetOrg>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,109 @@
+[
+  {
+    "file": "arithmetic_sof9.jpg",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "baseline_300dpi.jpg",
+    "outcome": "encoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "invertedCmyk": false,
+    "resolution": [
+      300,
+      300,
+      "PixelsPerInch"
+    ]
+  },
+  {
+    "file": "cmyk_adobe.jpg",
+    "outcome": "encoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Cmyk",
+    "invertedCmyk": true
+  },
+  {
+    "file": "exif_first_camera.jpg",
+    "outcome": "encoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "invertedCmyk": false,
+    "resolution": [
+      72,
+      72,
+      "PixelsPerInch"
+    ],
+    "exif": {
+      "Make": "Acme",
+      "Model": "TestCam 1000",
+      "Orientation": 1,
+      "FNumber": 2.8,
+      "DateTimeOriginal": "2024:03:15 10:30:00"
+    },
+    "gps": [
+      51.5074,
+      -0.1277
+    ]
+  },
+  {
+    "file": "grey.jpg",
+    "outcome": "encoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Grey",
+    "invertedCmyk": false,
+    "resolution": [
+      150,
+      150,
+      "PixelsPerInch"
+    ]
+  },
+  {
+    "file": "jfif_and_exif.jpg",
+    "outcome": "encoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "invertedCmyk": false,
+    "resolution": [
+      300,
+      300,
+      "PixelsPerInch"
+    ],
+    "exif": {
+      "Make": "Acme"
+    }
+  },
+  {
+    "file": "lossless_sof3.jpg",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "no_scan.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "progressive.jpg",
+    "outcome": "encoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "invertedCmyk": false,
+    "resolution": [
+      96,
+      96,
+      "PixelsPerInch"
+    ]
+  },
+  {
+    "file": "truncated_header.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "twelve_bit.jpg",
+    "outcome": "unsupported"
+  }
+]

@@ -1,0 +1,89 @@
+# AGENTS.md
+
+Repo level notes for anyone, human or agent, working in this repo.
+
+## What this repo is
+
+`TFM.Imaging`: fast, pure managed image decoding for JPEG, PNG, GIF, TIFF and WebP, with EXIF,
+built for PDF output and Blazor WebAssembly. Its first consumer is TFM.Scryber.Core, which
+replaces SixLabors.ImageSharp with it.
+
+Created from the TFM NuGet package scaffold. The layout, the MSBuild property split, the version
+schema and the workflows are the shared TFM standard and are documented in `docs/`.
+
+## Architecture
+
+Decoding only: no encoding, resizing or drawing. No package dependencies, no native code, no
+`unsafe`, so it runs in Blazor WebAssembly.
+
+- `ImageDecoder` (static): `DetectFormat` by signature, `Decode(ReadOnlyMemory<byte>, options)`
+  dispatching to one internal decoder per format folder (`Jpeg/`, `Png/`, `Gif/`, `Tiff/`, `WebP/`).
+  Each decoder is `internal static class <Format>Decoder` with
+  `DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)`.
+- `DecodedImage` is the domain model, and its layout is the PDF image stream layout on purpose:
+  packed rows at the image's **native** colour model (`Grey`, `Rgb`, `Cmyk`, `Indexed`) and bit
+  depth (1, 2, 4, 8; 16-bit sources reduced to 8 by taking the high byte), alpha as a separate
+  8-bit plane, a palette for `Indexed`, or a `ColourKey` for single-colour transparency. Never
+  expand grey or palette images to RGB, never emit an alpha plane that is all 255.
+- `EncodedImage`: data handed back still encoded when a PDF can embed it as is (whole JPEG files,
+  PNG IDAT zlib streams with PNG predictors, CCITT fax data). `AllowEncoded` turns it off, except
+  for JPEG, whose samples this library never decodes.
+- `ImagingException` with `ImagingErrorKind` (`Unsupported`, `Corrupt`, `LimitExceeded`) is the
+  only exception a decoder may let escape for any input. `ImageDecodeOptions` limits are checked
+  from the header, before allocating.
+- `ExifReader` / `ExifData`: lenient EXIF reading over the shared `Tiff/IfdReader`. Tag names and
+  "is a list" definitions are in the generated `Exif/ExifTagNames.cs` and must stay as they are:
+  consumers key metadata by these names.
+- `Internal/PooledBuffer`: every pixel, alpha and intermediate buffer is rented from
+  `ArrayPool<byte>.Shared` and returned when the `DecodedImage` is disposed.
+
+## Performance rules
+
+Performance is a primary requirement, measured against ImageSharp (see `benchmarks/`).
+
+- Work on spans over rented buffers. No per-pixel virtual calls, delegates, LINQ, boxing or
+  allocation. Branch on format, colour model and bit depth once per row or per image, not per
+  pixel.
+- Prefer handing back encoded data a PDF can embed over decoding it.
+- SIMD (`System.Runtime.Intrinsics.Vector128/256`) only with a scalar fallback, and only where a
+  benchmark shows the gain. Record before and after numbers in the commit message.
+
+## Tests and fixtures
+
+- `tests/fixtures/<format>/` holds committed fixtures and a `manifest.json` describing what each
+  must decode to. `tests/fixtures/generate_<format>.py` (Pillow, encoders) produces them; run with
+  `python generate_<format>.py` from `tests/fixtures`. Expected pixels for lossless formats are
+  computed from the known source pixels, not from another decoder's output.
+- `Canonical.ToRgba` turns any `DecodedImage` into RGBA8 for comparison; compare SHA-256 hashes.
+- `RobustnessTests` mutates every fixture of every format and fails on any exception other than
+  `ImagingException`. A new format's fixtures are covered automatically.
+
+## Build and test
+
+```powershell
+dotnet build --configuration Release
+dotnet test  --configuration Release --no-build
+```
+
+Restore needs `GITHUB_USER` and `GITHUB_TOKEN` in the environment because `nuget.config` reads
+the GitHub Packages credential from them. See `docs/publishing.md`.
+
+Warnings become errors only when `ContinuousIntegrationBuild=true`. To reproduce what CI enforces:
+
+```powershell
+dotnet build --configuration Release -p:ContinuousIntegrationBuild=true
+```
+
+## Rules
+
+- **Do not move a shared property into a csproj.** The three level props split (repo, `src`,
+  `tests`) is the standard. A csproj carries package identity, description, tags, dependencies
+  and nothing else.
+- **Do not hardcode a version anywhere.** `VersionMajor` in `Directory.Build.props` is the only
+  version value in the repo. CI supplies the rest. See `docs/versioning.md`.
+- **Keep the workflow files free of configuration.** They are byte identical in every TFM package
+  repo and read what they need from `Directory.Build.props` at run time.
+- **Cover the failure paths in tests**, not only the happy one: truncated and corrupt files,
+  limits, unsupported features.
+- **Update this file and `docs/` in the same commit** as any change to the layout or the public
+  surface.

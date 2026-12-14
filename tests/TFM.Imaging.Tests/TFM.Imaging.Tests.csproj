@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The test harness packages and the IsPackable/IsTestProject settings come from
+       ..\Directory.Build.props, so a test project needs nothing but its ProjectReference and
+       whatever that particular suite has to drive. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TFM.Imaging\TFM.Imaging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The committed fixtures and their manifests. The generator scripts stay out of the output. -->
+    <None Include="..\fixtures\**\*" Exclude="..\fixtures\**\*.py;..\fixtures\**\__pycache__\**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

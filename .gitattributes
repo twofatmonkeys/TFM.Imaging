@@ -1,0 +1,17 @@
+* text=auto
+
+# Shell scripts and workflow files run on Linux runners, so they must not pick up CRLF.
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+
+*.cs      text diff=csharp
+*.csproj  text
+*.props   text
+*.targets text
+*.slnx    text
+
+*.png binary
+*.ico binary
+*.pfx binary
+*.snk binary
