@@ -57,6 +57,17 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - `Canonical.ToRgba` turns any `DecodedImage` into RGBA8 for comparison; compare SHA-256 hashes.
 - `RobustnessTests` mutates every fixture of every format and fails on any exception other than
   `ImagingException`. A new format's fixtures are covered automatically.
+- Exceptions to "expected from the source": lossy WebP is compared exactly with libwebp's output
+  (Pillow's decoder), because the VP8 decoder is a port of libwebp; `tests/fixtures/webp-lossy/`
+  holds bare VP8 payloads (`.vp8`) with libwebp's RGB beside them, and `vp8_syntax.py` rewrites
+  Pillow's frames into variants Pillow cannot produce. PngSuite expectations come from an
+  independent pure Python reference decoder in `generate_png.py`.
+
+## Third-party code
+
+`WebP/` ports parts of libwebp (BSD-3-Clause). Its licence and patent grant are in
+`THIRD-PARTY-NOTICES.txt`, which is packed into the NuGet package; keep it there and name the
+libwebp source in the header of any file ported from it.
 
 ## Build and test
 
