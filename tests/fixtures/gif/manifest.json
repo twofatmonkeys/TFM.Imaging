@@ -1,0 +1,416 @@
+[
+  {
+    "file": "animated.gif",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 20,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": [
+      5,
+      5
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "8e36e2f7d8721e9a833c7ac89f8e8f0d441f1128fd3d1d49e79c6252fb18c4b4"
+  },
+  {
+    "file": "bad_code.gif",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "43ecec1a307020eadf5bf83606d75ba92003140079cb838f2a49930bf83bd4fd"
+  },
+  {
+    "file": "bad_min_code_size.gif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "beyond_table.gif",
+    "outcome": "decoded",
+    "width": 18,
+    "height": 12,
+    "bitsPerComponent": 4,
+    "paletteSize": 10,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "6917c5036dd7a4baf0da1e98530ffb558423675670ac2e6cb2e6e8375e495ac6"
+  },
+  {
+    "file": "beyond_table_full.gif",
+    "outcome": "decoded",
+    "width": 20,
+    "height": 14,
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "colourKey": null,
+    "hasAlpha": true,
+    "rgbaSha256": "525dce667eba8993ebf171d478541fef236716380619c605f400f8a8ec17202d"
+  },
+  {
+    "file": "beyond_table_offset.gif",
+    "outcome": "decoded",
+    "width": 20,
+    "height": 14,
+    "bitsPerComponent": 4,
+    "paletteSize": 7,
+    "colourKey": [
+      6,
+      6
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "7b37f316f129c34a3105c5da48f5dc78734e27831e0582589d1f1cf36db0d272"
+  },
+  {
+    "file": "colours_16.gif",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 19,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "e309af118b52438ca19ba4f12b17f760ee4141162db3d50a19dc9ecd9031d1f3"
+  },
+  {
+    "file": "colours_2.gif",
+    "outcome": "decoded",
+    "width": 41,
+    "height": 30,
+    "bitsPerComponent": 1,
+    "paletteSize": 2,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "9707cfa4375ca316bbd3d54103ef4c4fd3ac6c74e59784e10062d1e185730579"
+  },
+  {
+    "file": "colours_256.gif",
+    "outcome": "decoded",
+    "width": 48,
+    "height": 40,
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "e519ac55b80451c7e905284fc6ae25f625d6c038846b9f03e04d6d90b4e9ea23"
+  },
+  {
+    "file": "colours_4.gif",
+    "outcome": "decoded",
+    "width": 33,
+    "height": 21,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "dcab8022fbeb784f552f446c3b4d63f0e30dfcac0898bb4f3653c2e9716609a9"
+  },
+  {
+    "file": "colours_8.gif",
+    "outcome": "decoded",
+    "width": 30,
+    "height": 20,
+    "bitsPerComponent": 4,
+    "paletteSize": 8,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "22e8161aa31d613060e3ea6fa21e91aac8309c121de7f9b1d16e22ab3f26f236"
+  },
+  {
+    "file": "deferred_clear.gif",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 96,
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "1d46a7836cd103b8bc8ae8ebcb06c9f499e5bbbb2eb3ec3beaeca5d3cfa926fb"
+  },
+  {
+    "file": "extensions.gif",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 20,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": [
+      3,
+      3
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "cdfd78c5f53ae33b0094308029c6fdd3dd83b77eee8228e66acb9a62c7432654"
+  },
+  {
+    "file": "frame_beyond_screen.gif",
+    "outcome": "decoded",
+    "width": 16,
+    "height": 16,
+    "bitsPerComponent": 4,
+    "paletteSize": 5,
+    "colourKey": [
+      4,
+      4
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "b4a34ce5e5d4e593993d1a455e54668b68d1daf2d917fddb920e8c7159240125"
+  },
+  {
+    "file": "frame_off_screen.gif",
+    "outcome": "decoded",
+    "width": 16,
+    "height": 16,
+    "bitsPerComponent": 4,
+    "paletteSize": 5,
+    "colourKey": [
+      4,
+      4
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef"
+  },
+  {
+    "file": "gif87a.gif",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "578b489d8751d7e4f399519ad68a8aa5fb2c1a33adf22c657c3429ecae0c2a77"
+  },
+  {
+    "file": "interlaced.gif",
+    "outcome": "decoded",
+    "width": 30,
+    "height": 37,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "064917799f0e126b5eb42be0142ed5419ad0f2fe3f95a76cc6907f7e9a2b8713"
+  },
+  {
+    "file": "interlaced_short.gif",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 3,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "39dbdbb07d2c4d0794e00725152e45de936994246a90a500f89bfaec23583779"
+  },
+  {
+    "file": "local_table.gif",
+    "outcome": "decoded",
+    "width": 26,
+    "height": 18,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "ac9d643ef2c997a067fed354c4dcf563d448d59aa39ba4142208ff5cfe86e750"
+  },
+  {
+    "file": "local_table_only.gif",
+    "outcome": "decoded",
+    "width": 19,
+    "height": 9,
+    "bitsPerComponent": 1,
+    "paletteSize": 2,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "1fb2b7ecd23001c3217c2cdfee6af31701e4b50cf4f78f085cc903a9b0c3c619"
+  },
+  {
+    "file": "max_code_size.gif",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 96,
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "1d46a7836cd103b8bc8ae8ebcb06c9f499e5bbbb2eb3ec3beaeca5d3cfa926fb"
+  },
+  {
+    "file": "missing_terminator.gif",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "b0902436e68258532a82449f389eb92884c88c1196d9c77fdf76969e15029816"
+  },
+  {
+    "file": "no_image.gif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "no_leading_clear.gif",
+    "outcome": "decoded",
+    "width": 20,
+    "height": 12,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "d015c2573feef6478362743e5441c62ecfeec9268fdef7fb67919f4cd8e6b246"
+  },
+  {
+    "file": "no_table.gif",
+    "outcome": "decoded",
+    "width": 22,
+    "height": 14,
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "a76b939fa516c5b0ab88a7d1ba4cf79e5f7f9fd153f2d6b6033bc4723ccae06f"
+  },
+  {
+    "file": "offset_frame_full_palette.gif",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "colourKey": null,
+    "hasAlpha": true,
+    "rgbaSha256": "e6127d6007fdf407f8b33aced68d73fedd4168f1961ec227932eebeb07b20e3e"
+  },
+  {
+    "file": "offset_frame_opaque.gif",
+    "outcome": "decoded",
+    "width": 40,
+    "height": 30,
+    "bitsPerComponent": 4,
+    "paletteSize": 5,
+    "colourKey": [
+      4,
+      4
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "637a1cbe8badbff9814677541cbfa1d8bb49458f6937fdadf09f994939852dc1"
+  },
+  {
+    "file": "offset_frame_transparent.gif",
+    "outcome": "decoded",
+    "width": 40,
+    "height": 30,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": [
+      1,
+      1
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "53f50cbe7710653fe2d6a85e101df243261c98d78f5e6bcc85a59b76bec5833a"
+  },
+  {
+    "file": "pillow_bilevel.gif",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "a286087a15acb11f8d4e83c44377e734c0c9f5d946e0875bebb6d211205024df"
+  },
+  {
+    "file": "pillow_photo.gif",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "17b052df2372262dbb5ad8c9a2d0cf48c273f8065a4b19682ca7379733d732b0"
+  },
+  {
+    "file": "transparent_index.gif",
+    "outcome": "decoded",
+    "width": 25,
+    "height": 15,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": [
+      2,
+      2
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "35b3740c583f9c5e3de84449c69e9d0585a670b59f0f2f4d7d234cb88752cab9"
+  },
+  {
+    "file": "transparent_index_unused.gif",
+    "outcome": "decoded",
+    "width": 25,
+    "height": 15,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "1e92b7689adf8cb613e1e8cc6c4b055ea632c1859b1f1129ed93879572dcd9c6"
+  },
+  {
+    "file": "truncated.gif",
+    "outcome": "decoded",
+    "width": 30,
+    "height": 20,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "18dfdab3080189f4130a4794ea2a585167c83b6ba71a595d606f964a7d1c0ba2"
+  },
+  {
+    "file": "truncated_global_table.gif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "truncated_interlaced_transparent.gif",
+    "outcome": "decoded",
+    "width": 48,
+    "height": 37,
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "colourKey": [
+      7,
+      7
+    ],
+    "hasAlpha": false,
+    "rgbaSha256": "b78f6fc05ea2a43a0579e20a8a30ab8b2397c3b33edc3ad1c80a8d5075a05760"
+  },
+  {
+    "file": "truncated_screen_descriptor.gif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "unterminated_extension.gif",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "zero_screen.gif",
+    "outcome": "decoded",
+    "width": 10,
+    "height": 8,
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "colourKey": null,
+    "hasAlpha": false,
+    "rgbaSha256": "d40dc9a93b9596f78b8509f86874147a9f03ff743bffdc96c1343cee8370526d"
+  },
+  {
+    "file": "zero_size.gif",
+    "outcome": "corrupt"
+  }
+]

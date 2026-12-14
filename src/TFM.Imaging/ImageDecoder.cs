@@ -54,6 +54,7 @@ public static class ImageDecoder
         return format switch
         {
             ImageFormat.Jpeg => JpegReader.Read(data, options),
+            ImageFormat.Gif => Gif.GifDecoder.Decode(data, options),
             ImageFormat.Unknown => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format."),
             _ => throw ImagingException.Unsupported(format, $"{format} decoding is not available in this version.")
         };
