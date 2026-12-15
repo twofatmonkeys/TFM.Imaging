@@ -65,6 +65,7 @@ internal ref struct Vp8LBitReader
     }
 
     /// <summary>Tops the buffer up to at least 56 bits.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Fill()
     {
         if (_pos <= _data.Length - 8)
@@ -77,12 +78,25 @@ internal ref struct Vp8LBitReader
             return;
         }
 
-        while (_count <= 56)
+        (_bits, _count, _pos) = FillNearEnd(_data, _bits, _count, _pos);
+    }
+
+    /// <summary>
+    /// The last seven bytes, and the zero bytes after them, one at a time. It takes and returns
+    /// the reader's state by value so that a reader held in a local is never passed by reference,
+    /// which would force that local out of registers in the decode loop.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (ulong Bits, int Count, int Pos) FillNearEnd(ReadOnlySpan<byte> data, ulong bits, int count, int pos)
+    {
+        while (count <= 56)
         {
-            if (_pos < _data.Length)
-                _bits |= (ulong)_data[_pos] << _count;
-            _pos++;
-            _count += 8;
+            if (pos < data.Length)
+                bits |= (ulong)data[pos] << count;
+            pos++;
+            count += 8;
         }
+
+        return (bits, count, pos);
     }
 }

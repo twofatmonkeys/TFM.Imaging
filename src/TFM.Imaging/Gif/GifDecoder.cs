@@ -191,17 +191,14 @@ internal static class GifDecoder
         var plan = Plan.For(tableEntries - 1, transparent, hasOutside);
         EnsureWithinLimits(options, layout, plan);
 
-        var prefixArray = ArrayPool<ushort>.Shared.Rent(GifLzwDecoder.MaxCodes);
-        var lengthArray = ArrayPool<ushort>.Shared.Rent(GifLzwDecoder.MaxCodes);
-        using var suffix = PooledBuffer.Rent(GifLzwDecoder.MaxCodes);
-        using var row = PooledBuffer.Rent(hasPixels ? frame.Width + GifLzwDecoder.MaxStringLength : 0);
+        var table = ArrayPool<ulong>.Shared.Rent(GifLzwDecoder.TableLength);
+        using var row = PooledBuffer.Rent(hasPixels ? frame.Width + GifLzwDecoder.RowSlack : 0);
         using var canvasRow = PooledBuffer.Rent(hasOutside ? layout.CanvasWidth : 0);
         PooledBuffer? pixels = null;
         PooledBuffer? alpha = null;
         try
         {
-            var tables = new LzwTables(prefixArray, lengthArray, suffix);
-            pixels = DecodePass(span, frame, layout, plan, checkBeyond, tableEntries, fill, tables, row, canvasRow,
+            pixels = DecodePass(span, frame, layout, plan, checkBeyond, tableEntries, fill, table, row, canvasRow,
                 out bool beyond, out int maxBeyond);
 
             if (beyond)
@@ -212,7 +209,7 @@ internal static class GifDecoder
                     EnsureWithinLimits(options, layout, final);
                     pixels.Dispose();
                     pixels = null;
-                    pixels = DecodePass(span, frame, layout, final, false, tableEntries, fill, tables, row, canvasRow, out _, out _);
+                    pixels = DecodePass(span, frame, layout, final, false, tableEntries, fill, table, row, canvasRow, out _, out _);
                 }
 
                 plan = final;
@@ -245,13 +242,12 @@ internal static class GifDecoder
         {
             pixels?.Dispose();
             alpha?.Dispose();
-            ArrayPool<ushort>.Shared.Return(prefixArray);
-            ArrayPool<ushort>.Shared.Return(lengthArray);
+            ArrayPool<ulong>.Shared.Return(table);
         }
     }
 
     private static PooledBuffer DecodePass(ReadOnlySpan<byte> span, in Frame frame, in GifLayout layout, in Plan plan,
-        bool checkBeyond, int tableEntries, int fill, in LzwTables tables, PooledBuffer row, PooledBuffer canvasRow,
+        bool checkBeyond, int tableEntries, int fill, ulong[] table, PooledBuffer row, PooledBuffer canvasRow,
         out bool beyond, out int maxBeyond)
     {
         int stride = (layout.CanvasWidth * plan.Depth + 7) / 8;
@@ -278,8 +274,7 @@ internal static class GifDecoder
             var packRow = layout.HasOutside && plan.Depth < 8 ? canvasRow.Span : [];
             var writer = new GifRowWriter(output, stride, plan.Depth, packRow, layout, frame.Interlaced, checkBeyond, tableEntries);
             var rowSpan = row.Span;
-            int x = GifLzwDecoder.Decode(span, frame.DataStart, frame.MinCodeSize, rowSpan, frame.Width, ref writer,
-                tables.Prefix, tables.Length, tables.Suffix);
+            int x = GifLzwDecoder.Decode(span, frame.DataStart, frame.MinCodeSize, rowSpan, frame.Width, ref writer, table);
 
             if (!writer.Done)
             {
@@ -347,13 +342,6 @@ internal static class GifDecoder
     /// <summary>The first image's descriptor. <see cref="Table"/> is -1 when there is no colour table.</summary>
     private readonly record struct Frame(int Left, int Top, int Width, int Height, bool Interlaced,
         int Table, int TableEntries, int MinCodeSize, int DataStart, int Transparent);
-
-    private readonly ref struct LzwTables(ushort[] prefix, ushort[] length, PooledBuffer suffix)
-    {
-        public Span<ushort> Prefix { get; } = prefix.AsSpan(0, GifLzwDecoder.MaxCodes);
-        public Span<ushort> Length { get; } = length.AsSpan(0, GifLzwDecoder.MaxCodes);
-        public Span<byte> Suffix { get; } = suffix.Span;
-    }
 
     /// <summary>
     /// The palette size, depth and outside index for a frame whose highest index is

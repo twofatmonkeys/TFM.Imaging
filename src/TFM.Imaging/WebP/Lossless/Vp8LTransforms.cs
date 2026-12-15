@@ -3,6 +3,8 @@
 // THIRD-PARTY-NOTICES.txt).
 
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossless;
 
@@ -42,9 +44,33 @@ internal static class Vp8LTransforms
 
     public static int SubSampleSize(int size, int bits) => (size + (1 << bits) - 1) >> bits;
 
-    public static void AddGreen(Span<uint> pixels)
+    public static void AddGreen(Span<uint> pixels, bool vectorised)
     {
-        for (int i = 0; i < pixels.Length; i++)
+        int i = 0;
+        if (vectorised)
+        {
+            // Green, copied into the red and blue positions of its own pixel, is added to the
+            // pixel as bytes, which keeps each channel's carry to itself.
+            ref uint first = ref MemoryMarshal.GetReference(pixels);
+            if (Vector256.IsHardwareAccelerated)
+            {
+                for (int last = pixels.Length - Vector256<uint>.Count; i <= last; i += Vector256<uint>.Count)
+                {
+                    var argb = Vector256.LoadUnsafe(ref first, (nuint)i);
+                    var green = (argb >> 8) & Vector256.Create(0xFFu);
+                    (argb.AsByte() + (green | (green << 16)).AsByte()).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+                }
+            }
+
+            for (int last = pixels.Length - Vector128<uint>.Count; i <= last; i += Vector128<uint>.Count)
+            {
+                var argb = Vector128.LoadUnsafe(ref first, (nuint)i);
+                var green = (argb >> 8) & Vector128.Create(0xFFu);
+                (argb.AsByte() + (green | (green << 16)).AsByte()).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+            }
+        }
+
+        for (; i < pixels.Length; i++)
         {
             uint argb = pixels[i];
             uint green = (argb >> 8) & 0xFF;
@@ -53,7 +79,7 @@ internal static class Vp8LTransforms
         }
     }
 
-    public static void CrossColour(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> multipliers)
+    public static void CrossColour(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> multipliers, bool vectorised)
     {
         int tilesPerRow = SubSampleSize(width, bits);
         int tileWidth = 1 << bits;
@@ -68,7 +94,8 @@ internal static class Vp8LTransforms
                 int greenToBlue = (sbyte)(m >> 8);
                 int redToBlue = (sbyte)(m >> 16);
                 var run = row.Slice(x, Math.Min(tileWidth, width - x));
-                for (int i = 0; i < run.Length; i++)
+                int i = vectorised ? CrossColourRun(run, greenToRed, greenToBlue, redToBlue) : 0;
+                for (; i < run.Length; i++)
                 {
                     uint argb = run[i];
                     int green = (sbyte)(argb >> 8);
@@ -84,12 +111,54 @@ internal static class Vp8LTransforms
     }
 
     /// <summary>
+    /// The pixels of one tile, a vector at a time, with the arithmetic of the scalar loop in
+    /// 32-bit lanes. Returns how many pixels it handled, leaving a tail shorter than a vector.
+    /// </summary>
+    private static int CrossColourRun(Span<uint> run, int greenToRed, int greenToBlue, int redToBlue)
+    {
+        ref uint first = ref MemoryMarshal.GetReference(run);
+        int i = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            var toRed = Vector256.Create(greenToRed);
+            var toBlue = Vector256.Create(greenToBlue);
+            var redToBlues = Vector256.Create(redToBlue);
+            var low = Vector256.Create(0xFF);
+            for (int last = run.Length - Vector256<uint>.Count; i <= last; i += Vector256<uint>.Count)
+            {
+                var argb = Vector256.LoadUnsafe(ref first, (nuint)i).AsInt32();
+                var green = (argb << 16) >> 24;
+                var red = ((argb >> 16) + ((toRed * green) >> 5)) & low;
+                var blue = argb + ((toBlue * green) >> 5) + ((redToBlues * ((red << 24) >> 24)) >> 5);
+                ((argb & Vector256.Create(unchecked((int)0xFF00FF00))) | (red << 16) | (blue & low)).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+            }
+        }
+
+        {
+            var toRed = Vector128.Create(greenToRed);
+            var toBlue = Vector128.Create(greenToBlue);
+            var redToBlues = Vector128.Create(redToBlue);
+            var low = Vector128.Create(0xFF);
+            for (int last = run.Length - Vector128<uint>.Count; i <= last; i += Vector128<uint>.Count)
+            {
+                var argb = Vector128.LoadUnsafe(ref first, (nuint)i).AsInt32();
+                var green = (argb << 16) >> 24;
+                var red = ((argb >> 16) + ((toRed * green) >> 5)) & low;
+                var blue = argb + ((toBlue * green) >> 5) + ((redToBlues * ((red << 24) >> 24)) >> 5);
+                ((argb & Vector128.Create(unchecked((int)0xFF00FF00))) | (red << 16) | (blue & low)).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+            }
+        }
+
+        return i;
+    }
+
+    /// <summary>
     /// Undoes the predictor transform in place. Works because each pixel needs only its own
     /// residual and pixels before it in scan order, which are already final. That includes the
     /// top-right neighbour of a pixel in the last column: by the spec it is the first pixel of the
     /// current row, which is exactly what sits one row back and one column on in a packed buffer.
     /// </summary>
-    public static void Predictor(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> modes)
+    public static void Predictor(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> modes, bool vectorised)
     {
         // The first row predicts from the left, after black for its first pixel.
         pixels[0] = Add(pixels[0], Black);
@@ -110,13 +179,13 @@ internal static class Vp8LTransforms
             while (x < width)
             {
                 int end = Math.Min((x & ~mask) + tileWidth, width);
-                PredictRun((int)(tiles[x >> bits] >> 8) & 0xF, pixels, start + x, end - x, width);
+                PredictRun((int)(tiles[x >> bits] >> 8) & 0xF, pixels, start + x, end - x, width, vectorised);
                 x = end;
             }
         }
     }
 
-    private static void PredictRun(int mode, Span<uint> p, int start, int count, int width)
+    private static void PredictRun(int mode, Span<uint> p, int start, int count, int width, bool vectorised)
     {
         int end = start + count;
         switch (mode)
@@ -170,9 +239,12 @@ internal static class Vp8LTransforms
                     p[i] = Add(p[i], ClampAddSubtractFull(p[i - 1], p[i - width], p[i - width - 1]));
                 break;
             case 13:
-                for (int i = start; i < end; i++)
+            {
+                int i = vectorised ? PredictHalfRun(p, start, end, width) : start;
+                for (; i < end; i++)
                     p[i] = Add(p[i], ClampAddSubtractHalf(Average2(p[i - 1], p[i - width]), p[i - width - 1]));
                 break;
+            }
             default:
                 // Mode 0, and 14 and 15, which the format leaves undefined and libwebp treats as 0.
                 for (int i = start; i < end; i++)
@@ -180,6 +252,47 @@ internal static class Vp8LTransforms
                 break;
         }
     }
+
+    /// <summary>
+    /// Predictor 13 with the four channels of a pixel in 16-bit lanes, so one pixel costs one
+    /// pass through the arithmetic instead of four. A pixel still waits for the one to its left.
+    /// Returns the first index not handled: each step loads four pixels, so the last three
+    /// pixels of the buffer are left to the scalar loop.
+    /// </summary>
+    private static int PredictHalfRun(Span<uint> p, int start, int end, int width)
+    {
+        int stop = Math.Min(end, p.Length - 3);
+        if (start >= stop)
+            return start;
+
+        ref uint first = ref MemoryMarshal.GetReference(p);
+        var zero = Vector128<short>.Zero;
+        var low = Vector128.Create((short)0xFF);
+        var left = Channels(ref first, start - 1);
+        var topLeft = Channels(ref first, start - width - 1);
+        int i = start;
+        for (; i < stop; i++)
+        {
+            var top = Channels(ref first, i - width);
+            var average = (left + top) >> 1;
+
+            // Half the distance from the top-left pixel, rounded towards zero as the scalar
+            // division does: an arithmetic shift rounds down, so negatives get one added first.
+            var distance = average - topLeft;
+            var half = (distance - (distance >> 15)) >> 1;
+            var predicted = Vector128.Min(Vector128.Max(average + half, zero), low);
+            left = (Channels(ref first, i) + predicted) & low;
+            Unsafe.Add(ref first, i) = Vector128.Narrow(left, left).AsUInt32().ToScalar();
+            topLeft = top;
+        }
+
+        return i;
+    }
+
+    /// <summary>The four channels of the pixel at <paramref name="at"/> in the low four lanes; the rest belong to the next pixel and are ignored.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> Channels(ref uint first, int at) =>
+        Vector128.WidenLower(Vector128.LoadUnsafe(ref first, (nuint)at).AsByte()).AsInt16();
 
     /// <summary>
     /// Replaces palette indices (in green, <paramref name="bits"/> bundled per pixel) with colours.

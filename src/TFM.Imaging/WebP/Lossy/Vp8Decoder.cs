@@ -1,6 +1,8 @@
 // Ported from libwebp src/dec/vp8_dec.c (VP8GetInfo, VP8GetHeaders).
 // Copyright 2010 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
+using System.Runtime.Intrinsics;
+
 namespace TFM.Imaging.WebP.Lossy;
 
 /// <summary>
@@ -52,7 +54,10 @@ internal static class Vp8Decoder
     /// </summary>
     /// <param name="vp8">The 'VP8 ' chunk payload.</param>
     /// <param name="rgb">Exactly width * height * 3 bytes, for the size <see cref="ReadSize"/> reports.</param>
-    public static void DecodeRgb(ReadOnlySpan<byte> vp8, Span<byte> rgb)
+    public static void DecodeRgb(ReadOnlySpan<byte> vp8, Span<byte> rgb) => DecodeRgb(vp8, rgb, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector kernels switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void DecodeRgb(ReadOnlySpan<byte> vp8, Span<byte> rgb, bool vectorised)
     {
         var (width, height) = ReadSize(vp8);
         if (rgb.Length != (long)width * height * 3)
@@ -66,7 +71,7 @@ internal static class Vp8Decoder
         var br = new Vp8BoolDecoder(afterHeader[..partitionLength]);
         var tokenData = afterHeader[partitionLength..];
 
-        using var frame = new Vp8FrameDecoder(width, height);
+        using var frame = new Vp8FrameDecoder(width, height, vectorised);
         frame.ParseHeaders(ref br, tokenData);
         frame.Decode(ref br, tokenData, rgb);
     }

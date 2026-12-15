@@ -51,6 +51,11 @@ public class Vp8Tests
         var rgb = new byte[width * height * 3];
         Vp8Decoder.DecodeRgb(data, rgb);
         AssertSameAsExpected(expect, rgb, width);
+
+        // The scalar kernels, which hardware without vector support uses, must give the same.
+        var scalar = new byte[width * height * 3];
+        Vp8Decoder.DecodeRgb(data, scalar, vectorised: false);
+        AssertSameAsExpected(expect, scalar, width);
     }
 
     [Fact]
@@ -188,7 +193,7 @@ public class Vp8Tests
                 // limit (ImageDecodeOptions), so such a mutation only exercises the header.
                 if ((long)width * height > 1 << 21)
                     continue;
-                Vp8Decoder.DecodeRgb(mutated, new byte[width * height * 3]);
+                Vp8Decoder.DecodeRgb(mutated, new byte[width * height * 3], vectorised: i % 2 == 0);
             }
             catch (ImagingException)
             {

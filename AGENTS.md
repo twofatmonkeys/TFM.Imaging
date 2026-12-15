@@ -47,6 +47,17 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - Prefer handing back encoded data a PDF can embed over decoding it.
 - SIMD (`System.Runtime.Intrinsics.Vector128/256`) only with a scalar fallback, and only where a
   benchmark shows the gain. Record before and after numbers in the commit message.
+- Every vector path sits behind a `vectorised` switch (a parameter or an internal overload) that
+  production code sets from `Vector128.IsHardwareAccelerated`, so a test can run the vector and
+  the scalar form on the same input and both stay covered: `PngFilterTests`, `Vp8LoopFilterTests`,
+  `Vp8YuvTests`, `Vp8LVectorTests`. Test every length around a vector's width, since each path
+  ends in a scalar tail.
+- Write a `Vector128.Shuffle` mask inline at the call. .NET 8 turns the shuffle into one
+  instruction only when it sees the constant there; a mask held in a local runs slower than the
+  scalar loop it replaces.
+- BenchmarkDotNet's ShortRun can drift by tens of percent between runs on a laptop as it warms
+  up. Compare a change against the `ImageSharp` row of the same run, or alternate the two builds
+  in one process, before believing a small difference.
 
 ## Tests and fixtures
 

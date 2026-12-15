@@ -4,6 +4,8 @@
 
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.WebP.Lossless;
@@ -126,15 +128,36 @@ internal ref struct Vp8LDecoder
         try
         {
             var argb = decoder.DecodeArgb(width, height, keepIndices: false, out _);
-            var pixels = argb.AsSpan(0, width * height);
-            for (int i = 0; i < pixels.Length; i++)
-                alpha[i] = (byte)(pixels[i] >> 8);
+            ExtractGreen(argb.AsSpan(0, width * height), alpha, Vector128.IsHardwareAccelerated);
             decoder.ReturnUInts(argb, width * height);
         }
         finally
         {
             decoder.Dispose();
         }
+    }
+
+    /// <summary>Writes each pixel's green channel as one byte; sixteen pixels a step when <paramref name="vectorised"/>.</summary>
+    internal static void ExtractGreen(ReadOnlySpan<uint> argb, Span<byte> green, bool vectorised)
+    {
+        green = green[..argb.Length];
+        int i = 0;
+        if (vectorised)
+        {
+            ref uint source = ref MemoryMarshal.GetReference(argb);
+            ref byte target = ref MemoryMarshal.GetReference(green);
+            for (int last = argb.Length - 16; i <= last; i += 16)
+            {
+                // Narrowing keeps the low half of each lane: first green and blue, then, after
+                // the shift, green alone.
+                var first = Vector128.Narrow(Vector128.LoadUnsafe(ref source, (nuint)i), Vector128.LoadUnsafe(ref source, (nuint)i + 4));
+                var second = Vector128.Narrow(Vector128.LoadUnsafe(ref source, (nuint)i + 8), Vector128.LoadUnsafe(ref source, (nuint)i + 12));
+                Vector128.Narrow(first >> 8, second >> 8).StoreUnsafe(ref target, (nuint)i);
+            }
+        }
+
+        for (; i < argb.Length; i++)
+            green[i] = (byte)(argb[i] >> 8);
     }
 
     /// <summary>Returns every pooled working buffer.</summary>
@@ -188,13 +211,13 @@ internal ref struct Vp8LDecoder
                 switch (t.Type)
                 {
                     case Vp8LTransformType.SubtractGreen:
-                        Vp8LTransforms.AddGreen(span[..(t.Width * height)]);
+                        Vp8LTransforms.AddGreen(span[..(t.Width * height)], Vector128.IsHardwareAccelerated);
                         break;
                     case Vp8LTransformType.Predictor:
-                        Vp8LTransforms.Predictor(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));
+                        Vp8LTransforms.Predictor(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength), Vector128.IsHardwareAccelerated);
                         break;
                     case Vp8LTransformType.CrossColour:
-                        Vp8LTransforms.CrossColour(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));
+                        Vp8LTransforms.CrossColour(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength), Vector128.IsHardwareAccelerated);
                         break;
                     case Vp8LTransformType.ColourIndexing:
                         Vp8LTransforms.ColourIndexing(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));
@@ -536,6 +559,11 @@ internal ref struct Vp8LDecoder
             }
 
             var cache = cacheArray.AsSpan(0, cacheSize);
+
+            // The loop works on a copy of the bit reader. Every call on it is inlined, so its
+            // bit buffer and count live in registers rather than being loaded from and stored
+            // to this decoder around each symbol, which is the chain every symbol waits on.
+            var br = _br;
             int pos = 0, col = 0, row = 0, lastCached = 0;
             ref readonly var group = ref groups[0];
 
@@ -551,7 +579,7 @@ internal ref struct Vp8LDecoder
                 }
                 else
                 {
-                    int code = ReadSymbol(tables, group.Green);
+                    int code = ReadSymbol(ref br, tables, group.Green);
                     if (code < LiteralCodes)
                     {
                         if (group.IsTrivialLiteral)
@@ -560,16 +588,16 @@ internal ref struct Vp8LDecoder
                         }
                         else
                         {
-                            uint red = (uint)ReadSymbol(tables, group.Red);
-                            uint blue = (uint)ReadSymbol(tables, group.Blue);
-                            uint alpha = (uint)ReadSymbol(tables, group.Alpha);
+                            uint red = (uint)ReadSymbol(ref br, tables, group.Red);
+                            uint blue = (uint)ReadSymbol(ref br, tables, group.Blue);
+                            uint alpha = (uint)ReadSymbol(ref br, tables, group.Alpha);
                             pixel = alpha << 24 | red << 16 | (uint)code << 8 | blue;
                         }
                     }
                     else if (code < LiteralCodes + LengthCodes)
                     {
-                        int length = ReadPrefixValue(code - LiteralCodes);
-                        int distance = DistanceFor(width, ReadPrefixValue(ReadSymbol(tables, group.Distance)));
+                        int length = ReadPrefixValue(ref br, code - LiteralCodes);
+                        int distance = DistanceFor(width, ReadPrefixValue(ref br, ReadSymbol(ref br, tables, group.Distance)));
                         if (distance > pos || length > total - pos)
                             throw Corrupt("A backward reference reaches outside the image.");
 
@@ -582,7 +610,7 @@ internal ref struct Vp8LDecoder
                             row++;
                         }
 
-                        if (_br.IsOverrun)
+                        if (br.IsOverrun)
                             throw Truncated();
                         if (pos < total && (col & mask) != 0)
                             group = ref groups[GroupIndex(meta, metaBits, metaWidth, col, row)];
@@ -610,7 +638,7 @@ internal ref struct Vp8LDecoder
                 {
                     col = 0;
                     row++;
-                    if (_br.IsOverrun)
+                    if (br.IsOverrun)
                         throw Truncated();
                     if (cacheSize > 0)
                     {
@@ -620,8 +648,9 @@ internal ref struct Vp8LDecoder
                 }
             }
 
-            if (_br.IsOverrun)
+            if (br.IsOverrun)
                 throw Truncated();
+            _br = br;
         }
         finally
         {
@@ -636,32 +665,32 @@ internal ref struct Vp8LDecoder
 
     /// <summary>Decodes one symbol: one root table lookup, and a second level lookup for long codes.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int ReadSymbol(ReadOnlySpan<HuffmanCode> tables, int tree)
+    private static int ReadSymbol(ref Vp8LBitReader br, ReadOnlySpan<HuffmanCode> tables, int tree)
     {
-        _br.Ensure(Vp8LHuffman.MaxCodeLength);
-        int index = tree + (int)(_br.Peek() & 0xFF);
+        br.Ensure(Vp8LHuffman.MaxCodeLength);
+        int index = tree + (int)(br.Peek() & 0xFF);
         var code = tables[index];
         int extra = code.Bits - Vp8LHuffman.RootBits;
         if (extra > 0)
         {
-            _br.Skip(Vp8LHuffman.RootBits);
-            index += code.Value + (int)(_br.Peek() & ((1u << extra) - 1));
+            br.Skip(Vp8LHuffman.RootBits);
+            index += code.Value + (int)(br.Peek() & ((1u << extra) - 1));
             code = tables[index];
         }
 
-        _br.Skip(code.Bits);
+        br.Skip(code.Bits);
         return code.Value;
     }
 
     /// <summary>Turns a length or distance prefix symbol and its extra bits into a value from 1.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int ReadPrefixValue(int symbol)
+    private static int ReadPrefixValue(ref Vp8LBitReader br, int symbol)
     {
         if (symbol < 4)
             return symbol + 1;
         int extraBits = (symbol - 2) >> 1;
         int offset = (2 + (symbol & 1)) << extraBits;
-        return offset + (int)_br.ReadBits(extraBits) + 1;
+        return offset + (int)br.ReadBits(extraBits) + 1;
     }
 
     /// <summary>Maps a distance code to a distance in pixels: the first 120 are 2D neighbourhood offsets.</summary>
@@ -740,21 +769,7 @@ internal ref struct Vp8LDecoder
         var alpha = PooledBuffer.Rent(count);
         try
         {
-            var source = argb.AsSpan(0, count);
-            var rgbSpan = rgb.Span;
-            var alphaSpan = alpha.Span;
-            uint allAlpha = 0xFF000000;
-            for (int i = 0, o = 0; i < source.Length; i++, o += 3)
-            {
-                uint p = source[i];
-                rgbSpan[o] = (byte)(p >> 16);
-                rgbSpan[o + 1] = (byte)(p >> 8);
-                rgbSpan[o + 2] = (byte)p;
-                alphaSpan[i] = (byte)(p >> 24);
-                allAlpha &= p;
-            }
-
-            if (allAlpha >> 24 == 0xFF)
+            if (SplitArgb(argb.AsSpan(0, count), rgb.Span, alpha.Span, Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian))
             {
                 alpha.Dispose();
                 alpha = null;
@@ -768,6 +783,52 @@ internal ref struct Vp8LDecoder
             alpha?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Writes ARGB words out as RGB bytes and an alpha plane, and returns whether every pixel is
+    /// opaque. <paramref name="vectorised"/> shuffles four pixels a step; it reads each word as
+    /// its four bytes in memory, so it is only for little endian hardware.
+    /// </summary>
+    internal static bool SplitArgb(ReadOnlySpan<uint> argb, Span<byte> rgb, Span<byte> alpha, bool vectorised)
+    {
+        rgb = rgb[..(3 * argb.Length)];
+        alpha = alpha[..argb.Length];
+        uint allAlpha = 0xFF000000;
+        int i = 0;
+        if (vectorised)
+        {
+            // The colour store is a whole vector, 12 bytes of colour and 4 of scratch that the
+            // next step overwrites, so the steps stop while 16 bytes still fit.
+            ref uint source = ref MemoryMarshal.GetReference(argb);
+            ref byte colour = ref MemoryMarshal.GetReference(rgb);
+            var all = Vector128.Create(allAlpha);
+            for (int last = argb.Length - 6; i <= last; i += 4)
+            {
+                var pixels = Vector128.LoadUnsafe(ref source, (nuint)i);
+                all &= pixels;
+                var bytes = pixels.AsByte();
+                Vector128.Shuffle(bytes, Vector128.Create((byte)2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12, 0x80, 0x80, 0x80, 0x80))
+                    .StoreUnsafe(ref colour, (nuint)(3 * i));
+                MemoryMarshal.Write(alpha[i..], Vector128.Shuffle(bytes,
+                    Vector128.Create((byte)3, 7, 11, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80)).AsUInt32().ToScalar());
+            }
+
+            allAlpha = all.GetElement(0) & all.GetElement(1) & all.GetElement(2) & all.GetElement(3);
+        }
+
+        for (; i < argb.Length; i++)
+        {
+            uint p = argb[i];
+            int o = 3 * i;
+            rgb[o] = (byte)(p >> 16);
+            rgb[o + 1] = (byte)(p >> 8);
+            rgb[o + 2] = (byte)p;
+            alpha[i] = (byte)(p >> 24);
+            allAlpha &= p;
+        }
+
+        return allAlpha >> 24 == 0xFF;
     }
 
     /// <summary>
