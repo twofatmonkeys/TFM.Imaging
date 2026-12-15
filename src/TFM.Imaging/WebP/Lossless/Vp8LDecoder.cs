@@ -138,6 +138,7 @@ internal ref struct Vp8LDecoder
     }
 
     /// <summary>Writes each pixel's green channel as one byte; sixteen pixels a step when <paramref name="vectorised"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static void ExtractGreen(ReadOnlySpan<uint> argb, Span<byte> green, bool vectorised)
     {
         green = green[..argb.Length];
@@ -489,6 +490,7 @@ internal ref struct Vp8LDecoder
         return offset;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ReadCodeLengths(scoped ReadOnlySpan<int> codeLengthLengths, Span<int> lengths)
     {
         Span<HuffmanCode> table = stackalloc HuffmanCode[1 << CodeLengthRootBits];
@@ -790,6 +792,7 @@ internal ref struct Vp8LDecoder
     /// opaque. <paramref name="vectorised"/> shuffles four pixels a step; it reads each word as
     /// its four bytes in memory, so it is only for little endian hardware.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static bool SplitArgb(ReadOnlySpan<uint> argb, Span<byte> rgb, Span<byte> alpha, bool vectorised)
     {
         rgb = rgb[..(3 * argb.Length)];
