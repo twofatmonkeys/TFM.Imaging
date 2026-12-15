@@ -52,4 +52,35 @@ public class Vp8LVectorTests
             }
         }
     }
+
+    [Fact]
+    public void AddGreen_VectorMatchesScalar_AtEveryLength()
+    {
+        var random = new Random(21);
+        for (int count = 0; count <= 70; count++)
+        {
+            var pixels = RandomPixels(random, count);
+            var expected = (uint[])pixels.Clone();
+            Vp8LTransforms.AddGreen(expected, vectorised: false);
+
+            // The scalar form itself: green added to red and to blue, each modulo 256.
+            for (int i = 0; i < count; i++)
+            {
+                uint p = pixels[i], green = (p >> 8) & 0xFF;
+                Assert.Equal((p & 0xFF00FF00) | ((((p >> 16) + green) & 0xFF) << 16) | ((p + green) & 0xFF), expected[i]);
+            }
+
+            var actual = (uint[])pixels.Clone();
+            Vp8LTransforms.AddGreen(actual, vectorised: true);
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    private static uint[] RandomPixels(Random random, int count)
+    {
+        var pixels = new uint[count];
+        for (int i = 0; i < count; i++)
+            pixels[i] = (uint)random.NextInt64(1L << 32);
+        return pixels;
+    }
 }

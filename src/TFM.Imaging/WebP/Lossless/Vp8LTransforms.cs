@@ -3,6 +3,8 @@
 // THIRD-PARTY-NOTICES.txt).
 
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossless;
 
@@ -42,9 +44,33 @@ internal static class Vp8LTransforms
 
     public static int SubSampleSize(int size, int bits) => (size + (1 << bits) - 1) >> bits;
 
-    public static void AddGreen(Span<uint> pixels)
+    public static void AddGreen(Span<uint> pixels, bool vectorised)
     {
-        for (int i = 0; i < pixels.Length; i++)
+        int i = 0;
+        if (vectorised)
+        {
+            // Green, copied into the red and blue positions of its own pixel, is added to the
+            // pixel as bytes, which keeps each channel's carry to itself.
+            ref uint first = ref MemoryMarshal.GetReference(pixels);
+            if (Vector256.IsHardwareAccelerated)
+            {
+                for (int last = pixels.Length - Vector256<uint>.Count; i <= last; i += Vector256<uint>.Count)
+                {
+                    var argb = Vector256.LoadUnsafe(ref first, (nuint)i);
+                    var green = (argb >> 8) & Vector256.Create(0xFFu);
+                    (argb.AsByte() + (green | (green << 16)).AsByte()).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+                }
+            }
+
+            for (int last = pixels.Length - Vector128<uint>.Count; i <= last; i += Vector128<uint>.Count)
+            {
+                var argb = Vector128.LoadUnsafe(ref first, (nuint)i);
+                var green = (argb >> 8) & Vector128.Create(0xFFu);
+                (argb.AsByte() + (green | (green << 16)).AsByte()).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+            }
+        }
+
+        for (; i < pixels.Length; i++)
         {
             uint argb = pixels[i];
             uint green = (argb >> 8) & 0xFF;

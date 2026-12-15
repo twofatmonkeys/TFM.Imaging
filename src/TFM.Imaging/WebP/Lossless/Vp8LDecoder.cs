@@ -190,7 +190,7 @@ internal ref struct Vp8LDecoder
                 switch (t.Type)
                 {
                     case Vp8LTransformType.SubtractGreen:
-                        Vp8LTransforms.AddGreen(span[..(t.Width * height)]);
+                        Vp8LTransforms.AddGreen(span[..(t.Width * height)], Vector128.IsHardwareAccelerated);
                         break;
                     case Vp8LTransformType.Predictor:
                         Vp8LTransforms.Predictor(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));
