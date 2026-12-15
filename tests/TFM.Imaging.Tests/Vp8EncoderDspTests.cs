@@ -1,0 +1,320 @@
+using TFM.Imaging.WebP.Lossy;
+
+namespace TFM.Imaging.Tests;
+
+/// <summary>
+/// The VP8 encoder's building blocks against the decoder's inverses and against independent
+/// reckonings: transforms, quantiser, boolean encoder, cost tables and colour conversion.
+/// </summary>
+public class Vp8EncoderDspTests
+{
+    private const int Bps = Vp8Dsp.Bps;
+
+    [Fact]
+    public void ForwardDct_ThenDecoderInverse_GivesTheSourceBack()
+    {
+        var random = new Random(1);
+        var src = new byte[4 * Bps];
+        var reference = new byte[4 * Bps];
+        var dst = new byte[4 * Bps];
+        var coeffs = new short[16];
+        int worst = 0;
+        for (int trial = 0; trial < 20000; trial++)
+        {
+            // Mostly small residuals, as prediction leaves them, and some full range ones.
+            int spread = trial % 4 == 0 ? 256 : 40;
+            for (int y = 0; y < 4; y++)
+            {
+                for (int x = 0; x < 4; x++)
+                {
+                    reference[y * Bps + x] = (byte)random.Next(256);
+                    src[y * Bps + x] = (byte)Math.Clamp(reference[y * Bps + x] + random.Next(-spread, spread), 0, 255);
+                }
+            }
+
+            Vp8EncoderDsp.FTransform(src, 0, reference, 0, coeffs);
+            Vp8EncoderDsp.ITransform(reference, 0, coeffs, dst, 0, false);
+            for (int y = 0; y < 4; y++)
+            {
+                for (int x = 0; x < 4; x++)
+                    worst = Math.Max(worst, Math.Abs(src[y * Bps + x] - dst[y * Bps + x]));
+            }
+        }
+
+        // The VP8 transform pair is not exactly invertible; libwebp's rounding keeps it within 1.
+        Assert.True(worst <= 1, $"Round trip error {worst}.");
+    }
+
+    [Fact]
+    public void ForwardWht_ThenDecoderInverse_GivesTheDcsBack()
+    {
+        var random = new Random(2);
+        var blocks = new short[256];
+        var y2 = new short[16];
+        var back = new short[256];
+        int worst = 0;
+        for (int trial = 0; trial < 20000; trial++)
+        {
+            for (int i = 0; i < 16; i++)
+                blocks[16 * i] = (short)random.Next(-2040, 2041);   // luma DCs are 12-bit signed
+            Vp8EncoderDsp.FTransformWht(blocks, y2);
+            Vp8Dsp.TransformWht(y2, back);
+            for (int i = 0; i < 16; i++)
+                worst = Math.Max(worst, Math.Abs(blocks[16 * i] - back[16 * i]));
+        }
+
+        Assert.True(worst <= 1, $"Round trip error {worst}.");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Quantiser_ZeroThresholdIsExact_AndDequantisesWithinHalfAStep(int type)
+    {
+        var ac = Vp8Tables.AcTable;
+        var dc = Vp8Tables.DcTable;
+        for (int qi = 0; qi < 128; qi += 9)
+        {
+            var m = new Vp8Matrix();
+            m.Q[0] = dc[qi];
+            m.Q[1] = ac[qi];
+            Vp8Encoder.ExpandMatrix(m, type);
+
+            var input = new short[16];
+            var levels = new short[16];
+            for (int coeff = -2048; coeff <= 2047; coeff++)
+            {
+                input.AsSpan().Fill((short)coeff);
+                Vp8EncoderDsp.QuantizeBlock(input, levels, m);
+                for (int n = 0; n < 16; n++)
+                {
+                    int j = Vp8Tables.Zigzag[n];
+                    int magnitude = Math.Abs(coeff) + m.Sharpen[j];
+                    // Zero exactly at and below zthresh, as ExpandMatrix promises.
+                    Assert.Equal(magnitude > m.ZThresh[j], levels[n] != 0);
+                    Assert.Equal(levels[n] * m.Q[j], input[j]);
+                    if (levels[n] != 0)
+                        Assert.Equal(Math.Sign(coeff), Math.Sign(levels[n]));
+                    // The biases (96..115 of 256) round below the midpoint, never by more than a step.
+                    Assert.True(Math.Abs(magnitude - Math.Abs(input[j])) < m.Q[j], $"q {m.Q[j]}, coefficient {coeff}, level {levels[n]}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void BoolWriter_IsReadBackByTheDecoder()
+    {
+        var random = new Random(3);
+        var ops = new List<(int Kind, int Value, int Prob)>();
+        for (int i = 0; i < 50000; i++)
+        {
+            int kind = random.Next(10);
+            ops.Add(kind switch
+            {
+                < 6 => (0, random.Next(100) < 90 ? 1 : 0, random.Next(1, 256)),   // biased bits, long carries
+                6 => (1, random.Next(2), 0),
+                7 => (2, random.Next(1 << 8), 8),
+                8 => (3, random.Next(-127, 128), 7),
+                _ => (0, 1, 1),   // the least likely symbol, the largest renormalisation
+            });
+        }
+
+        using var writer = new Vp8BitWriter(16);
+        foreach (var (kind, value, prob) in ops)
+        {
+            switch (kind)
+            {
+                case 0: writer.PutBit(value, prob); break;
+                case 1: writer.PutBitUniform(value); break;
+                case 2: writer.PutBits((uint)value, prob); break;
+                default: writer.PutSignedBits(value, prob); break;
+            }
+        }
+
+        writer.Finish();
+        var data = writer.Written.ToArray();
+
+        var reader = new Vp8BoolDecoder(data);
+        for (int i = 0; i < ops.Count; i++)
+        {
+            var (kind, value, prob) = ops[i];
+            int read = kind switch
+            {
+                0 => reader.GetBit(prob),
+                1 => reader.GetBit(0x80),
+                2 => reader.GetValue(prob),
+                _ => reader.GetBit(0x80) != 0 ? reader.GetSignedValue(prob) : 0,
+            };
+            Assert.True(value == read, $"Symbol {i} (kind {kind}): wrote {value}, read {read}.");
+        }
+
+        Assert.False(reader.Eof);
+    }
+
+    [Fact]
+    public void EntropyCost_IsMinusLog2OfTheProbability()
+    {
+        var cost = Vp8EncoderTables.EntropyCost;
+        // Probability 1 is costed as 2 (1792), libwebp's cap.
+        for (int p = 2; p < 256; p++)
+        {
+            double bits = -Math.Log2(p / 256.0) * 256;
+            Assert.True(Math.Abs(cost[p] - bits) <= 0.06 * bits + 8, $"p {p}: {cost[p]} against {bits:F1}.");
+        }
+    }
+
+    /// <summary>
+    /// The residual cost the mode decisions use, built from the level cost tables, equals the cost of
+    /// walking the VP8 token tree (RFC 6386 section 13) and adding each coded bit's entropy cost,
+    /// apart from one known gap in libwebp's fixed level costs (levels 9 and 10).
+    /// </summary>
+    [Fact]
+    public void ResidualCost_EqualsTheTokenTreeCost()
+    {
+        using var proba = new Vp8EncoderProba();
+        proba.CalculateLevelCosts();
+        var random = new Random(4);
+        var coeffs = new short[16];
+        for (int trial = 0; trial < 20000; trial++)
+        {
+            int type = random.Next(4);
+            int first = type == 0 ? 1 : 0;
+            int ctx = random.Next(3);
+            coeffs.AsSpan().Clear();
+            int count = random.Next(17);
+            for (int k = 0; k < count; k++)
+            {
+                int n = random.Next(first, 16);
+                int magnitude = random.Next(4) switch { 0 => 1, 1 => random.Next(1, 12), 2 => random.Next(1, 80), _ => random.Next(1, 2048) };
+                coeffs[n] = (short)(random.Next(2) == 0 ? magnitude : -magnitude);
+            }
+
+            int expected = TreeCost(proba.Coeffs, type, first, ctx, coeffs);
+            Assert.Equal(expected, proba.GetResidualCost(ctx, type, first, coeffs));
+        }
+    }
+
+    // An independent reckoning of a block's coding cost, node by node.
+    private static int TreeCost(byte[] probs, int type, int first, int ctx, short[] coeffs)
+    {
+        int last = -1;
+        for (int n = 15; n >= first; n--)
+        {
+            if (coeffs[n] != 0)
+            {
+                last = n;
+                break;
+            }
+        }
+
+        int cost = 0;
+        bool checkEob = true;
+        for (int n = first; n < 16; n++)
+        {
+            var p = probs.AsSpan(Vp8EncoderProba.Index(type, Vp8Tables.Bands[n], ctx), 11);
+            if (checkEob)
+            {
+                cost += Vp8EncoderProba.BitCost(n <= last ? 1 : 0, p[0]);
+                if (n > last)
+                    break;
+            }
+
+            int v = Math.Abs((int)coeffs[n]);
+            cost += Vp8EncoderProba.BitCost(v != 0 ? 1 : 0, p[1]);
+            if (v == 0)
+            {
+                ctx = 0;
+                checkEob = false;
+                continue;
+            }
+
+            cost += Vp8EncoderProba.BitCost(v > 1 ? 1 : 0, p[2]);
+            if (v > 1)
+            {
+                cost += Vp8EncoderProba.BitCost(v > 4 ? 1 : 0, p[3]);
+                if (v <= 4)
+                {
+                    cost += Vp8EncoderProba.BitCost(v != 2 ? 1 : 0, p[4]);
+                    if (v != 2)
+                        cost += Vp8EncoderProba.BitCost(v == 4 ? 1 : 0, p[5]);
+                }
+                else
+                {
+                    cost += Vp8EncoderProba.BitCost(v > 10 ? 1 : 0, p[6]);
+                    if (v <= 10)
+                    {
+                        cost += Vp8EncoderProba.BitCost(v > 6 ? 1 : 0, p[7]);
+                        if (v <= 6)
+                        {
+                            cost += Vp8EncoderProba.BitCost(v == 6 ? 1 : 0, 159);
+                        }
+                        else
+                        {
+                            cost += Vp8EncoderProba.BitCost(v >= 9 ? 1 : 0, 165);
+                            // libwebp's VP8LevelFixedCosts leaves out this bit for levels 9 and 10
+                            // (640 for both); the encoder keeps libwebp's table, so do the same.
+                            if (v < 9)
+                                cost += Vp8EncoderProba.BitCost((v & 1) == 0 ? 1 : 0, 145);
+                        }
+                    }
+                    else
+                    {
+                        int cat = v < 19 ? 0 : v < 35 ? 1 : v < 67 ? 2 : 3;
+                        cost += Vp8EncoderProba.BitCost(cat >= 2 ? 1 : 0, p[8]);
+                        cost += Vp8EncoderProba.BitCost(cat & 1, p[9 + (cat >> 1)]);
+                        var table = cat switch { 0 => Vp8Tables.Cat3, 1 => Vp8Tables.Cat4, 2 => Vp8Tables.Cat5, _ => Vp8Tables.Cat6 };
+                        int extra = v - (3 + (8 << cat));
+                        for (int b = 0; b < table.Length; b++)
+                            cost += Vp8EncoderProba.BitCost((extra >> (table.Length - 1 - b)) & 1, table[b]);
+                    }
+                }
+            }
+
+            cost += 256;   // the sign, at probability one half
+            ctx = v == 1 ? 1 : 2;
+            checkEob = true;
+        }
+
+        return cost;
+    }
+
+    [Fact]
+    public void GammaTables_AreLibwebpsFormulas()
+    {
+        var toLinear = Vp8EncoderTables.GammaToLinear;
+        for (int v = 0; v < 256; v++)
+            Assert.Equal((int)(Math.Pow(1.0 / 255.0 * v, 0.80) * 4095 + .5), toLinear[v]);
+
+        var toGamma = Vp8EncoderTables.LinearToGamma;
+        double scale = (double)(1 << 7) / 4095;
+        for (int v = 0; v <= 32; v++)
+            Assert.Equal((int)(255.0 * Math.Pow(scale * v, 1.0 / 0.80) + .5), toGamma[v]);
+    }
+
+    [Fact]
+    public void YuvConversion_OfGreysIsLimitedRangeLuma_AndNeutralChroma()
+    {
+        var rgb = new byte[256 * 2 * 3];
+        for (int i = 0; i < 512; i++)
+            rgb[3 * i] = rgb[3 * i + 1] = rgb[3 * i + 2] = (byte)(i & 255);
+        var y = new byte[512];
+        var u = new byte[128];
+        var v = new byte[128];
+        Vp8EncoderYuv.Convert(rgb, 256, 2, y, u, v);
+        for (int i = 0; i < 256; i++)
+            Assert.Equal(16 + (219 * i + 127) / 255, y[i], 1.0);   // BT.601: 16 to 235
+        Assert.All(u, value => Assert.InRange(value, 127, 129));
+        Assert.All(v, value => Assert.InRange(value, 127, 129));
+    }
+
+    [Fact]
+    public void PhotoRgbHelper_MatchesThePythonGenerator()
+    {
+        var entry = Fixtures.Manifest("webp-lossy-encode")["source_photo_64x48.png"];
+        using var source = ImageDecoder.DecodePixels(Fixtures.Load("webp-lossy-encode", "source_photo_64x48.png"));
+        var generated = Vp8EncoderTests.PhotoRgb(64, 48, entry.GetProperty("seed").GetInt32());
+        Assert.True(source.Pixels.Span.SequenceEqual(generated));
+    }
+}

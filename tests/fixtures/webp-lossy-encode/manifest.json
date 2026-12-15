@@ -1,0 +1,86 @@
+[
+  {
+    "file": "source_photo_1024x768.png",
+    "outcome": "decoded",
+    "width": 1024,
+    "height": 768,
+    "seed": 23,
+    "references": [
+      {
+        "quality": 50,
+        "size": 21948,
+        "psnr": 26.634,
+        "sha256": "a1e3de1fcdb8634167d4fdffbbb7b3ef7ff9acf164e314087ab304ee3039267d"
+      },
+      {
+        "quality": 75,
+        "size": 27372,
+        "psnr": 26.542,
+        "sha256": "1381a6326d00fb56c64ecf84a137f7de9547787c891b95b6bd383e05ca8e3c39"
+      },
+      {
+        "quality": 90,
+        "size": 65632,
+        "psnr": 26.68,
+        "sha256": "1c0c74222413c72f61fd651744a49a49c6fc3d27b986af433d0997014b91a7d5"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_photo_257x129.png",
+    "outcome": "decoded",
+    "width": 257,
+    "height": 129,
+    "seed": 22,
+    "references": [
+      {
+        "quality": 50,
+        "size": 2040,
+        "psnr": 24.092,
+        "sha256": "36315d18166f6c9eb93037573432c52ef836f6df57e3308daf0aefc2c33e2106"
+      },
+      {
+        "quality": 75,
+        "size": 2484,
+        "psnr": 24.271,
+        "sha256": "ac6270d617350f7539cc322a6eb7a74a83e2932c3d7ad843ccb525915c935330"
+      },
+      {
+        "quality": 90,
+        "size": 5316,
+        "psnr": 25.559,
+        "sha256": "938bf0682d08dfad94d3b9530a945f2527db31dcc1c0a405cac8deb83ef1b76c"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_photo_64x48.png",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "seed": 21,
+    "references": [
+      {
+        "quality": 50,
+        "size": 452,
+        "psnr": 24.19,
+        "sha256": "070bb197dbf8b873455c900e7921f57e002dfa056d0fc018fc2d278affaf7d62"
+      },
+      {
+        "quality": 75,
+        "size": 516,
+        "psnr": 24.847,
+        "sha256": "b8fbee5336087f60193eee4c189569132e1959277878701493f28d27217fd5ec"
+      },
+      {
+        "quality": 90,
+        "size": 868,
+        "psnr": 25.483,
+        "sha256": "52a52b16cb5646e89ed7d08c3f8c9bbbf9bcd5878f06451f3c8ecf5c174de349"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  }
+]

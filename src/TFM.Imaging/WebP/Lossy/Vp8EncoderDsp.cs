@@ -1,0 +1,652 @@
+// Ported from libwebp 1.6.0 src/dsp/enc.c (the portable C versions) and src/dsp/quant.h.
+// Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
+
+using System.Runtime.CompilerServices;
+
+namespace TFM.Imaging.WebP.Lossy;
+
+/// <summary>
+/// The encoder's pixel kernels: forward transforms, the prediction of every intra mode into
+/// libwebp's prediction cache, distortion metrics and quantisation. The inverse transforms are the
+/// decoder's (<see cref="Vp8Dsp"/>), so the encoder reconstructs exactly what a decoder will.
+/// </summary>
+/// <remarks>
+/// libwebp's SIMD versions are bit exact with these portable ones. Blocks are addressed as a span
+/// and an offset with stride <see cref="Bps"/>, like libwebp's pointers into its work buffers.
+/// </remarks>
+internal static class Vp8EncoderDsp
+{
+    public const int Bps = Vp8Dsp.Bps;
+
+    // Layout of the prediction cache (libwebp's yuv_p): the four 16x16 luma predictions, the four
+    // chroma predictions (U and V side by side), then the ten 4x4 predictions and a scratch block.
+    public const int I16DC16 = 0;
+    public const int I16TM16 = I16DC16 + 16;
+    public const int I16VE16 = 16 * Bps;
+    public const int I16HE16 = I16VE16 + 16;
+    public const int C8DC8 = 2 * 16 * Bps;
+    public const int C8TM8 = C8DC8 + 16;
+    public const int C8VE8 = 2 * 16 * Bps + 8 * Bps;
+    public const int C8HE8 = C8VE8 + 16;
+    public const int I4DC4 = 3 * 16 * Bps;
+    public const int I4HD4 = 3 * 16 * Bps + 4 * Bps;
+    public const int I4TMP = I4HD4 + 8;
+    public const int PredSize = 32 * Bps + 16 * Bps + 8 * Bps;
+
+    /// <summary>Offsets of the 16x16 and chroma predictions, indexed by mode (DC, TM, V, H).</summary>
+    public static ReadOnlySpan<ushort> I16ModeOffsets => [I16DC16, I16TM16, I16VE16, I16HE16];
+
+    public static ReadOnlySpan<ushort> UvModeOffsets => [C8DC8, C8TM8, C8VE8, C8HE8];
+
+    /// <summary>Offsets of the ten 4x4 predictions, indexed by B_DC_PRED to B_HU_PRED.</summary>
+    public static ReadOnlySpan<ushort> I4ModeOffsets =>
+        [I4DC4, I4DC4 + 4, I4DC4 + 8, I4DC4 + 12, I4DC4 + 16, I4DC4 + 20, I4DC4 + 24, I4DC4 + 28, I4HD4, I4HD4 + 4];
+
+    /// <summary>Top-left offsets of the 16 luma blocks, then the 4 U and 4 V blocks (VP8DspScan).</summary>
+    public static ReadOnlySpan<ushort> Scan =>
+    [
+        0 + 0 * Bps, 4 + 0 * Bps, 8 + 0 * Bps, 12 + 0 * Bps,
+        0 + 4 * Bps, 4 + 4 * Bps, 8 + 4 * Bps, 12 + 4 * Bps,
+        0 + 8 * Bps, 4 + 8 * Bps, 8 + 8 * Bps, 12 + 8 * Bps,
+        0 + 12 * Bps, 4 + 12 * Bps, 8 + 12 * Bps, 12 + 12 * Bps,
+        0 + 0 * Bps, 4 + 0 * Bps, 0 + 4 * Bps, 4 + 4 * Bps,
+        8 + 0 * Bps, 12 + 0 * Bps, 8 + 4 * Bps, 12 + 4 * Bps,
+    ];
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static byte Clip8(int v) => (v & ~0xFF) == 0 ? (byte)v : v < 0 ? (byte)0 : (byte)255;
+
+    // ---------------------------------------------------------------- transforms
+
+    /// <summary>Forward DCT of the 4x4 difference src - ref (FTransform_C).</summary>
+    public static void FTransform(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output)
+    {
+        Span<int> tmp = stackalloc int[16];
+        for (int i = 0; i < 4; i++, srcOff += Bps, refOff += Bps)
+        {
+            int d0 = src[srcOff] - reference[refOff];
+            int d1 = src[srcOff + 1] - reference[refOff + 1];
+            int d2 = src[srcOff + 2] - reference[refOff + 2];
+            int d3 = src[srcOff + 3] - reference[refOff + 3];
+            int a0 = d0 + d3;
+            int a1 = d1 + d2;
+            int a2 = d1 - d2;
+            int a3 = d0 - d3;
+            tmp[0 + i * 4] = (a0 + a1) * 8;
+            tmp[1 + i * 4] = (a2 * 2217 + a3 * 5352 + 1812) >> 9;
+            tmp[2 + i * 4] = (a0 - a1) * 8;
+            tmp[3 + i * 4] = (a3 * 2217 - a2 * 5352 + 937) >> 9;
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            int a0 = tmp[0 + i] + tmp[12 + i];
+            int a1 = tmp[4 + i] + tmp[8 + i];
+            int a2 = tmp[4 + i] - tmp[8 + i];
+            int a3 = tmp[0 + i] - tmp[12 + i];
+            output[0 + i] = (short)((a0 + a1 + 7) >> 4);
+            output[4 + i] = (short)(((a2 * 2217 + a3 * 5352 + 12000) >> 16) + (a3 != 0 ? 1 : 0));
+            output[8 + i] = (short)((a0 - a1 + 7) >> 4);
+            output[12 + i] = (short)((a3 * 2217 - a2 * 5352 + 51000) >> 16);
+        }
+    }
+
+    /// <summary>Two horizontally adjacent blocks, into output[0..15] and output[16..31].</summary>
+    public static void FTransform2(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output)
+    {
+        FTransform(src, srcOff, reference, refOff, output);
+        FTransform(src, srcOff + 4, reference, refOff + 4, output[16..]);
+    }
+
+    /// <summary>
+    /// Forward Walsh-Hadamard transform of the sixteen luma DCs, read from every 16th coefficient
+    /// of <paramref name="input"/> (FTransformWHT_C).
+    /// </summary>
+    public static void FTransformWht(ReadOnlySpan<short> input, Span<short> output)
+    {
+        Span<int> tmp = stackalloc int[16];
+        for (int i = 0, at = 0; i < 4; i++, at += 64)
+        {
+            int a0 = input[at + 0 * 16] + input[at + 2 * 16];
+            int a1 = input[at + 1 * 16] + input[at + 3 * 16];
+            int a2 = input[at + 1 * 16] - input[at + 3 * 16];
+            int a3 = input[at + 0 * 16] - input[at + 2 * 16];
+            tmp[0 + i * 4] = a0 + a1;
+            tmp[1 + i * 4] = a3 + a2;
+            tmp[2 + i * 4] = a3 - a2;
+            tmp[3 + i * 4] = a0 - a1;
+        }
+
+        for (int i = 0; i < 4; i++)
+        {
+            int a0 = tmp[0 + i] + tmp[8 + i];
+            int a1 = tmp[4 + i] + tmp[12 + i];
+            int a2 = tmp[4 + i] - tmp[12 + i];
+            int a3 = tmp[0 + i] - tmp[8 + i];
+            int b0 = a0 + a1;
+            int b1 = a3 + a2;
+            int b2 = a3 - a2;
+            int b3 = a0 - a1;
+            output[0 + i] = (short)(b0 >> 1);
+            output[4 + i] = (short)(b1 >> 1);
+            output[8 + i] = (short)(b2 >> 1);
+            output[12 + i] = (short)(b3 >> 1);
+        }
+    }
+
+    /// <summary>
+    /// Inverse DCT of one block (two side by side when <paramref name="two"/> is set) added to the
+    /// prediction at <paramref name="refOff"/>, written at <paramref name="dstOff"/> (ITransform_C).
+    /// The prediction is copied first and the decoder's in place transform applied, which is the
+    /// same arithmetic.
+    /// </summary>
+    public static void ITransform(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff, bool two)
+    {
+        int width = two ? 8 : 4;
+        for (int y = 0; y < 4; y++)
+            reference.Slice(refOff + y * Bps, width).CopyTo(dst[(dstOff + y * Bps)..]);
+        Vp8Dsp.Transform(input, dst, dstOff, two);
+    }
+
+    // ---------------------------------------------------------------- intra predictions
+
+    private static void Fill(Span<byte> dst, int o, byte value, int size)
+    {
+        for (int j = 0; j < size; j++)
+            dst.Slice(o + j * Bps, size).Fill(value);
+    }
+
+    // 'top' holds the samples above, 'left' the corner at [0] and the samples to the left from [1].
+    private static void VerticalPred(Span<byte> dst, int o, ReadOnlySpan<byte> top, bool hasTop, int size)
+    {
+        if (hasTop)
+        {
+            for (int j = 0; j < size; j++)
+                top[..size].CopyTo(dst[(o + j * Bps)..]);
+        }
+        else
+        {
+            Fill(dst, o, 127, size);
+        }
+    }
+
+    private static void HorizontalPred(Span<byte> dst, int o, ReadOnlySpan<byte> left, bool hasLeft, int size)
+    {
+        if (hasLeft)
+        {
+            for (int j = 0; j < size; j++)
+                dst.Slice(o + j * Bps, size).Fill(left[1 + j]);
+        }
+        else
+        {
+            Fill(dst, o, 129, size);
+        }
+    }
+
+    private static void TrueMotion(Span<byte> dst, int o, ReadOnlySpan<byte> left, bool hasLeft, ReadOnlySpan<byte> top, bool hasTop, int size)
+    {
+        if (hasLeft)
+        {
+            if (hasTop)
+            {
+                int corner = left[0];
+                for (int y = 0; y < size; y++)
+                {
+                    int row = o + y * Bps;
+                    int l = left[1 + y] - corner;
+                    for (int x = 0; x < size; x++)
+                        dst[row + x] = Clip8(top[x] + l);
+                }
+            }
+            else
+            {
+                HorizontalPred(dst, o, left, true, size);
+            }
+        }
+        else if (hasTop)
+        {
+            // Without left samples (129) and with the corner at 129 too, TM is a vertical copy.
+            VerticalPred(dst, o, top, true, size);
+        }
+        else
+        {
+            Fill(dst, o, 129, size);
+        }
+    }
+
+    private static void DcMode(Span<byte> dst, int o, ReadOnlySpan<byte> left, bool hasLeft, ReadOnlySpan<byte> top, bool hasTop, int size, int round, int shift)
+    {
+        int dc = 0;
+        if (hasTop)
+        {
+            for (int j = 0; j < size; j++)
+                dc += top[j];
+            if (hasLeft)
+            {
+                for (int j = 0; j < size; j++)
+                    dc += left[1 + j];
+            }
+            else
+            {
+                dc += dc;
+            }
+
+            dc = (dc + round) >> shift;
+        }
+        else if (hasLeft)
+        {
+            for (int j = 0; j < size; j++)
+                dc += left[1 + j];
+            dc += dc;
+            dc = (dc + round) >> shift;
+        }
+        else
+        {
+            dc = 0x80;
+        }
+
+        Fill(dst, o, (byte)dc, size);
+    }
+
+    /// <summary>
+    /// The four 16x16 predictions (Intra16Preds_C). <paramref name="left"/> is the corner then 16
+    /// samples; <paramref name="top"/> 16 samples. A missing side gives libwebp's 127 / 129 borders.
+    /// </summary>
+    public static void PredictLuma16(Span<byte> dst, int o, ReadOnlySpan<byte> left, bool hasLeft, ReadOnlySpan<byte> top, bool hasTop)
+    {
+        DcMode(dst, o + I16DC16, left, hasLeft, top, hasTop, 16, 16, 5);
+        VerticalPred(dst, o + I16VE16, top, hasTop, 16);
+        HorizontalPred(dst, o + I16HE16, left, hasLeft, 16);
+        TrueMotion(dst, o + I16TM16, left, hasLeft, top, hasTop, 16);
+    }
+
+    /// <summary>
+    /// The four chroma predictions for U and V (IntraChromaPreds_C). <paramref name="left"/> is the
+    /// U corner and 8 U samples, then from [16] the V corner and 8 V samples; <paramref name="top"/>
+    /// is 8 U then 8 V samples.
+    /// </summary>
+    public static void PredictChroma8(Span<byte> dst, int o, ReadOnlySpan<byte> left, bool hasLeft, ReadOnlySpan<byte> top, bool hasTop)
+    {
+        for (int ch = 0; ch < 2; ch++)
+        {
+            var l = hasLeft ? left[(16 * ch)..] : left;
+            var t = hasTop ? top[(8 * ch)..] : top;
+            int at = o + 8 * ch;
+            DcMode(dst, at + C8DC8, l, hasLeft, t, hasTop, 8, 8, 4);
+            VerticalPred(dst, at + C8VE8, t, hasTop, 8);
+            HorizontalPred(dst, at + C8HE8, l, hasLeft, 8);
+            TrueMotion(dst, at + C8TM8, l, hasLeft, t, hasTop, 8);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static byte Avg3(int a, int b, int c) => (byte)((a + 2 * b + c + 2) >> 2);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static byte Avg2(int a, int b) => (byte)((a + b + 1) >> 1);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Put(Span<byte> d, int o, int x, int y, byte v) => d[o + x + y * Bps] = v;
+
+    /// <summary>
+    /// The ten 4x4 predictions (Intra4Preds_C). <paramref name="b"/>[<paramref name="t"/>] is the
+    /// first sample above the block: left samples at t - 2 down to t - 5, the corner at t - 1, the
+    /// top at t to t + 3 and the top right at t + 4 to t + 7.
+    /// </summary>
+    public static void PredictLuma4(Span<byte> dst, int o, ReadOnlySpan<byte> b, int t)
+    {
+        int x0 = b[t - 1], i = b[t - 2], j = b[t - 3], k = b[t - 4], l = b[t - 5];
+        int a = b[t], bb = b[t + 1], c = b[t + 2], d = b[t + 3];
+        int e = b[t + 4], f = b[t + 5], g = b[t + 6], h = b[t + 7];
+
+        // DC4
+        int dc = 4;
+        for (int n = 0; n < 4; n++)
+            dc += b[t + n] + b[t - 5 + n];
+        Fill(dst, o + I4ModeOffsets[Vp8Dsp.BDcPred], (byte)(dc >> 3), 4);
+
+        // TM4
+        int tm = o + I4ModeOffsets[Vp8Dsp.BTmPred];
+        for (int y = 0; y < 4; y++)
+        {
+            int left = b[t - 2 - y] - x0;
+            for (int x = 0; x < 4; x++)
+                dst[tm + y * Bps + x] = Clip8(b[t + x] + left);
+        }
+
+        // VE4
+        int ve = o + I4ModeOffsets[Vp8Dsp.BVePred];
+        byte v0 = Avg3(x0, a, bb), v1 = Avg3(a, bb, c), v2 = Avg3(bb, c, d), v3 = Avg3(c, d, e);
+        for (int y = 0; y < 4; y++)
+        {
+            Put(dst, ve, 0, y, v0);
+            Put(dst, ve, 1, y, v1);
+            Put(dst, ve, 2, y, v2);
+            Put(dst, ve, 3, y, v3);
+        }
+
+        // HE4
+        int he = o + I4ModeOffsets[Vp8Dsp.BHePred];
+        dst.Slice(he, 4).Fill(Avg3(x0, i, j));
+        dst.Slice(he + Bps, 4).Fill(Avg3(i, j, k));
+        dst.Slice(he + 2 * Bps, 4).Fill(Avg3(j, k, l));
+        dst.Slice(he + 3 * Bps, 4).Fill(Avg3(k, l, l));
+
+        // RD4
+        int rd = o + I4ModeOffsets[Vp8Dsp.BRdPred];
+        Put(dst, rd, 0, 3, Avg3(j, k, l));
+        byte v = Avg3(i, j, k);
+        Put(dst, rd, 0, 2, v); Put(dst, rd, 1, 3, v);
+        v = Avg3(x0, i, j);
+        Put(dst, rd, 0, 1, v); Put(dst, rd, 1, 2, v); Put(dst, rd, 2, 3, v);
+        v = Avg3(a, x0, i);
+        Put(dst, rd, 0, 0, v); Put(dst, rd, 1, 1, v); Put(dst, rd, 2, 2, v); Put(dst, rd, 3, 3, v);
+        v = Avg3(bb, a, x0);
+        Put(dst, rd, 1, 0, v); Put(dst, rd, 2, 1, v); Put(dst, rd, 3, 2, v);
+        v = Avg3(c, bb, a);
+        Put(dst, rd, 2, 0, v); Put(dst, rd, 3, 1, v);
+        Put(dst, rd, 3, 0, Avg3(d, c, bb));
+
+        // VR4
+        int vr = o + I4ModeOffsets[Vp8Dsp.BVrPred];
+        v = Avg2(x0, a);
+        Put(dst, vr, 0, 0, v); Put(dst, vr, 1, 2, v);
+        v = Avg2(a, bb);
+        Put(dst, vr, 1, 0, v); Put(dst, vr, 2, 2, v);
+        v = Avg2(bb, c);
+        Put(dst, vr, 2, 0, v); Put(dst, vr, 3, 2, v);
+        Put(dst, vr, 3, 0, Avg2(c, d));
+        Put(dst, vr, 0, 3, Avg3(k, j, i));
+        Put(dst, vr, 0, 2, Avg3(j, i, x0));
+        v = Avg3(i, x0, a);
+        Put(dst, vr, 0, 1, v); Put(dst, vr, 1, 3, v);
+        v = Avg3(x0, a, bb);
+        Put(dst, vr, 1, 1, v); Put(dst, vr, 2, 3, v);
+        v = Avg3(a, bb, c);
+        Put(dst, vr, 2, 1, v); Put(dst, vr, 3, 3, v);
+        Put(dst, vr, 3, 1, Avg3(bb, c, d));
+
+        // LD4
+        int ld = o + I4ModeOffsets[Vp8Dsp.BLdPred];
+        Put(dst, ld, 0, 0, Avg3(a, bb, c));
+        v = Avg3(bb, c, d);
+        Put(dst, ld, 1, 0, v); Put(dst, ld, 0, 1, v);
+        v = Avg3(c, d, e);
+        Put(dst, ld, 2, 0, v); Put(dst, ld, 1, 1, v); Put(dst, ld, 0, 2, v);
+        v = Avg3(d, e, f);
+        Put(dst, ld, 3, 0, v); Put(dst, ld, 2, 1, v); Put(dst, ld, 1, 2, v); Put(dst, ld, 0, 3, v);
+        v = Avg3(e, f, g);
+        Put(dst, ld, 3, 1, v); Put(dst, ld, 2, 2, v); Put(dst, ld, 1, 3, v);
+        v = Avg3(f, g, h);
+        Put(dst, ld, 3, 2, v); Put(dst, ld, 2, 3, v);
+        Put(dst, ld, 3, 3, Avg3(g, h, h));
+
+        // VL4
+        int vl = o + I4ModeOffsets[Vp8Dsp.BVlPred];
+        Put(dst, vl, 0, 0, Avg2(a, bb));
+        v = Avg2(bb, c);
+        Put(dst, vl, 1, 0, v); Put(dst, vl, 0, 2, v);
+        v = Avg2(c, d);
+        Put(dst, vl, 2, 0, v); Put(dst, vl, 1, 2, v);
+        v = Avg2(d, e);
+        Put(dst, vl, 3, 0, v); Put(dst, vl, 2, 2, v);
+        Put(dst, vl, 0, 1, Avg3(a, bb, c));
+        v = Avg3(bb, c, d);
+        Put(dst, vl, 1, 1, v); Put(dst, vl, 0, 3, v);
+        v = Avg3(c, d, e);
+        Put(dst, vl, 2, 1, v); Put(dst, vl, 1, 3, v);
+        v = Avg3(d, e, f);
+        Put(dst, vl, 3, 1, v); Put(dst, vl, 2, 3, v);
+        Put(dst, vl, 3, 2, Avg3(e, f, g));
+        Put(dst, vl, 3, 3, Avg3(f, g, h));
+
+        // HD4
+        int hd = o + I4ModeOffsets[Vp8Dsp.BHdPred];
+        v = Avg2(i, x0);
+        Put(dst, hd, 0, 0, v); Put(dst, hd, 2, 1, v);
+        v = Avg2(j, i);
+        Put(dst, hd, 0, 1, v); Put(dst, hd, 2, 2, v);
+        v = Avg2(k, j);
+        Put(dst, hd, 0, 2, v); Put(dst, hd, 2, 3, v);
+        Put(dst, hd, 0, 3, Avg2(l, k));
+        Put(dst, hd, 3, 0, Avg3(a, bb, c));
+        Put(dst, hd, 2, 0, Avg3(x0, a, bb));
+        v = Avg3(i, x0, a);
+        Put(dst, hd, 1, 0, v); Put(dst, hd, 3, 1, v);
+        v = Avg3(j, i, x0);
+        Put(dst, hd, 1, 1, v); Put(dst, hd, 3, 2, v);
+        v = Avg3(k, j, i);
+        Put(dst, hd, 1, 2, v); Put(dst, hd, 3, 3, v);
+        Put(dst, hd, 1, 3, Avg3(l, k, j));
+
+        // HU4
+        int hu = o + I4ModeOffsets[Vp8Dsp.BHuPred];
+        Put(dst, hu, 0, 0, Avg2(i, j));
+        v = Avg2(j, k);
+        Put(dst, hu, 2, 0, v); Put(dst, hu, 0, 1, v);
+        v = Avg2(k, l);
+        Put(dst, hu, 2, 1, v); Put(dst, hu, 0, 2, v);
+        Put(dst, hu, 1, 0, Avg3(i, j, k));
+        v = Avg3(j, k, l);
+        Put(dst, hu, 3, 0, v); Put(dst, hu, 1, 1, v);
+        v = Avg3(k, l, l);
+        Put(dst, hu, 3, 1, v); Put(dst, hu, 1, 2, v);
+        byte last = (byte)l;
+        Put(dst, hu, 3, 2, last); Put(dst, hu, 2, 2, last);
+        Put(dst, hu, 0, 3, last); Put(dst, hu, 1, 3, last); Put(dst, hu, 2, 3, last); Put(dst, hu, 3, 3, last);
+    }
+
+    // ---------------------------------------------------------------- metrics
+
+    /// <summary>Sum of squared differences of a w x h block (GetSSE).</summary>
+    public static int Sse(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, int w, int h)
+    {
+        int count = 0;
+        for (int y = 0; y < h; y++, aOff += Bps, bOff += Bps)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int diff = a[aOff + x] - b[bOff + x];
+                count += diff * diff;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Luma weights of the texture distortion (kWeightY).</summary>
+    public static ReadOnlySpan<ushort> WeightY => [38, 32, 20, 9, 32, 28, 17, 7, 20, 17, 10, 4, 9, 7, 4, 2];
+
+    // Weighted sum of the absolute Hadamard coefficients of a 4x4 block (TTransform).
+    private static int TTransform(ReadOnlySpan<byte> input, int o, ReadOnlySpan<ushort> w)
+    {
+        Span<int> tmp = stackalloc int[16];
+        for (int i = 0; i < 4; i++, o += Bps)
+        {
+            int a0 = input[o] + input[o + 2];
+            int a1 = input[o + 1] + input[o + 3];
+            int a2 = input[o + 1] - input[o + 3];
+            int a3 = input[o] - input[o + 2];
+            tmp[0 + i * 4] = a0 + a1;
+            tmp[1 + i * 4] = a3 + a2;
+            tmp[2 + i * 4] = a3 - a2;
+            tmp[3 + i * 4] = a0 - a1;
+        }
+
+        int sum = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            int a0 = tmp[0 + i] + tmp[8 + i];
+            int a1 = tmp[4 + i] + tmp[12 + i];
+            int a2 = tmp[4 + i] - tmp[12 + i];
+            int a3 = tmp[0 + i] - tmp[8 + i];
+            int b0 = a0 + a1;
+            int b1 = a3 + a2;
+            int b2 = a3 - a2;
+            int b3 = a0 - a1;
+            sum += w[0 + i] * Math.Abs(b0);
+            sum += w[4 + i] * Math.Abs(b1);
+            sum += w[8 + i] * Math.Abs(b2);
+            sum += w[12 + i] * Math.Abs(b3);
+        }
+
+        return sum;
+    }
+
+    /// <summary>Texture distortion of a 4x4 block (Disto4x4_C).</summary>
+    public static int TDisto4x4(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w)
+    {
+        int sum1 = TTransform(a, aOff, w);
+        int sum2 = TTransform(b, bOff, w);
+        return Math.Abs(sum2 - sum1) >> 5;
+    }
+
+    /// <summary>Texture distortion of a 16x16 block (Disto16x16_C).</summary>
+    public static int TDisto16x16(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w)
+    {
+        int d = 0;
+        for (int y = 0; y < 16 * Bps; y += 4 * Bps)
+        {
+            for (int x = 0; x < 16; x += 4)
+                d += TDisto4x4(a, aOff + x + y, b, bOff + x + y, w);
+        }
+
+        return d;
+    }
+
+    public const int MaxCoeffThresh = 31;
+
+    /// <summary>
+    /// Histogram of the transformed residual of blocks [start, end) of <see cref="Scan"/>, reduced to
+    /// its maximum count and its last non-empty bin (CollectHistogram_C, VP8SetHistogramData).
+    /// </summary>
+    public static (int MaxValue, int LastNonZero) CollectHistogram(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<byte> pred, int predOff, int start, int end)
+    {
+        Span<int> distribution = stackalloc int[MaxCoeffThresh + 1];
+        distribution.Clear();
+        Span<short> output = stackalloc short[16];
+        var scan = Scan;
+        for (int j = start; j < end; j++)
+        {
+            FTransform(reference, refOff + scan[j], pred, predOff + scan[j], output);
+            for (int k = 0; k < 16; k++)
+            {
+                int v = Math.Abs(output[k]) >> 3;
+                distribution[v > MaxCoeffThresh ? MaxCoeffThresh : v]++;
+            }
+        }
+
+        int maxValue = 0, lastNonZero = 1;
+        for (int k = 0; k <= MaxCoeffThresh; k++)
+        {
+            int value = distribution[k];
+            if (value > 0)
+            {
+                if (value > maxValue)
+                    maxValue = value;
+                lastNonZero = k;
+            }
+        }
+
+        return (maxValue, lastNonZero);
+    }
+
+    // ---------------------------------------------------------------- quantisation
+
+    public const int QFix = 17;
+    public const int MaxLevel = 2047;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int QuantDiv(uint n, uint iq, uint b) => (int)((n * iq + b) >> QFix);
+
+    /// <summary>
+    /// Quantises one block in zigzag order into <paramref name="output"/> and replaces
+    /// <paramref name="input"/> with the dequantised values. Returns true when any level is non-zero
+    /// (QuantizeBlock_C).
+    /// </summary>
+    public static bool QuantizeBlock(Span<short> input, Span<short> output, Vp8Matrix m)
+    {
+        var zigzag = Vp8Tables.Zigzag;
+        int last = -1;
+        for (int n = 0; n < 16; n++)
+        {
+            int j = zigzag[n];
+            bool sign = input[j] < 0;
+            uint coeff = (uint)((sign ? -input[j] : input[j]) + m.Sharpen[j]);
+            if (coeff > m.ZThresh[j])
+            {
+                uint q = m.Q[j];
+                int level = QuantDiv(coeff, m.IQ[j], m.Bias[j]);
+                if (level > MaxLevel)
+                    level = MaxLevel;
+                if (sign)
+                    level = -level;
+                input[j] = (short)(level * (int)q);
+                output[n] = (short)level;
+                if (level != 0)
+                    last = n;
+            }
+            else
+            {
+                output[n] = 0;
+                input[j] = 0;
+            }
+        }
+
+        return last >= 0;
+    }
+
+    /// <summary>Two consecutive blocks; bit 0 and bit 1 of the result say which have levels (Quantize2Blocks_C).</summary>
+    public static int Quantize2Blocks(Span<short> input, Span<short> output, Vp8Matrix m) =>
+        (QuantizeBlock(input, output, m) ? 1 : 0) | (QuantizeBlock(input[16..], output[16..], m) ? 2 : 0);
+
+    /// <summary>
+    /// True when the blocks have at most <paramref name="thresh"/> non-zero AC levels in all (IsFlat_C).
+    /// </summary>
+    public static bool IsFlat(ReadOnlySpan<short> levels, int numBlocks, int thresh)
+    {
+        int score = 0;
+        for (int b = 0; b < numBlocks; b++)
+        {
+            for (int i = 1; i < 16; i++)
+            {
+                if (levels[16 * b + i] != 0 && ++score > thresh)
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>True when every sample of the 16x16 block equals the first (IsFlatSource16).</summary>
+    public static bool IsFlatSource16(ReadOnlySpan<byte> src, int o)
+    {
+        byte v = src[o];
+        for (int y = 0; y < 16; y++)
+        {
+            if (src.Slice(o + y * Bps, 16).ContainsAnyExcept(v))
+                return false;
+        }
+
+        return true;
+    }
+}
+
+/// <summary>Quantisation steps, reciprocals and rounding of one block type in one segment (VP8Matrix).</summary>
+internal sealed class Vp8Matrix
+{
+    public readonly ushort[] Q = new ushort[16];
+    public readonly ushort[] IQ = new ushort[16];
+    public readonly uint[] Bias = new uint[16];
+    public readonly uint[] ZThresh = new uint[16];
+    public readonly ushort[] Sharpen = new ushort[16];
+
+    public void CopyFrom(Vp8Matrix other)
+    {
+        other.Q.CopyTo(Q, 0);
+        other.IQ.CopyTo(IQ, 0);
+        other.Bias.CopyTo(Bias, 0);
+        other.ZThresh.CopyTo(ZThresh, 0);
+        other.Sharpen.CopyTo(Sharpen, 0);
+    }
+}
