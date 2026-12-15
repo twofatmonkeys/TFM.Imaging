@@ -45,7 +45,7 @@ package from unreviewed code.
 
 ## Prerelease channels
 
-| Branch | Channel | Imaging |
+| Branch | Channel | Version |
 | --- | --- | --- |
 | `master` | stable | `1.26.325.4` |
 | `beta` | prerelease | `1.26.325.4-beta.1` |
@@ -98,22 +98,16 @@ it into source. `Directory.Build.props` sets `AssemblyVersion` and `FileVersion`
 from the same property, and `GenerateAssemblyInfo` is left at its default `true`, so the compiler
 emits all three attributes into the DLL.
 
-The package reports its own version in the startup log, so reading the logs is usually enough:
-
-```
-TFM.Imaging is enabled. Version: 1.26.241.3+9f2c1ab. Base address: https://api.test/v1/. ...
-```
-
 Code that needs to act on the number reads it off the assembly. Take the assembly from a type the
 package owns, not from `Assembly.GetEntryAssembly()`, or a host loading several TFM packages gets
 the application's version instead of the package's:
 
 ```csharp
 // 1.26.241.3 - the four numeric parts, nothing appended
-var version = typeof(IImagingClient).Assembly.GetName().Version;
+var version = typeof(ImageDecoder).Assembly.GetName().Version;
 
 // 1.26.241.3+9f2c1ab on a CI build, 1.26.241.3 on a build with no commit
-var informational = typeof(IImagingClient).Assembly
+var informational = typeof(ImageDecoder).Assembly
     .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
     ?.InformationalVersion;
 ```

@@ -18,8 +18,9 @@ Decoding only: no encoding, resizing or drawing. No package dependencies, no nat
 
 - `ImageDecoder` (static): `DetectFormat` by signature, `Decode(ReadOnlyMemory<byte>, options)`
   dispatching to one internal decoder per format folder (`Jpeg/`, `Png/`, `Gif/`, `Tiff/`, `WebP/`).
-  Each decoder is `internal static class <Format>Decoder` with
-  `DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)`.
+  Each decoder is an `internal static class` (`JpegReader`, `PngDecoder`, `GifDecoder`,
+  `TiffDecoder`, `WebPDecoder`) with `DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)`
+  (`Read` for JPEG, which only reads headers).
 - `DecodedImage` is the domain model, and its layout is the PDF image stream layout on purpose:
   packed rows at the image's **native** colour model (`Grey`, `Rgb`, `Cmyk`, `Indexed`) and bit
   depth (1, 2, 4, 8; 16-bit sources reduced to 8 by taking the high byte), alpha as a separate

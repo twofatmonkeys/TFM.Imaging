@@ -28,6 +28,10 @@ appears, not in anticipation of one. Interfaces live in `Abstractions`, next to 
 
 ## The public surface
 
+TFM.Imaging is stateless decoding with no configuration and no host integration. Its surface is the
+static `ImageDecoder` and the types it returns, folders are per format, and the `Add` extension,
+options and startup report rules below do not apply to it.
+
 - One `public interface` per capability, in `Abstractions`.
 - The implementation is `internal sealed` and registered by the `Add` extension. A consumer never
   news it up, so the transport, the retry policy and the caching can all change without a major
@@ -45,7 +49,7 @@ appears, not in anticipation of one. Interfaces live in `Abstractions`, next to 
   its own binding failures, report the outcome once from an `IHostedService` - `Information` with
   the settings in force when it is good, `Warning` or `Error` naming the setting when it is not -
   and disable the feature. Calls into a disabled feature throw the package's own exception type
-  carrying the reason. `TFM.GoogleTracking` and `TFM.Imaging` both do this.
+  carrying the reason. `TFM.GoogleTracking` does this.
 
 ## Where a property belongs
 
@@ -104,7 +108,7 @@ a real handler states the scenario more plainly than mock configuration does.
 Cover the failure paths, not only the happy one: timeouts, retries and their exhaustion,
 cancellation, malformed responses, and configuration that should be reported at startup. A test
 double that captures log records is how the startup report gets asserted; see
-`tests/TFM.Imaging.Tests/TestDoubles/ListLogger.cs`.
+`tests/TFM.GoogleTracking.Tests/ListLogger.cs` in TFM.GoogleTracking.
 
 ## Documentation
 

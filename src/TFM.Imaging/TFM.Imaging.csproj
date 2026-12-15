@@ -13,8 +13,8 @@
     <PackageId>TFM.Imaging</PackageId>
     <Title>TFM.Imaging</Title>
     <RootNamespace>TFM.Imaging</RootNamespace>
-    <Description>Fast, pure managed image decoding for JPEG, PNG, GIF, TIFF and WebP, with EXIF, built for PDF output and Blazor WebAssembly.</Description>
-    <PackageTags>imaging;png;jpeg;gif;tiff;webp;exif;decoder</PackageTags>
+    <Description>Pure managed image decoding for .NET: JPEG, PNG, GIF, TIFF and WebP, with EXIF. Output in PDF image layout, with JPEG, PNG and CCITT passed through undecoded where a PDF can embed them. No dependencies, no native code, Blazor WebAssembly safe.</Description>
+    <PackageTags>image;imaging;decoder;decoding;png;jpeg;gif;tiff;webp;exif;ccitt;libwebp;pdf;blazor;webassembly;wasm;managed</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>
