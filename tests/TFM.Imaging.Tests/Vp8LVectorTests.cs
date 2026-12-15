@@ -137,6 +137,26 @@ public class Vp8LVectorTests
         }
     }
 
+    [Fact]
+    public void ExtractGreen_VectorMatchesScalar_AtEveryLength()
+    {
+        var random = new Random(55);
+        for (int count = 0; count <= 70; count++)
+        {
+            var pixels = RandomPixels(random, count);
+            var expected = new byte[count + 16];
+            var actual = new byte[count + 16];
+            expected.AsSpan().Fill(0xA5);
+            actual.AsSpan().Fill(0xA5);
+            Vp8LDecoder.ExtractGreen(pixels, expected.AsSpan(0, count), vectorised: false);
+            Vp8LDecoder.ExtractGreen(pixels, actual.AsSpan(0, count), vectorised: true);
+
+            Assert.Equal(expected, actual);
+            for (int i = 0; i < count; i++)
+                Assert.Equal((byte)(pixels[i] >> 8), actual[i]);
+        }
+    }
+
     private static uint[] RandomPixels(Random random, int count)
     {
         var pixels = new uint[count];

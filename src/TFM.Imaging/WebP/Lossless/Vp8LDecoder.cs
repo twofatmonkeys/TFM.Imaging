@@ -128,15 +128,36 @@ internal ref struct Vp8LDecoder
         try
         {
             var argb = decoder.DecodeArgb(width, height, keepIndices: false, out _);
-            var pixels = argb.AsSpan(0, width * height);
-            for (int i = 0; i < pixels.Length; i++)
-                alpha[i] = (byte)(pixels[i] >> 8);
+            ExtractGreen(argb.AsSpan(0, width * height), alpha, Vector128.IsHardwareAccelerated);
             decoder.ReturnUInts(argb, width * height);
         }
         finally
         {
             decoder.Dispose();
         }
+    }
+
+    /// <summary>Writes each pixel's green channel as one byte; sixteen pixels a step when <paramref name="vectorised"/>.</summary>
+    internal static void ExtractGreen(ReadOnlySpan<uint> argb, Span<byte> green, bool vectorised)
+    {
+        green = green[..argb.Length];
+        int i = 0;
+        if (vectorised)
+        {
+            ref uint source = ref MemoryMarshal.GetReference(argb);
+            ref byte target = ref MemoryMarshal.GetReference(green);
+            for (int last = argb.Length - 16; i <= last; i += 16)
+            {
+                // Narrowing keeps the low half of each lane: first green and blue, then, after
+                // the shift, green alone.
+                var first = Vector128.Narrow(Vector128.LoadUnsafe(ref source, (nuint)i), Vector128.LoadUnsafe(ref source, (nuint)i + 4));
+                var second = Vector128.Narrow(Vector128.LoadUnsafe(ref source, (nuint)i + 8), Vector128.LoadUnsafe(ref source, (nuint)i + 12));
+                Vector128.Narrow(first >> 8, second >> 8).StoreUnsafe(ref target, (nuint)i);
+            }
+        }
+
+        for (; i < argb.Length; i++)
+            green[i] = (byte)(argb[i] >> 8);
     }
 
     /// <summary>Returns every pooled working buffer.</summary>
