@@ -19,12 +19,7 @@ internal static class TiffDecoder
 {
     public static DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
-        var reader = IfdReader.TryCreate(data) ?? throw ImagingException.Corrupt(ImageFormat.Tiff, "The TIFF header is not valid.");
-        var entries = new List<IfdEntry>();
-        if (!reader.TryReadDirectory(reader.FirstDirectoryOffset, entries, out _))
-            throw ImagingException.Corrupt(ImageFormat.Tiff, "The first TIFF image directory lies outside the data.");
-
-        var header = new TiffHeader(reader, entries);
+        var header = ReadHeader(data);
         int colourBits = DecodedImage.ComponentsOf(header.Colour) * header.OutputBits;
         options.EnsureWithinLimits(ImageFormat.Tiff, header.Width, header.Height, colourBits);
 
@@ -34,6 +29,26 @@ internal static class TiffDecoder
             return PassThrough(data, header, ccitt, exif);
 
         return new Decoding(data, header, options).Run(exif);
+    }
+
+    /// <summary>
+    /// The first image's size, and the metadata of its directory, where TIFF keeps the
+    /// Orientation tag that EXIF borrowed.
+    /// </summary>
+    public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlyMemory<byte> data)
+    {
+        var header = ReadHeader(data);
+        return (header.Width, header.Height, ExifReader.Read(data));
+    }
+
+    private static TiffHeader ReadHeader(ReadOnlyMemory<byte> data)
+    {
+        var reader = IfdReader.TryCreate(data) ?? throw ImagingException.Corrupt(ImageFormat.Tiff, "The TIFF header is not valid.");
+        var entries = new List<IfdEntry>();
+        if (!reader.TryReadDirectory(reader.FirstDirectoryOffset, entries, out _))
+            throw ImagingException.Corrupt(ImageFormat.Tiff, "The first TIFF image directory lies outside the data.");
+
+        return new TiffHeader(reader, entries);
     }
 
     /// <summary>

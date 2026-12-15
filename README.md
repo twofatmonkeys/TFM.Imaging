@@ -1,7 +1,8 @@
 # TFM.Imaging
 
-Pure managed image decoding for .NET: JPEG, PNG, GIF, TIFF, WebP and BMP, with EXIF. Built for PDF
-output and Blazor WebAssembly. No package dependencies, no native code, no `unsafe`.
+Pure managed image decoding for .NET: JPEG, PNG, GIF, TIFF, WebP, BMP and ICO, with EXIF and
+orientation. Built for PDF output, server-side image pipelines and Blazor WebAssembly. No package
+dependencies, no native code, no `unsafe`.
 
 ## Install
 
@@ -22,6 +23,44 @@ using DecodedImage image = ImageDecoder.Decode(File.ReadAllBytes("photo.png"));
 
 `ImageDecoder.Decode` detects the format from the data (`ImageDecoder.DetectFormat` does that on
 its own). It is static, stateless and safe to call concurrently.
+
+## Reading the headers only
+
+```csharp
+ImageInfo info = ImageDecoder.Identify(upload);          // throws ImagingException
+if (!ImageDecoder.TryIdentify(upload, out var probe)) { /* not an image this library reads */ }
+
+// info.Format, info.Width, info.Height (as stored), info.Orientation (EXIF, TopLeft without),
+// info.DisplayWidth, info.DisplayHeight (once upright), info.SwapsAxes, info.PixelCount
+```
+
+`Identify` reads no pixels and applies no limit, so the size can be checked or reported before
+deciding to decode. Headers `Decode` would reject throw here too.
+
+## Working pixels
+
+```csharp
+using PixelImage pixels = ImageDecoder.DecodePixels(upload);   // any format, never encoded
+using PixelImage upright = pixels.Orient();                    // applies the EXIF orientation
+using PixelImage opaque = upright.Flatten(RgbColour.White);    // alpha onto white, Rgb8
+using PixelImage square = opaque.Crop(0, 0, 100, 100);
+```
+
+`PixelImage` holds 8 bits per sample, packed rows, top first, in one of three layouts: `Grey8`,
+`Rgb8` or `Rgba8` (straight alpha). `DecodePixels` gives `Grey8` for an opaque grey image, `Rgb8`
+for any other opaque image and `Rgba8` when there is an alpha plane or a colour key; palettes are
+looked up and CMYK is converted naively (255 minus ink plus black, not colour managed).
+`DecodedImage.ToPixels` does the same for an image already decoded.
+
+| Member | |
+|---|---|
+| `Orientation` | From EXIF; `Orient()` applies it and the result is `TopLeft`. `Orient(orientation)` applies a given one. |
+| `ConvertTo(layout, background)` | Removing alpha composites onto the background (white by default); colour to grey uses BT.601 weights. |
+| `Flatten(background)` | `ConvertTo(Rgb8, background)`. |
+| `Crop(x, y, width, height)` | In stored coordinates; orient first to crop what the viewer sees. |
+
+Every operation returns a new image and leaves the source for its owner to dispose. JPEG samples
+are not decoded yet, so `DecodePixels` on a JPEG throws `Unsupported`.
 
 ## The result
 
@@ -69,22 +108,28 @@ never decoded.
 | TIFF | First page; classic and BigTIFF; both byte orders; strips and tiles; chunky and planar; none, LZW, Deflate, PackBits, CCITT modified Huffman, Group 3, Group 4; horizontal predictor; grey (both polarities), RGB, palette, CMYK, YCbCr without subsampling; 1 to 16 bits per sample; associated and unassociated alpha; fill order 2; EXIF. | JPEG compression, floating point and 32-bit samples, floating point predictor, subsampled YCbCr, 16-bit palettes, RGB or CMYK below 8 bits, CIELab. |
 | WebP | Lossy (VP8, bit-exact with libwebp 1.6.0); lossless (VP8L); alpha; extended format; first frame of an animation; EXIF, including resolution. | Later frames. ICC profiles and XMP are skipped. |
 | BMP | Windows core, info and V2 to V5 headers; OS/2 1.x and 2.x headers; 1, 2, 4 and 8-bit palettes; 16, 24 and 32-bit, default or bit-field channel layouts, with alpha; RLE4, RLE8 and OS/2 RLE24; bottom-up and top-down. Truncated data decodes with the rest transparent. | Embedded JPEG and PNG (`BI_JPEG`, `BI_PNG`), OS/2 Huffman 1D, 64 bits per pixel, CMYK. Colour profiles are skipped. |
+| ICO | The largest image, the deepest on a tie; PNG images and BMP images (1 to 32-bit) with their AND mask as transparency. | Cursors (`.cur`), other images in the file. |
 
 A still lossless WebP whose last transform is colour indexing comes back `Indexed`. A 32-bit BMP
 whose alpha bytes are all zero is opaque, and pixels an RLE BMP skips are transparent, as browsers
-show them.
+show them. In an icon, a 32-bit image's own alpha wins over its AND mask, as Windows draws it.
+
+Orientation is read from JPEG and WebP EXIF, the PNG `eXIf` chunk and the TIFF Orientation tag.
+Decoding never applies it: pixels come back as stored, and `PixelImage.Orient()` turns them.
 
 ## Errors and limits
 
 Every failure is an `ImagingException` with a `Kind`: `Unsupported`, `Corrupt` or
-`LimitExceeded`. No other exception escapes a decoder, whatever the input.
+`LimitExceeded`. No other exception escapes a decoder, `Identify` or `DecodePixels`, whatever the
+input. Mistakes in the calling code (a crop outside the image, an undefined layout, using a
+disposed image) are `ArgumentException`, `InvalidOperationException` or `ObjectDisposedException`.
 
 `ImageDecodeOptions` (the defaults suit untrusted input):
 
 | Option | Default | |
 |---|---|---|
 | `MaxPixels` | 100,000,000 | Checked from the header, before allocating. |
-| `MaxDecodedBytes` | 1 GiB | Samples, alpha and working buffers together. |
+| `MaxDecodedBytes` | 1 GiB | Samples, alpha and working buffers together. `DecodePixels` also checks the working pixels against it. |
 | `AllowEncoded` | `true` | Return pass-through data where possible. |
 | `ReadExif` | `true` | Read EXIF metadata. |
 
@@ -104,8 +149,9 @@ catch (ImagingException ex)
 ## EXIF
 
 `DecodedImage.Exif` holds the primary, EXIF and GPS directories, by tag name (`Make`, `FNumber`,
-`GPSLatitude`). `ExifData.TryGetGpsPosition` returns signed decimal degrees and
-`ExifData.TryGetResolution` the declared resolution. `ExifReader.Read` reads a raw EXIF block.
+`GPSLatitude`). `ExifData.Orientation` gives the orientation (`TopLeft` when missing or invalid),
+`ExifData.TryGetGpsPosition` signed decimal degrees and `ExifData.TryGetResolution` the declared
+resolution. `ExifReader.Read` reads a raw EXIF block.
 
 ## Performance
 

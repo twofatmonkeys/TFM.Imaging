@@ -132,6 +132,21 @@ public sealed class ExifData : IReadOnlyList<ExifEntry>
     }
 
     /// <summary>
+    /// The primary directory's Orientation: how the stored pixels must be turned to show upright.
+    /// <see cref="ImageOrientation.TopLeft"/> when the tag is missing or holds a value outside 1 to 8.
+    /// </summary>
+    public ImageOrientation Orientation
+    {
+        get
+        {
+            var entry = Find(0x0112, ExifDirectory.Primary);
+            return entry is { Numbers.Count: > 0 } && entry.Numbers[0] is >= 1 and <= 8 && entry.Numbers[0] % 1 == 0
+                ? (ImageOrientation)(int)entry.Numbers[0]
+                : ImageOrientation.TopLeft;
+        }
+    }
+
+    /// <summary>
     /// The resolution the primary directory declares (XResolution, YResolution and
     /// ResolutionUnit, which defaults to inches as the specification says). Returns
     /// <see langword="false"/> when either resolution is missing or not positive.

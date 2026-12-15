@@ -17,12 +17,14 @@ package. Do not split processing into a separate package.
 
 | Capability | Status |
 |---|---|
-| Decode to native layout (`ImageDecoder`, `DecodedImage`) | Shipped, except JPEG samples |
+| Decode to native layout (`ImageDecoder`, `DecodedImage`), ICO included | Shipped, except JPEG samples |
+| Header probe without decoding (`ImageDecoder.Identify`, `ImageInfo`) | Shipped |
 | EXIF reading (`ExifReader`, `ExifData`) | Shipped |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding | Planned |
-| Conversion to working RGB/RGBA8, flattening alpha onto a background | Planned |
-| EXIF orientation: read the tag and apply all eight orientations to pixels | Planned |
-| Resize (quality downscaling, not plain bilinear), crop, and fit to a box with padding | Planned |
+| Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
+| EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
+| Crop | Shipped |
+| Resize (quality downscaling, not plain bilinear) and fit to a box with padding | Planned |
 | Encode JPEG, PNG and WebP | Planned |
 
 Update the status column, the architecture notes below, `README.md` and the csproj description in
@@ -38,9 +40,23 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
 
 - `ImageDecoder` (static): `DetectFormat` by signature, `Decode(ReadOnlyMemory<byte>, options)`
   dispatching to one internal decoder per format folder (`Jpeg/`, `Png/`, `Gif/`, `Tiff/`, `WebP/`,
-  `Bmp/`). Each decoder is an `internal static class` (`JpegReader`, `PngDecoder`, `GifDecoder`,
-  `TiffDecoder`, `WebPDecoder`, `BmpDecoder`) with `DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)`
-  (`Read` for JPEG, which only reads headers).
+  `Bmp/`, `Ico/`). Each decoder is an `internal static class` (`JpegReader`, `PngDecoder`, `GifDecoder`,
+  `TiffDecoder`, `WebPDecoder`, `BmpDecoder`, `IcoDecoder`) with `DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)`
+  (`Read` for JPEG, which only reads headers) and `Identify(data)` returning width, height and EXIF
+  from the same header code `Decode` uses, so the two cannot disagree. `ImageDecoder.Identify`
+  turns that into `ImageInfo`; it applies no limit.
+- `IcoDecoder` picks the largest image (deepest on a tie) and hands it to `PngDecoder` or to
+  `BmpDecoder`'s internal overload with `icon: true` (header from `BmpHeader.ReadIconDib`, AND mask
+  as alpha unless 32-bit alpha is present). The result is relabelled `Source = Ico`.
+- Orientation is reported, never applied by a decoder: `ExifData.Orientation` (TIFF tag 274 sits
+  in IFD0, which `ExifReader` reads as the primary directory), `ImageInfo.Orientation`,
+  `PixelImage.Orientation`. `PixelImage.Orient()` applies it (`Transform/Orienter.cs`: one remap
+  loop per pixel size, start and steps chosen per orientation).
+- `PixelImage` (`Pixels/`) is the working form for processing: 8 bits per sample, packed, `Grey8`,
+  `Rgb8` or straight-alpha `Rgba8`, pooled. `Pixels/PixelConverter.cs` expands a `DecodedImage`
+  (one branch per image, row loops) and converts between layouts. Every `PixelImage` operation
+  returns a new image. `ImageDecoder.DecodePixels` decodes with `AllowEncoded` off and converts,
+  counting the working pixels against `MaxDecodedBytes`.
 - `DecodedImage` is the domain model, and its layout is the PDF image stream layout on purpose:
   packed rows at the image's **native** colour model (`Grey`, `Rgb`, `Cmyk`, `Indexed`) and bit
   depth (1, 2, 4, 8; 16-bit sources reduced to 8 by taking the high byte), alpha as a separate
@@ -92,9 +108,18 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   must decode to. `tests/fixtures/generate_<format>.py` (Pillow, encoders) produces them; run with
   `python generate_<format>.py` from `tests/fixtures`. Expected pixels for lossless formats are
   computed from the known source pixels, not from another decoder's output.
-- `Canonical.ToRgba` turns any `DecodedImage` into RGBA8 for comparison; compare SHA-256 hashes.
+- `Canonical.ToRgba` turns any `DecodedImage` into RGBA8 for comparison through the production
+  `ToPixels` and `ConvertTo`, so every fixture hash also tests the conversion; compare SHA-256
+  hashes. The expected hashes come from the generators, never from this code.
 - `RobustnessTests` mutates every fixture of every format and fails on any exception other than
-  `ImagingException`. A new format's fixtures are covered automatically.
+  `ImagingException`, once through `Decode` and once through `TryIdentify`, `DecodePixels` and
+  `Orient`. A new format's fixtures are covered automatically.
+- `IdentifyTests` checks `Identify` against every manifest entry that decodes, so a new format's
+  fixtures need `width` and `height` in the manifest.
+- `tests/fixtures/orientation/` stores one image in all eight orientations as PNG `eXIf`, WebP
+  `EXIF`, TIFF tag 274 and JPEG. The expected upright pixels are Pillow's transposes of the known
+  source, cross-checked against Pillow's decode. Pillow 13 applies TIFF orientation when it loads,
+  so the generator compares TIFF directly and PNG and WebP through `ImageOps.exif_transpose`.
 - Exceptions to "expected from the source": lossy WebP is compared exactly with libwebp's output
   (Pillow's decoder), because the VP8 decoder is a port of libwebp; `tests/fixtures/webp-lossy/`
   holds bare VP8 payloads (`.vp8`) with libwebp's RGB beside them, and `vp8_syntax.py` rewrites

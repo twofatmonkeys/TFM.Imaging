@@ -88,6 +88,27 @@ internal readonly record struct BmpHeader(
             : ReadInfo(span, info, headerEnd, pixelOffset, IsOs2HeaderSize((uint)headerSize));
     }
 
+    /// <summary>
+    /// The DIB of one icon image: a BITMAPINFOHEADER with no file header, whose height counts the
+    /// colour rows and the AND mask rows below them, so the image is half as tall. Offsets in the
+    /// result are relative to <paramref name="dib"/>.
+    /// </summary>
+    public static BmpHeader ReadIconDib(ReadOnlySpan<byte> dib)
+    {
+        if (dib.Length < InfoHeaderSize)
+            throw ImagingException.Corrupt(ImageFormat.Ico, "An icon image's bitmap header is truncated.");
+
+        uint size = BinaryPrimitives.ReadUInt32LittleEndian(dib);
+        if (size is < InfoHeaderSize or > MaxInfoHeaderSize || size > dib.Length)
+            throw ImagingException.Corrupt(ImageFormat.Ico, $"An icon image's bitmap header is {size} bytes, which is not a BITMAPINFOHEADER.");
+
+        // The pixels follow the palette directly, so an offset of 0 puts them there.
+        var header = ReadInfo(dib, dib[..(int)size], (int)size, 0, os2: false);
+        if (header.Height < 2)
+            throw ImagingException.Corrupt(ImageFormat.Ico, $"An icon image's bitmap height of {header.Height} leaves no rows for the image.");
+        return header with { Height = header.Height / 2 };
+    }
+
     /// <summary>BITMAPCOREHEADER (Windows 2.x and OS/2 1.x): 16-bit size, bottom-up, a 3-byte palette.</summary>
     private static BmpHeader ReadCore(ReadOnlySpan<byte> span, ReadOnlySpan<byte> info, int headerEnd, uint pixelOffset)
     {

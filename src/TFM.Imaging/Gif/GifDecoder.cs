@@ -52,6 +52,20 @@ internal static class GifDecoder
     public static DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
         var span = data.Span;
+        var (frame, layout) = ReadStart(span);
+        return DecodeFrame(span, frame, layout, options);
+    }
+
+    /// <summary>The canvas size, read up to the first frame's descriptor. GIF has no EXIF.</summary>
+    public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlySpan<byte> span)
+    {
+        var (_, layout) = ReadStart(span);
+        return (layout.CanvasWidth, layout.CanvasHeight, null);
+    }
+
+    /// <summary>Reads the screen descriptor and colour table and finds the first frame.</summary>
+    private static (Frame Frame, GifLayout Layout) ReadStart(ReadOnlySpan<byte> span)
+    {
         if (span.Length < ScreenDescriptorEnd || !(span.StartsWith("GIF87a"u8) || span.StartsWith("GIF89a"u8)))
             throw ImagingException.Corrupt(ImageFormat.Gif, "The GIF header or logical screen descriptor is truncated.");
 
@@ -77,7 +91,7 @@ internal static class GifDecoder
             ? new GifLayout(frame.Width, frame.Height, 0, 0, frame.Width, frame.Height)
             : new GifLayout(screenWidth, screenHeight, frame.Left, frame.Top, frame.Width, frame.Height);
 
-        return DecodeFrame(span, frame, layout, options);
+        return (frame, layout);
     }
 
     private static Frame FindFirstFrame(ReadOnlySpan<byte> span, int pos, int globalTable, int globalEntries)

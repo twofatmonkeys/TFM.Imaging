@@ -31,13 +31,21 @@ internal static class BmpDecoder
     public static DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
         var span = data.Span;
-        var header = BmpHeader.Read(span);
+        return Decode(span, BmpHeader.Read(span), options, icon: false);
+    }
 
+    /// <summary>
+    /// Decodes the pixels <paramref name="header"/> describes. For an <paramref name="icon"/>, the
+    /// AND mask that follows the colour rows makes its set pixels transparent, unless a 32-bit
+    /// image carries alpha of its own, as Windows draws icons.
+    /// </summary>
+    internal static DecodedImage Decode(ReadOnlySpan<byte> span, in BmpHeader header, ImageDecodeOptions options, bool icon)
+    {
         int width = header.Width, height = header.Height;
         var colour = header.IsIndexed ? ColourModel.Indexed : ColourModel.Rgb;
         int depth = header.IsIndexed ? header.BitsPerPixel : 8;
         int bitsPerPixel = header.IsIndexed ? depth : 24;
-        bool dataAlpha = header.AlphaMask != 0;
+        bool dataAlpha = header.AlphaMask != 0 || icon;
         EnsureWithinLimits(options, width, height, bitsPerPixel, dataAlpha);
 
         int stride = (int)(((long)width * bitsPerPixel + 7) / 8);
@@ -56,13 +64,23 @@ internal static class BmpDecoder
             else
             {
                 pixels = PooledBuffer.Rent(stride * height);
-                if (dataAlpha)
+                if (header.AlphaMask != 0)
                     alpha = PooledBuffer.Rent(width * height);
                 BmpRows.Decode(source, header, pixels.Span, stride, alpha is null ? [] : alpha.Span, coverage);
+            }
 
-                // A writer that leaves the alpha byte zero everywhere means opaque.
-                if (alpha is not null && alpha.Span.IndexOfAnyExcept((byte)0) < 0)
-                    alpha.Span.Fill(255);
+            // A writer that leaves the alpha byte zero everywhere means opaque, and in an icon
+            // that the AND mask decides instead.
+            bool alphaFromData = alpha is not null && alpha.Span.IndexOfAnyExcept((byte)0) >= 0;
+            if (alpha is not null && !alphaFromData)
+                alpha.Span.Fill(255);
+
+            if (icon && !alphaFromData)
+            {
+                alpha ??= PooledBuffer.Rent(width * height);
+                long colourBytes = ((long)width * header.BitsPerPixel + 31) / 32 * 4 * height;
+                long maskStart = Math.Min(header.PixelStart + colourBytes, span.Length);
+                ApplyAndMask(span[(int)maskStart..], width, height, header.TopDown, alpha.Span);
             }
 
             if (coverage.Any)
@@ -96,6 +114,39 @@ internal static class BmpDecoder
             pixels?.Dispose();
             alpha?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Sets alpha from an icon's AND mask: 1 bit per pixel, rows padded to 4 bytes, in the same
+    /// row order as the colour rows; a set bit is transparent. Rows the data does not reach stay
+    /// opaque, as Windows shows a truncated mask.
+    /// </summary>
+    private static void ApplyAndMask(ReadOnlySpan<byte> mask, int width, int height, bool topDown, Span<byte> alpha)
+    {
+        int maskStride = (width + 31) / 32 * 4;
+        int rowBytes = (width + 7) / 8;
+        alpha.Fill(255);
+        for (int y = 0; y < height; y++)
+        {
+            long start = (long)y * maskStride;
+            if (start + rowBytes > mask.Length)
+                break;
+
+            var row = mask.Slice((int)start, rowBytes);
+            var target = alpha.Slice((topDown ? y : height - 1 - y) * width, width);
+            for (int x = 0; x < width; x++)
+            {
+                if ((row[x >> 3] & (0x80 >> (x & 7))) != 0)
+                    target[x] = 0;
+            }
+        }
+    }
+
+    /// <summary>The size from the headers. BMP has no EXIF.</summary>
+    public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlySpan<byte> span)
+    {
+        var header = BmpHeader.Read(span);
+        return (header.Width, header.Height, null);
     }
 
     private static void EnsureWithinLimits(ImageDecodeOptions options, int width, int height, int bitsPerPixel, bool alpha)

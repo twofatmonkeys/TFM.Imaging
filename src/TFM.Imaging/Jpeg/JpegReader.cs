@@ -24,6 +24,19 @@ internal static class JpegReader
 
     public static DecodedImage Read(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
+        var header = ReadHeader(data, options.ReadExif);
+        return Build(data, options, header);
+    }
+
+    public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlyMemory<byte> data)
+    {
+        var header = ReadHeader(data, readExif: true);
+        return (header.Width, header.Height, header.Exif);
+    }
+
+    /// <summary>Walks the segments up to the first scan and returns what they say.</summary>
+    private static JpegHeader ReadHeader(ReadOnlyMemory<byte> data, bool readExif)
+    {
         var span = data.Span;
         if (span.Length < 4 || span[0] != 0xFF || span[1] != StartOfImage)
             throw ImagingException.Corrupt(ImageFormat.Jpeg, "The data does not start with a JPEG start of image marker.");
@@ -69,7 +82,7 @@ internal static class JpegReader
                 case StartOfScan:
                     if (!frameFound)
                         throw ImagingException.Corrupt(ImageFormat.Jpeg, "The JPEG has a scan before its frame header.");
-                    return Build(data, options, width, height, components, adobe, jfifResolution, exif);
+                    return new JpegHeader(width, height, components, adobe, jfifResolution, exif);
 
                 case 0xC0:
                 case 0xC1:
@@ -92,7 +105,7 @@ internal static class JpegReader
                     break;
 
                 case App1:
-                    if (exif is null && options.ReadExif && payload.StartsWith("Exif\0\0"u8))
+                    if (exif is null && readExif && payload.StartsWith("Exif\0\0"u8))
                         exif = ExifReader.Read(data.Slice(pos + 2 + 6, length - 2 - 6));
                     break;
 
@@ -145,9 +158,9 @@ internal static class JpegReader
         return new Resolution(x, y, unit);
     }
 
-    private static DecodedImage Build(ReadOnlyMemory<byte> data, ImageDecodeOptions options, int width, int height,
-        int components, bool adobe, Resolution jfifResolution, ExifData? exif)
+    private static DecodedImage Build(ReadOnlyMemory<byte> data, ImageDecodeOptions options, in JpegHeader header)
     {
+        var (width, height, components, adobe, jfifResolution, exif) = header;
         if (!options.AllowEncoded)
             throw ImagingException.Unsupported(ImageFormat.Jpeg, "JPEG samples are not decoded by this library; allow encoded output to read JPEG images.");
 
@@ -179,4 +192,7 @@ internal static class JpegReader
         0xC5 or 0xC6 or 0xC7 => $"hierarchical (SOF{marker - 0xC0})",
         _ => $"arithmetic coded (SOF{marker - 0xC0})"
     };
+
+    /// <summary>What the segments before the first scan say.</summary>
+    private readonly record struct JpegHeader(int Width, int Height, int Components, bool Adobe, Resolution JfifResolution, ExifData? Exif);
 }

@@ -1,5 +1,6 @@
 using System.Text;
 using TFM.Imaging.Internal;
+using TFM.Imaging.Pixels;
 
 namespace TFM.Imaging;
 
@@ -186,7 +187,14 @@ public sealed class DecodedImage : IDisposable
     }
 
     /// <summary>The format the image was decoded from.</summary>
-    public ImageFormat Source { get; }
+    public ImageFormat Source { get; private set; }
+
+    /// <summary>Relabels an image decoded by another format's decoder from inside a container, such as a PNG inside an icon.</summary>
+    internal DecodedImage WithSource(ImageFormat source)
+    {
+        Source = source;
+        return this;
+    }
 
     /// <summary>The width in pixels.</summary>
     public int Width { get; }
@@ -235,6 +243,18 @@ public sealed class DecodedImage : IDisposable
 
     /// <summary>EXIF metadata, when the image carries it and it was asked for.</summary>
     public ExifData? Exif { get; }
+
+    /// <summary>
+    /// Expands the samples to working pixels; see <see cref="ImageDecoder.DecodePixels"/> for the
+    /// layout chosen. The result is a separate image, and this one still needs disposing.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The image is held <see cref="Encoded"/>, so there are no samples to expand.</exception>
+    /// <exception cref="ImagingException">The working pixels would not fit in one buffer.</exception>
+    public PixelImage ToPixels()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return PixelConverter.ToPixels(this, long.MaxValue);
+    }
 
     /// <summary>Returns the pooled buffers. The image's memory must not be read afterwards.</summary>
     public void Dispose()

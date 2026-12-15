@@ -1,7 +1,7 @@
 namespace TFM.Imaging;
 
 /// <summary>
-/// Why an image could not be decoded.
+/// Why an image could not be decoded, identified or processed.
 /// </summary>
 public enum ImagingErrorKind
 {
@@ -11,14 +11,16 @@ public enum ImagingErrorKind
     /// <summary>The data is not a valid image: truncated, malformed or internally inconsistent.</summary>
     Corrupt,
 
-    /// <summary>The image is larger than <see cref="ImageDecodeOptions"/> allows.</summary>
+    /// <summary>The image, or the working pixels it needs, is larger than <see cref="ImageDecodeOptions"/> allows.</summary>
     LimitExceeded
 }
 
 /// <summary>
-/// Thrown when an image cannot be decoded. Every decoder reports failure through this type, so a
-/// caller handling untrusted input needs one catch, and never sees an
-/// <see cref="IndexOutOfRangeException"/> or a decompression exception from inside a decoder.
+/// Thrown when an image cannot be decoded, identified or processed. Every path that reads image
+/// data reports failure through this type, so a caller handling untrusted input needs one catch,
+/// and never sees an <see cref="IndexOutOfRangeException"/> or a decompression exception from
+/// inside a decoder. Mistakes in the calling code are reported with the usual argument and state
+/// exceptions instead.
 /// </summary>
 public sealed class ImagingException : Exception
 {

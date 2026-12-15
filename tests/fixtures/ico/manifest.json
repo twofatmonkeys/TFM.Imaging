@@ -1,0 +1,110 @@
+[
+  {
+    "file": "choose_largest_deepest.ico",
+    "outcome": "decoded",
+    "width": 9,
+    "height": 6,
+    "hasAlpha": true,
+    "rgbaSha256": "cb0e87b14b163bf0fc9300901eb9f4fbcb304cda85fccdfb6bfc9028629d2149"
+  },
+  {
+    "file": "core_header.ico",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "entry_outside_file.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "fa5c216a5c7f57ee9cee74b8b882ce5169c407824800c41cdf041de59de8905f"
+  },
+  {
+    "file": "header_truncated.ico",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "indexed1_mask.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "161ef08b3e2a24eef33399f4ae974ea3c3b48398a79f0f63e6d3f3771dd3b56a"
+  },
+  {
+    "file": "indexed4_mask.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "af6459ed4e6532e73b98f28fa954024e059793529f0146ac0c1a74737af76ccc"
+  },
+  {
+    "file": "indexed8_mask.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "2b31e02cff9c0beba25823d40c0c8f1a07c7ddc50405e68db046aee7de98b318"
+  },
+  {
+    "file": "no_image_inside_file.ico",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "pillow_two_sizes.ico",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 32,
+    "hasAlpha": true,
+    "rgbaSha256": "1030c881815314d6b4c43378e98bb5c90a6924c693f12a68b661d312536d9d08"
+  },
+  {
+    "file": "png_entry.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "07399c08e0db81eb8acca1aa508ce20aad84d886e2fdf48cd57240ec072fa41a"
+  },
+  {
+    "file": "rgb24_mask.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "fa5c216a5c7f57ee9cee74b8b882ce5169c407824800c41cdf041de59de8905f"
+  },
+  {
+    "file": "rgb24_opaque.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": false,
+    "rgbaSha256": "77aa695939a078b63d26e1e69e3b3934f4258d03894f2f336e4619da430e4a25"
+  },
+  {
+    "file": "rgb24_truncated_mask.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "f7dff48fa34cc5a8679268a6cc428e8cf1f4be57bfef1a950800310d2af9f471"
+  },
+  {
+    "file": "rgba32_alpha.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "07399c08e0db81eb8acca1aa508ce20aad84d886e2fdf48cd57240ec072fa41a"
+  },
+  {
+    "file": "rgba32_zero_alpha_mask.ico",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 5,
+    "hasAlpha": true,
+    "rgbaSha256": "fa5c216a5c7f57ee9cee74b8b882ce5169c407824800c41cdf041de59de8905f"
+  }
+]

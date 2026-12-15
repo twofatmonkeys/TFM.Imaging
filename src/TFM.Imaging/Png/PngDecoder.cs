@@ -27,7 +27,7 @@ internal static class PngDecoder
 
     public static DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
-        var file = ReadChunks(data, options);
+        var file = ReadChunks(data, options.ReadExif);
         var header = file.Header;
         var layout = PngLayout.Plan(file, data.Span);
 
@@ -122,7 +122,14 @@ internal static class PngDecoder
             throw ImagingException.Corrupt(Format, $"The PNG image data does not start with a valid zlib header (0x{cmf:X2} 0x{flg:X2}).");
     }
 
-    private static PngFile ReadChunks(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
+    /// <summary>The size and EXIF from a walk over the chunks; no image data is inflated.</summary>
+    public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlyMemory<byte> data)
+    {
+        var file = ReadChunks(data, readExif: true);
+        return (file.Header.Width, file.Header.Height, file.Exif);
+    }
+
+    private static PngFile ReadChunks(ReadOnlyMemory<byte> data, bool readExif)
     {
         var span = data.Span;
         if (span.Length < 8 || !span[..8].SequenceEqual(ImageDecoder.PngSignature))
@@ -203,7 +210,7 @@ internal static class PngDecoder
                     break;
 
                 case Exif:
-                    if (!exifSeen && options.ReadExif)
+                    if (!exifSeen && readExif)
                     {
                         exifSeen = true;
                         exif = ExifReader.Read(data.Slice(payload, size));

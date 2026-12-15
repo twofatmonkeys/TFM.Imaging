@@ -1,5 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
 using TFM.Imaging.Bmp;
+using TFM.Imaging.Gif;
+using TFM.Imaging.Ico;
 using TFM.Imaging.Jpeg;
+using TFM.Imaging.Pixels;
 using TFM.Imaging.Png;
 using TFM.Imaging.WebP;
 using TFM.Imaging.Tiff;
@@ -16,7 +20,64 @@ public enum ImageFormat
     Gif,
     Tiff,
     WebP,
-    Bmp
+    Bmp,
+    Ico
+}
+
+/// <summary>
+/// How the stored pixels must be turned to show the image upright: the EXIF and TIFF Orientation
+/// tag, numbered as in the specification. Each name says where the stored first row and first
+/// column belong when the image is shown: <see cref="RightTop"/> means the first row goes down the
+/// right side and the first column along the top, which is a turn of 90 degrees clockwise.
+/// </summary>
+public enum ImageOrientation
+{
+    /// <summary>Stored upright: nothing to do.</summary>
+    TopLeft = 1,
+
+    /// <summary>Mirrored left to right.</summary>
+    TopRight = 2,
+
+    /// <summary>Turned 180 degrees.</summary>
+    BottomRight = 3,
+
+    /// <summary>Mirrored top to bottom.</summary>
+    BottomLeft = 4,
+
+    /// <summary>Mirrored across the top-left to bottom-right diagonal (transposed).</summary>
+    LeftTop = 5,
+
+    /// <summary>Turned 90 degrees clockwise to show. Phones store most portrait photos this way.</summary>
+    RightTop = 6,
+
+    /// <summary>Mirrored across the top-right to bottom-left diagonal (transversed).</summary>
+    RightBottom = 7,
+
+    /// <summary>Turned 90 degrees anticlockwise to show.</summary>
+    LeftBottom = 8
+}
+
+/// <summary>What an image's headers say, read without decoding its pixels.</summary>
+/// <param name="Format">The file format.</param>
+/// <param name="Width">The stored width in pixels.</param>
+/// <param name="Height">The stored height in pixels.</param>
+/// <param name="Orientation">How the stored pixels must be turned to show upright; <see cref="ImageOrientation.TopLeft"/> without EXIF.</param>
+public sealed record ImageInfo(ImageFormat Format, int Width, int Height, ImageOrientation Orientation)
+{
+    /// <summary>Whether showing the image upright swaps its width and height (orientations 5 to 8).</summary>
+    public bool SwapsAxes => Orientation >= ImageOrientation.LeftTop;
+
+    /// <summary>The width once shown upright.</summary>
+    public int DisplayWidth => SwapsAxes ? Height : Width;
+
+    /// <summary>The height once shown upright.</summary>
+    public int DisplayHeight => SwapsAxes ? Width : Height;
+
+    /// <summary>Width times height.</summary>
+    public long PixelCount => (long)Width * Height;
+
+    public override string ToString() =>
+        $"{Format} {Width} x {Height}" + (Orientation == ImageOrientation.TopLeft ? "" : $", {Orientation}");
 }
 
 /// <summary>
@@ -40,7 +101,74 @@ public static class ImageDecoder
             return ImageFormat.WebP;
         if (BmpHeader.IsSignature(data))
             return ImageFormat.Bmp;
+        if (IcoDecoder.IsSignature(data))
+            return ImageFormat.Ico;
         return ImageFormat.Unknown;
+    }
+
+    /// <summary>
+    /// Reads the format, size and orientation from the headers, without decoding pixels. Cheap
+    /// enough to call before deciding whether to decode at all, and the size it reports is the one
+    /// <see cref="Decode"/> would check against <see cref="ImageDecodeOptions.MaxPixels"/>.
+    /// </summary>
+    /// <remarks>
+    /// No limit is applied here, so a caller can report the size of an image it then refuses.
+    /// Headers <see cref="Decode"/> would reject (corrupt, or a feature it does not decode) throw
+    /// here too; damage past the headers is only found by decoding.
+    /// </remarks>
+    /// <exception cref="ImagingException">The headers are not a supported image.</exception>
+    public static ImageInfo Identify(ReadOnlyMemory<byte> data)
+    {
+        var format = DetectFormat(data.Span);
+        var (width, height, exif) = format switch
+        {
+            ImageFormat.Jpeg => JpegReader.Identify(data),
+            ImageFormat.Png => PngDecoder.Identify(data),
+            ImageFormat.Gif => GifDecoder.Identify(data.Span),
+            ImageFormat.Tiff => TiffDecoder.Identify(data),
+            ImageFormat.WebP => WebPDecoder.Identify(data),
+            ImageFormat.Bmp => BmpDecoder.Identify(data.Span),
+            ImageFormat.Ico => IcoDecoder.Identify(data),
+            _ => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format.")
+        };
+
+        return new ImageInfo(format, width, height, exif?.Orientation ?? ImageOrientation.TopLeft);
+    }
+
+    /// <summary>As <see cref="Identify"/>, returning <see langword="false"/> instead of throwing.</summary>
+    public static bool TryIdentify(ReadOnlyMemory<byte> data, [NotNullWhen(true)] out ImageInfo? info)
+    {
+        try
+        {
+            info = Identify(data);
+            return true;
+        }
+        catch (ImagingException)
+        {
+            info = null;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Decodes an image to working pixels whatever its format, JPEG included: 8 bits per sample,
+    /// <see cref="PixelLayout.Grey8"/> for an opaque grey image, <see cref="PixelLayout.Rgb8"/> for
+    /// any other opaque image, and <see cref="PixelLayout.Rgba8"/> when it has an alpha plane or a
+    /// colour key. Nothing is handed back encoded. The result keeps the image's EXIF orientation
+    /// in <see cref="PixelImage.Orientation"/>; call <see cref="PixelImage.Orient()"/> to apply it.
+    /// </summary>
+    /// <param name="data">The whole image file.</param>
+    /// <param name="options">
+    /// Limits; <see cref="ImageDecodeOptions.Default"/> if omitted. <see cref="ImageDecodeOptions.AllowEncoded"/>
+    /// is ignored. <see cref="ImageDecodeOptions.MaxDecodedBytes"/> also bounds the working pixels.
+    /// </param>
+    /// <exception cref="ImagingException">The data is not a supported image, or is over a limit.</exception>
+    public static PixelImage DecodePixels(ReadOnlyMemory<byte> data, ImageDecodeOptions? options = null)
+    {
+        options ??= ImageDecodeOptions.Default;
+        var samplesOnly = options.AllowEncoded ? options with { AllowEncoded = false } : options;
+        using var decoded = Decode(data, samplesOnly);
+        return PixelConverter.ToPixels(decoded, samplesOnly.MaxDecodedBytes);
     }
 
     /// <summary>
@@ -62,10 +190,11 @@ public static class ImageDecoder
         {
             ImageFormat.Jpeg => JpegReader.Read(data, options),
             ImageFormat.Png => PngDecoder.Decode(data, options),
-            ImageFormat.Gif => Gif.GifDecoder.Decode(data, options),
+            ImageFormat.Gif => GifDecoder.Decode(data, options),
             ImageFormat.WebP => WebPDecoder.Decode(data, options),
             ImageFormat.Tiff => TiffDecoder.Decode(data, options),
             ImageFormat.Bmp => BmpDecoder.Decode(data, options),
+            ImageFormat.Ico => IcoDecoder.Decode(data, options),
             ImageFormat.Unknown => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format."),
             _ => throw ImagingException.Unsupported(format, $"{format} decoding is not available in this version.")
         };

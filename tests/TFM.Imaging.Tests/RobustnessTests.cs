@@ -42,6 +42,37 @@ public class RobustnessTests
         }
     }
 
+    /// <summary>
+    /// The same mutations through the header reader and the working-pixel path, which add their
+    /// own parsing (Identify) and their own buffers (DecodePixels).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllFixtures))]
+    public void MutatedFixture_IdentifyAndDecodePixels_FailOnlyWithImagingException(string folder, string file)
+    {
+        var original = Fixtures.Load(folder, file);
+        var random = new Random(HashCode.Combine(file.Length, original.Length, folder.Length));
+        var options = new ImageDecodeOptions { MaxPixels = 4_000_000, MaxDecodedBytes = 64L << 20 };
+
+        for (int i = 0; i < MutationsPerFixture; i++)
+        {
+            var mutated = Mutate(original, random);
+            try
+            {
+                ImageDecoder.TryIdentify(mutated, out _);
+                using var pixels = ImageDecoder.DecodePixels(mutated, options);
+                using var upright = pixels.Orient();
+            }
+            catch (ImagingException)
+            {
+            }
+            catch (Exception other)
+            {
+                Assert.Fail($"{folder}/{file} mutation {i} threw {other.GetType().Name}: {other.Message}");
+            }
+        }
+    }
+
     private static byte[] Mutate(byte[] original, Random random)
     {
         // An empty file has nothing to flip or truncate; decoding it as it is still has to fail cleanly.

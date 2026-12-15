@@ -38,20 +38,7 @@ internal static class WebPDecoder
     public static DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
         var span = data.Span;
-        if (span.Length < RiffHeaderSize || !span.StartsWith("RIFF"u8) || !span.Slice(8, 4).SequenceEqual("WEBP"u8))
-            throw Corrupt("The data does not start with a RIFF WEBP header.");
-
-        long riffSize = BinaryPrimitives.ReadUInt32LittleEndian(span[4..]);
-        if (riffSize < 4 + ChunkHeaderSize)
-            throw Corrupt($"The RIFF size of {riffSize} bytes is too small to hold an image chunk.");
-        if (riffSize > span.Length - 8)
-            throw Corrupt($"The file is truncated: its RIFF header gives {riffSize + 8:N0} bytes but there are {span.Length:N0}.");
-
-        int end = (int)(riffSize + 8);
-        int pos = RiffHeaderSize;
-        if (!TryReadChunk(span, ref pos, end, out var first))
-            throw Corrupt("The first chunk is truncated.");
-
+        var first = ReadFirstChunk(span, out int pos, out int end);
         switch (first.Tag)
         {
             case Vp8Tag:
@@ -68,6 +55,63 @@ internal static class WebPDecoder
             default:
                 throw Corrupt($"The first chunk is '{TagText(first.Tag)}', not 'VP8 ', 'VP8L' or 'VP8X'.");
         }
+    }
+
+    /// <summary>
+    /// The image size from the bitstream header of a simple file or the canvas of an extended one,
+    /// and the EXIF chunk wherever it sits. No bitstream is decoded.
+    /// </summary>
+    public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlyMemory<byte> data)
+    {
+        var span = data.Span;
+        var first = ReadFirstChunk(span, out int pos, out int end);
+        switch (first.Tag)
+        {
+            case Vp8Tag:
+            case Vp8LTag:
+            {
+                var (width, height) = BitstreamSize(span, first);
+                return (width, height, null);
+            }
+
+            case Vp8XTag:
+            {
+                if (first.Length < Vp8XSize)
+                    throw Corrupt($"The VP8X chunk is {first.Length} bytes; it needs {Vp8XSize}.");
+                var header = span.Slice(first.Start, Vp8XSize);
+                int width = ReadUInt24(header[4..]) + 1;
+                int height = ReadUInt24(header[7..]) + 1;
+                while (TryReadChunk(span, ref pos, end, out var chunk))
+                {
+                    if (chunk.Tag == ExifTag)
+                        return (width, height, ExifReader.Read(data.Slice(chunk.Start, chunk.Length)));
+                }
+
+                return (width, height, null);
+            }
+
+            default:
+                throw Corrupt($"The first chunk is '{TagText(first.Tag)}', not 'VP8 ', 'VP8L' or 'VP8X'.");
+        }
+    }
+
+    /// <summary>Checks the RIFF header and reads the first chunk; <paramref name="end"/> is where the RIFF data stops.</summary>
+    private static Chunk ReadFirstChunk(ReadOnlySpan<byte> span, out int pos, out int end)
+    {
+        if (span.Length < RiffHeaderSize || !span.StartsWith("RIFF"u8) || !span.Slice(8, 4).SequenceEqual("WEBP"u8))
+            throw Corrupt("The data does not start with a RIFF WEBP header.");
+
+        long riffSize = BinaryPrimitives.ReadUInt32LittleEndian(span[4..]);
+        if (riffSize < 4 + ChunkHeaderSize)
+            throw Corrupt($"The RIFF size of {riffSize} bytes is too small to hold an image chunk.");
+        if (riffSize > span.Length - 8)
+            throw Corrupt($"The file is truncated: its RIFF header gives {riffSize + 8:N0} bytes but there are {span.Length:N0}.");
+
+        end = (int)(riffSize + 8);
+        pos = RiffHeaderSize;
+        if (!TryReadChunk(span, ref pos, end, out var first))
+            throw Corrupt("The first chunk is truncated.");
+        return first;
     }
 
     private static DecodedImage DecodeExtended(ReadOnlyMemory<byte> data, Chunk vp8x, int pos, int end, ImageDecodeOptions options)

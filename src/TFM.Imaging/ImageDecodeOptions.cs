@@ -18,7 +18,8 @@ public sealed record ImageDecodeOptions
 
     /// <summary>
     /// The most bytes a decoder may allocate for one image's samples, alpha and intermediate
-    /// buffers together. Defaults to 1 GiB.
+    /// buffers together. <see cref="ImageDecoder.DecodePixels"/> also checks the working pixels
+    /// against it. Defaults to 1 GiB.
     /// </summary>
     public long MaxDecodedBytes { get; init; } = 1L << 30;
 
