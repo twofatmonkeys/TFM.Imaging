@@ -108,20 +108,20 @@ catch (ImagingException ex)
 
 Decoding to samples is faster than SixLabors.ImageSharp 3.1.12 on every PNG, GIF, TIFF and WebP
 file in the benchmark corpus. JPEG and other pass-through images take microseconds. Figures in
-[docs/benchmarks.md](docs/benchmarks.md); harness and corpus in
-[benchmarks/](benchmarks/README.md).
+[docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md); harness and corpus in
+[benchmarks/](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/benchmarks/README.md).
 
 ## Documentation
 
-- [docs/benchmarks.md](docs/benchmarks.md): decode and end-to-end results against ImageSharp
-- [docs/conventions.md](docs/conventions.md): layout, naming, project properties
-- [docs/versioning.md](docs/versioning.md): the `MAJOR.YY.DDD.N` schema
-- [docs/publishing.md](docs/publishing.md): feeds, credentials, releases
-- [AGENTS.md](AGENTS.md): architecture and rules for contributors
+- [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md): decode and end-to-end results against ImageSharp
+- [docs/conventions.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/conventions.md): layout, naming, project properties
+- [docs/versioning.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/versioning.md): the `MAJOR.YY.DDD.N` schema
+- [docs/publishing.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/publishing.md): feeds, credentials, releases
+- [AGENTS.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/AGENTS.md): architecture and rules for contributors
 
 ## Licence
 
-MIT. See [LICENSE.txt](LICENSE.txt). The WebP decoder ports parts of libwebp (BSD 3-Clause); its
-licence and patent grant are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder ports parts of libwebp (BSD 3-Clause); its
+licence and patent grant are in [THIRD-PARTY-NOTICES.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/THIRD-PARTY-NOTICES.txt).
 
 Made by [Two Fat Monkeys](https://twofatmonkeys.com).
