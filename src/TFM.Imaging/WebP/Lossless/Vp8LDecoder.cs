@@ -4,6 +4,8 @@
 
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.WebP.Lossless;
@@ -740,21 +742,7 @@ internal ref struct Vp8LDecoder
         var alpha = PooledBuffer.Rent(count);
         try
         {
-            var source = argb.AsSpan(0, count);
-            var rgbSpan = rgb.Span;
-            var alphaSpan = alpha.Span;
-            uint allAlpha = 0xFF000000;
-            for (int i = 0, o = 0; i < source.Length; i++, o += 3)
-            {
-                uint p = source[i];
-                rgbSpan[o] = (byte)(p >> 16);
-                rgbSpan[o + 1] = (byte)(p >> 8);
-                rgbSpan[o + 2] = (byte)p;
-                alphaSpan[i] = (byte)(p >> 24);
-                allAlpha &= p;
-            }
-
-            if (allAlpha >> 24 == 0xFF)
+            if (SplitArgb(argb.AsSpan(0, count), rgb.Span, alpha.Span, Vector128.IsHardwareAccelerated && BitConverter.IsLittleEndian))
             {
                 alpha.Dispose();
                 alpha = null;
@@ -768,6 +756,52 @@ internal ref struct Vp8LDecoder
             alpha?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Writes ARGB words out as RGB bytes and an alpha plane, and returns whether every pixel is
+    /// opaque. <paramref name="vectorised"/> shuffles four pixels a step; it reads each word as
+    /// its four bytes in memory, so it is only for little endian hardware.
+    /// </summary>
+    internal static bool SplitArgb(ReadOnlySpan<uint> argb, Span<byte> rgb, Span<byte> alpha, bool vectorised)
+    {
+        rgb = rgb[..(3 * argb.Length)];
+        alpha = alpha[..argb.Length];
+        uint allAlpha = 0xFF000000;
+        int i = 0;
+        if (vectorised)
+        {
+            // The colour store is a whole vector, 12 bytes of colour and 4 of scratch that the
+            // next step overwrites, so the steps stop while 16 bytes still fit.
+            ref uint source = ref MemoryMarshal.GetReference(argb);
+            ref byte colour = ref MemoryMarshal.GetReference(rgb);
+            var all = Vector128.Create(allAlpha);
+            for (int last = argb.Length - 6; i <= last; i += 4)
+            {
+                var pixels = Vector128.LoadUnsafe(ref source, (nuint)i);
+                all &= pixels;
+                var bytes = pixels.AsByte();
+                Vector128.Shuffle(bytes, Vector128.Create((byte)2, 1, 0, 6, 5, 4, 10, 9, 8, 14, 13, 12, 0x80, 0x80, 0x80, 0x80))
+                    .StoreUnsafe(ref colour, (nuint)(3 * i));
+                MemoryMarshal.Write(alpha[i..], Vector128.Shuffle(bytes,
+                    Vector128.Create((byte)3, 7, 11, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80)).AsUInt32().ToScalar());
+            }
+
+            allAlpha = all.GetElement(0) & all.GetElement(1) & all.GetElement(2) & all.GetElement(3);
+        }
+
+        for (; i < argb.Length; i++)
+        {
+            uint p = argb[i];
+            int o = 3 * i;
+            rgb[o] = (byte)(p >> 16);
+            rgb[o + 1] = (byte)(p >> 8);
+            rgb[o + 2] = (byte)p;
+            alpha[i] = (byte)(p >> 24);
+            allAlpha &= p;
+        }
+
+        return allAlpha >> 24 == 0xFF;
     }
 
     /// <summary>
