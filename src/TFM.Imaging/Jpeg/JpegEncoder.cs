@@ -71,33 +71,11 @@ internal static class JpegEncoder
         0xF9, 0xFA
     ];
 
-    // jccolor.c, rgb_ycc_start: one table per term, in 16-bit fixed point.
-    private static readonly int[] RToY = new int[256], GToY = new int[256], BToY = new int[256];
-    private static readonly int[] RToCb = new int[256], GToCb = new int[256], BToCb = new int[256];
-    private static readonly int[] GToCr = new int[256], BToCr = new int[256];
-
     // Code and length per symbol of each standard table, as HuffmanCodes packs them.
     private static readonly uint[] DcLuminanceCodes = HuffmanCodes(DcLuminanceBits, DcLuminanceValues);
     private static readonly uint[] DcChrominanceCodes = HuffmanCodes(DcChrominanceBits, DcChrominanceValues);
     private static readonly uint[] AcLuminanceCodes = HuffmanCodes(AcLuminanceBits, AcLuminanceValues);
     private static readonly uint[] AcChrominanceCodes = HuffmanCodes(AcChrominanceBits, AcChrominanceValues);
-
-    static JpegEncoder()
-    {
-        const int oneHalf = 1 << 15;
-        const int cbcrOffset = 128 << 16;
-        for (int i = 0; i < 256; i++)
-        {
-            RToY[i] = 19595 * i;                         // FIX(0.29900)
-            GToY[i] = 38470 * i;                         // FIX(0.58700)
-            BToY[i] = 7471 * i + oneHalf;                // FIX(0.11400)
-            RToCb[i] = -11059 * i;                       // -FIX(0.16874)
-            GToCb[i] = -21709 * i;                       // -FIX(0.33126)
-            BToCb[i] = 32768 * i + cbcrOffset + oneHalf - 1; // FIX(0.5), rounding 0.5 - epsilon; also R to Cr
-            GToCr[i] = -27439 * i;                       // -FIX(0.41869)
-            BToCr[i] = -5329 * i;                        // -FIX(0.08131)
-        }
-    }
 
     private sealed class Component(int id, int h, int v, int table)
     {
@@ -124,7 +102,7 @@ internal static class JpegEncoder
             ? [new Component(1, 1, 1, 0)]
             : [new Component(1, subsample ? 2 : 1, subsample ? 2 : 1, 0), new Component(2, 1, 1, 1), new Component(3, 1, 1, 1)];
 
-        int maxH = components.Max(c => c.H), maxV = components.Max(c => c.V);
+        int maxH = components[0].H, maxV = components[0].V;
         int width = source.Width, height = source.Height;
         foreach (var c in components)
         {
@@ -275,59 +253,58 @@ internal static class JpegEncoder
     private static void EncodeScan(ref JpegWriter writer, PixelImage source, Component[] components, int maxH, int maxV,
         ReadOnlySpan<JpegFdct.Divisor> divisors)
     {
-        int width = source.Width, height = source.Height, bpp = source.BytesPerPixel;
+        int width = source.Width, height = source.Height;
         bool single = components.Length == 1;
+        bool subsample = maxH == 2;
         int mcusAcross = single ? components[0].WidthInBlocks : (width + 8 * maxH - 1) / (8 * maxH);
         int mcusDown = single ? components[0].HeightInBlocks : (height + 8 * maxV - 1) / (8 * maxV);
         int groupWidth = mcusAcross * 8 * (single ? 1 : maxH);
         int groupRows = 8 * (single ? 1 : maxV);
+        int planeSize = groupWidth * groupRows;
 
-        // Full resolution colour planes for one row group, then each component's samples.
-        using var full = PooledBuffer.Rent(groupWidth * groupRows * components.Length);
-        var planes = new int[components.Length][];
-        var planeWidths = new int[components.Length];
-        for (int c = 0; c < components.Length; c++)
-        {
-            planeWidths[c] = groupWidth / maxH * components[c].H;
-            if (single)
-                planeWidths[c] = groupWidth;
-            planes[c] = new int[planeWidths[c] * groupRows / (single ? 1 : maxV) * (single ? 1 : components[c].V)];
-        }
+        // One row group: a full resolution plane per component, then the two chroma planes at
+        // half size both ways when they are subsampled.
+        using var buffer = PooledBuffer.Rent(planeSize * components.Length + (subsample ? planeSize / 2 : 0));
+        var full = buffer.Span[..(planeSize * components.Length)];
+        var halved = buffer.Span[full.Length..];
 
         Span<int> work = stackalloc int[64];
         Span<short> block = stackalloc short[64]; // zigzag order
-        var source8 = source.Span;
+        var pixels = source.Span;
         int stride = source.Stride;
 
         for (int my = 0; my < mcusDown; my++)
         {
-            // Colour convert the row group, repeating the last row and column of the image.
-            var group = full.Span;
+            // Colour convert the row group, repeating the last column and the last row of the image.
             for (int r = 0; r < groupRows; r++)
             {
-                int y = Math.Min(my * groupRows + r, height - 1);
-                var row = source8.Slice(y * stride, stride);
-                for (int x = 0; x < groupWidth; x++)
+                int y = my * groupRows + r;
+                for (int c = 0; c < components.Length; c++)
                 {
-                    int sx = Math.Min(x, width - 1) * bpp;
-                    int at = r * groupWidth + x;
-                    if (bpp == 1)
+                    var row = full.Slice(c * planeSize + r * groupWidth, groupWidth);
+                    if (y >= height)
                     {
-                        group[at] = row[sx];
+                        full.Slice(c * planeSize + (r - 1) * groupWidth, groupWidth).CopyTo(row);
                         continue;
                     }
 
-                    int red = row[sx], green = row[sx + 1], blue = row[sx + 2];
-                    int plane = groupWidth * groupRows;
-                    group[at] = (byte)((RToY[red] + GToY[green] + BToY[blue]) >> 16);
-                    group[plane + at] = (byte)((RToCb[red] + GToCb[green] + BToCb[blue]) >> 16);
-                    group[2 * plane + at] = (byte)((BToCb[red] + GToCr[green] + BToCr[blue]) >> 16);
+                    if (c == 0)
+                    {
+                        if (single)
+                            pixels.Slice(y * stride, width).CopyTo(row);
+                        else
+                            RgbToYcc(pixels.Slice(y * stride, width * 3), row[..width], full.Slice(planeSize + r * groupWidth, width), full.Slice(2 * planeSize + r * groupWidth, width));
+                    }
+
+                    row[width..].Fill(row[width - 1]);
                 }
             }
 
-            for (int c = 0; c < components.Length; c++)
-                Downsample(group.Slice(c * groupWidth * groupRows, groupWidth * groupRows), groupWidth, groupRows,
-                    single ? 1 : maxH / components[c].H, single ? 1 : maxV / components[c].V, planes[c], planeWidths[c]);
+            if (subsample)
+            {
+                Downsample(full.Slice(planeSize, planeSize), groupWidth, halved[..(planeSize / 4)]);
+                Downsample(full.Slice(2 * planeSize, planeSize), groupWidth, halved[(planeSize / 4)..]);
+            }
 
             for (int mx = 0; mx < mcusAcross; mx++)
             {
@@ -341,6 +318,9 @@ internal static class JpegEncoder
                     var table = divisors.Slice(comp.Table * 64, 64);
                     uint[] dc = comp.Table == 0 ? DcLuminanceCodes : DcChrominanceCodes;
                     uint[] ac = comp.Table == 0 ? AcLuminanceCodes : AcChrominanceCodes;
+                    bool half = subsample && c > 0;
+                    ReadOnlySpan<byte> samples = half ? halved.Slice((c - 1) * (planeSize / 4), planeSize / 4) : full.Slice(c * planeSize, planeSize);
+                    int samplesWidth = half ? groupWidth / 2 : groupWidth;
                     for (int v = 0; v < down; v++)
                     {
                         bool realRow = my < mcusDown - 1 || v < lastRowHeight;
@@ -351,13 +331,13 @@ internal static class JpegEncoder
                             ulong nonZero = 0;
                             if (realRow && h < realBlocks)
                             {
-                                var plane = planes[c];
-                                int pw = planeWidths[c];
-                                int bx = (mx * across + h) * 8, by = v * 8;
+                                int at = v * 8 * samplesWidth + (mx * across + h) * 8;
                                 for (int y = 0; y < 8; y++)
                                 {
+                                    var row = samples.Slice(at + y * samplesWidth, 8);
+                                    var to = work.Slice(y * 8, 8);
                                     for (int x = 0; x < 8; x++)
-                                        work[y * 8 + x] = plane[(by + y) * pw + bx + x] - 128;
+                                        to[x] = row[x] - 128;
                                 }
 
                                 JpegFdct.Forward(work);
@@ -379,27 +359,40 @@ internal static class JpegEncoder
     }
 
     /// <summary>
-    /// jcsample.c: full size is copied; 2:1 in both directions averages each 2x2 group with a
-    /// rounding bias that alternates 1, 2 along the row (h2v2_downsample).
+    /// jccolor.c, rgb_ycc_convert, a row at a time, in its 16-bit fixed point: FIX(0.29900),
+    /// FIX(0.58700) and FIX(0.11400) for Y, FIX(0.16874), FIX(0.33126) and FIX(0.5) for Cb,
+    /// FIX(0.5), FIX(0.41869) and FIX(0.08131) for Cr. Y rounds to nearest; Cb and Cr add 128 and
+    /// round with a half less one, as libjpeg does.
     /// </summary>
-    private static void Downsample(ReadOnlySpan<byte> full, int width, int rows, int hFactor, int vFactor, int[] plane, int planeWidth)
+    private static void RgbToYcc(ReadOnlySpan<byte> rgb, Span<byte> y, Span<byte> cb, Span<byte> cr)
     {
-        if (hFactor == 1 && vFactor == 1)
+        const int half = 1 << 15;
+        const int chromaOffset = (128 << 16) + half - 1;
+        for (int x = 0; x < y.Length; x++)
         {
-            for (int i = 0; i < width * rows; i++)
-                plane[i] = full[i];
-            return;
+            int red = rgb[3 * x], green = rgb[3 * x + 1], blue = rgb[3 * x + 2];
+            y[x] = (byte)((19595 * red + 38470 * green + 7471 * blue + half) >> 16);
+            cb[x] = (byte)((-11059 * red - 21709 * green + 32768 * blue + chromaOffset) >> 16);
+            cr[x] = (byte)((32768 * red - 27439 * green - 5329 * blue + chromaOffset) >> 16);
         }
+    }
 
-        int outRows = rows / vFactor;
-        for (int y = 0; y < outRows; y++)
+    /// <summary>
+    /// jcsample.c, h2v2_downsample: each 2x2 group is averaged with a rounding bias that
+    /// alternates 1, 2 along the row.
+    /// </summary>
+    private static void Downsample(ReadOnlySpan<byte> full, int width, Span<byte> halved)
+    {
+        int halfWidth = width / 2;
+        for (int y = 0; y < halved.Length / halfWidth; y++)
         {
             var top = full.Slice(2 * y * width, width);
             var bottom = full.Slice((2 * y + 1) * width, width);
+            var to = halved.Slice(y * halfWidth, halfWidth);
             int bias = 1;
-            for (int x = 0; x < planeWidth; x++)
+            for (int x = 0; x < to.Length; x++)
             {
-                plane[y * planeWidth + x] = (top[2 * x] + top[2 * x + 1] + bottom[2 * x] + bottom[2 * x + 1] + bias) >> 2;
+                to[x] = (byte)((top[2 * x] + top[2 * x + 1] + bottom[2 * x] + bottom[2 * x + 1] + bias) >> 2);
                 bias ^= 3;
             }
         }
