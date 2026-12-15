@@ -71,7 +71,7 @@ internal static class PngFilter
                 if (first)
                     UnfilterSub(filtered, current, bpp, pixelSteps);
                 else
-                    UnfilterPaeth(filtered, previous, current, bpp, vectorised && bpp <= 8);
+                    UnfilterPaeth(filtered, previous, current, bpp, vectorised && bpp is 1 or 2 or 3 or 4 or 6 or 8);
                 break;
             default:
                 throw ImagingException.Corrupt(ImageFormat.Png, $"A PNG row uses filter type {filter}; only 0 to 4 exist.");
@@ -177,10 +177,26 @@ internal static class PngFilter
             // lanes so the differences keep their sign.
             var a = Vector128<short>.Zero;
             var c = Vector128<short>.Zero;
+            int flatStep = Vector128<byte>.Count / bpp * bpp;
             for (int last = filtered.Length - Vector128<byte>.Count; i <= last; i += bpp)
             {
-                var b = Vector128.WidenLower(Vector128.LoadUnsafe(ref above, (nuint)i)).AsInt16();
-                var raw = Vector128.WidenLower(Vector128.LoadUnsafe(ref source, (nuint)i)).AsInt16();
+                var aboveBytes = Vector128.LoadUnsafe(ref above, (nuint)i);
+                var rawBytes = Vector128.LoadUnsafe(ref source, (nuint)i);
+
+                // Flat colour, which is most of a diagram or screenshot: where the next 16 bytes
+                // filter to zero and the row above repeats pixel for pixel, b equals c, the
+                // predictor is a, and every pixel is a copy of the one to its left. Writing those
+                // copies at once skips the pixel to pixel chain for the whole run.
+                if (i >= bpp && (rawBytes | (aboveBytes ^ Vector128.LoadUnsafe(ref above, (nuint)(i - bpp)))) == Vector128<byte>.Zero)
+                {
+                    RepeatPixel(Vector128.Narrow(a, a).AsByte(), bpp).StoreUnsafe(ref target, (nuint)i);
+                    i += flatStep - bpp;
+                    continue;
+                }
+
+                var b = Vector128.WidenLower(aboveBytes).AsInt16();
+                var raw = Vector128.WidenLower(rawBytes).AsInt16();
+
                 // Everything that does not involve a is computed off the chain that links one
                 // pixel to the next, including the result for each of the three predictions, so
                 // that chain is only: two differences, two comparisons and a select.
@@ -228,6 +244,21 @@ internal static class PngFilter
         for (; i < filtered.Length; i++)
             current[i] = (byte)(filtered[i] + PaethPredictor(current[i - bpp], previous[i], previous[i - bpp]));
     }
+
+    /// <summary>
+    /// Fills a vector with the pixel in its first <paramref name="bpp"/> bytes, repeated. The
+    /// masks are written out because a shuffle is one instruction only for a constant mask.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> RepeatPixel(Vector128<byte> pixel, int bpp) => bpp switch
+    {
+        1 => Vector128.Shuffle(pixel, Vector128<byte>.Zero),
+        2 => Vector128.Shuffle(pixel, Vector128.Create((byte)0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1)),
+        3 => Vector128.Shuffle(pixel, Vector128.Create((byte)0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0)),
+        4 => Vector128.Shuffle(pixel, Vector128.Create((byte)0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3)),
+        6 => Vector128.Shuffle(pixel, Vector128.Create((byte)0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3)),
+        _ => Vector128.Shuffle(pixel, Vector128.Create((byte)0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7))
+    };
 
     /// <summary>
     /// The Paeth predictor without branches: which of a, b and c is nearest to a + b - c depends

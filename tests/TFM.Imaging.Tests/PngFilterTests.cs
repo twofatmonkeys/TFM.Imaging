@@ -62,6 +62,58 @@ public class PngFilterTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(6)]
+    [InlineData(8)]
+    public void Unfilter_PaethOverFlatRuns_MatchesTheSpecification(int bpp)
+    {
+        // The vector path copies runs of flat colour at once. Rows here mix flat runs of every
+        // length with noise, so runs start and end at every offset within a vector.
+        var random = new Random(bpp);
+        for (int round = 0; round < 300; round++)
+        {
+            int pixels = 1 + random.Next(120);
+            int length = pixels * bpp;
+            var filtered = new byte[length];
+            var previous = new byte[length];
+            int p = 0;
+            while (p < pixels)
+            {
+                int run = Math.Min(pixels - p, 1 + random.Next(40));
+                bool flatAbove = random.Next(4) != 0;
+                bool zeroResidual = random.Next(4) != 0;
+                var colour = new byte[bpp];
+                random.NextBytes(colour);
+                for (int k = p; k < p + run; k++)
+                {
+                    for (int j = 0; j < bpp; j++)
+                    {
+                        previous[k * bpp + j] = flatAbove ? colour[j] : (byte)random.Next(256);
+                        filtered[k * bpp + j] = zeroResidual ? (byte)0 : (byte)random.Next(256);
+                    }
+                }
+
+                p += run;
+            }
+
+            var expected = Reference(PngFilter.Paeth, filtered, previous, bpp);
+
+            var vector = new byte[length + 16];
+            vector.AsSpan().Fill(0xA5);
+            PngFilter.Unfilter(PngFilter.Paeth, filtered, previous, vector.AsSpan(0, length), bpp, vectorised: true);
+            Assert.Equal(expected, vector[..length]);
+            Assert.All(vector[length..], b => Assert.Equal(0xA5, b));
+
+            var scalar = new byte[length];
+            PngFilter.Unfilter(PngFilter.Paeth, filtered, previous, scalar, bpp, vectorised: false);
+            Assert.Equal(expected, scalar);
+        }
+    }
+
     [Fact]
     public void Unfilter_DoesNotWritePastTheRow()
     {
