@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -107,18 +108,9 @@ internal ref struct GifRowWriter
     {
         int n = indices.Length;
         int i = 0;
-        int o = 0;
         if (depth == 4 && vectorised)
-        {
-            // Sixteen indices a step: the first of each pair, shifted up, ORed with the second.
-            for (; i + 16 <= n; i += 16, o += 8)
-            {
-                var pairs = Vector128.Create(indices.Slice(i, 16));
-                var first = Vector128.Shuffle(pairs, Vector128.Create((byte)0, 2, 4, 6, 8, 10, 12, 14, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80));
-                var second = Vector128.Shuffle(pairs, Vector128.Create((byte)1, 3, 5, 7, 9, 11, 13, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80));
-                MemoryMarshal.Write(target.Slice(o, 8), ((first << 4) | second).AsUInt64().ToScalar());
-            }
-        }
+            i = PackNibbles(indices, target);
+        int o = i / 2;
 
         switch (depth)
         {
@@ -153,6 +145,32 @@ internal ref struct GifRowWriter
                 last |= indices[i] << shift;
             target[o] = (byte)last;
         }
+    }
+
+    /// <summary>
+    /// Packs sixteen indices a step to 4 bits each and returns how many it packed, leaving a tail
+    /// shorter than sixteen. It is its own method so that it alone is compiled fully optimised
+    /// on first use: a row writer is called once per row, too seldom to be optimised within the
+    /// first images of a process.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static int PackNibbles(ReadOnlySpan<byte> indices, Span<byte> target)
+    {
+        // Never past either span, whatever their lengths: sixteen indices make eight bytes.
+        int count = Math.Min(indices.Length, 2 * target.Length);
+        ref byte source = ref MemoryMarshal.GetReference(indices);
+        ref byte packed = ref MemoryMarshal.GetReference(target);
+        int i = 0;
+        for (; i + 16 <= count; i += 16)
+        {
+            // The first of each pair, shifted up, ORed with the second.
+            var pairs = Vector128.LoadUnsafe(ref source, (nuint)i);
+            var first = Vector128.Shuffle(pairs, Vector128.Create((byte)0, 2, 4, 6, 8, 10, 12, 14, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80));
+            var second = Vector128.Shuffle(pairs, Vector128.Create((byte)1, 3, 5, 7, 9, 11, 13, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80));
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref packed, i / 2), ((first << 4) | second).AsUInt64().ToScalar());
+        }
+
+        return i;
     }
 
     private void Advance()
