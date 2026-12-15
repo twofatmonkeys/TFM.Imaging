@@ -55,6 +55,11 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - Write a `Vector128.Shuffle` mask inline at the call. .NET 8 turns the shuffle into one
   instruction only when it sees the constant there; a mask held in a local runs slower than the
   scalar loop it replaces.
+- Mark a method `[MethodImpl(MethodImplOptions.AggressiveOptimization)]` only when it holds a hot
+  loop, is called too few times per image to be optimised early in a process (per image, per row,
+  per edge), and a cold-start measurement (first decodes in a fresh process) improves while steady
+  state does not get worse: the attribute also switches off profile guided optimisation, which
+  the branchy parsers and reconstruction loops need.
 - BenchmarkDotNet's ShortRun can drift by tens of percent between runs on a laptop as it warms
   up. Compare a change against the `ImageSharp` row of the same run, or alternate the two builds
   in one process, before believing a small difference.

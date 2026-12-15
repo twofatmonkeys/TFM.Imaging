@@ -66,6 +66,7 @@ internal static class Vp8Yuv
         Vector128.WidenLower(Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(samples.Slice(at, 8))).AsByte());
 
     /// <summary>Converts sixteen pixels and writes their 48 bytes of RGB.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void ToRgb16(ReadOnlySpan<byte> y, Vector128<byte> u, Vector128<byte> v, Span<byte> rgb)
     {
         var luma = Vector128.Create<byte>(y);
@@ -129,6 +130,7 @@ internal static class Vp8Yuv
     /// <paramref name="bottomY"/> to produce the top row only, as at the image's top and bottom.
     /// <paramref name="vectorised"/> converts sixteen pixels a step where a row is long enough.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void UpsampleLinePair(
         ReadOnlySpan<byte> topY, ReadOnlySpan<byte> bottomY,
         ReadOnlySpan<byte> topU, ReadOnlySpan<byte> topV,

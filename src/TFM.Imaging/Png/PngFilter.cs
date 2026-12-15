@@ -78,6 +78,7 @@ internal static class PngFilter
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void UnfilterSub(ReadOnlySpan<byte> filtered, Span<byte> current, int bpp, bool pixelSteps)
     {
         int i = 0;
@@ -103,6 +104,7 @@ internal static class PngFilter
             current[i] = (byte)(filtered[i] + current[i - bpp]);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void UnfilterUp(ReadOnlySpan<byte> filtered, ReadOnlySpan<byte> previous, Span<byte> current, bool vectorised)
     {
         int i = 0;
@@ -125,6 +127,7 @@ internal static class PngFilter
             current[i] = (byte)(filtered[i] + previous[i]);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void UnfilterAverageFirst(ReadOnlySpan<byte> filtered, Span<byte> current, int bpp)
     {
         int head = Math.Min(bpp, filtered.Length);
@@ -133,6 +136,7 @@ internal static class PngFilter
             current[i] = (byte)(filtered[i] + (current[i - bpp] >> 1));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void UnfilterAverage(ReadOnlySpan<byte> filtered, ReadOnlySpan<byte> previous, Span<byte> current, int bpp, bool pixelSteps)
     {
         int i = 0;
@@ -163,6 +167,7 @@ internal static class PngFilter
             current[i] = (byte)(filtered[i] + ((current[i - bpp] + previous[i]) >> 1));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void UnfilterPaeth(ReadOnlySpan<byte> filtered, ReadOnlySpan<byte> previous, Span<byte> current, int bpp, bool pixelSteps)
     {
         int i = 0;

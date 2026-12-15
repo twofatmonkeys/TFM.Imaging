@@ -50,6 +50,7 @@ internal static class Vp8LHuffman
     /// code (or describe no symbol at all), which makes the bitstream corrupt. A single symbol is
     /// a valid code that reads no bits.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static int Build(Span<HuffmanCode> table, int rootBits, ReadOnlySpan<int> codeLengths, Span<ushort> sorted)
     {
         bool write = !table.IsEmpty;

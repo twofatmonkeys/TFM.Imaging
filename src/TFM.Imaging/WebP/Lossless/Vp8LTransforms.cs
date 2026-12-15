@@ -44,6 +44,7 @@ internal static class Vp8LTransforms
 
     public static int SubSampleSize(int size, int bits) => (size + (1 << bits) - 1) >> bits;
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void AddGreen(Span<uint> pixels, bool vectorised)
     {
         int i = 0;
@@ -79,6 +80,7 @@ internal static class Vp8LTransforms
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void CrossColour(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> multipliers, bool vectorised)
     {
         int tilesPerRow = SubSampleSize(width, bits);
@@ -114,6 +116,7 @@ internal static class Vp8LTransforms
     /// The pixels of one tile, a vector at a time, with the arithmetic of the scalar loop in
     /// 32-bit lanes. Returns how many pixels it handled, leaving a tail shorter than a vector.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int CrossColourRun(Span<uint> run, int greenToRed, int greenToBlue, int redToBlue)
     {
         ref uint first = ref MemoryMarshal.GetReference(run);
@@ -158,6 +161,7 @@ internal static class Vp8LTransforms
     /// top-right neighbour of a pixel in the last column: by the spec it is the first pixel of the
     /// current row, which is exactly what sits one row back and one column on in a packed buffer.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void Predictor(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> modes, bool vectorised)
     {
         // The first row predicts from the left, after black for its first pixel.
@@ -185,6 +189,7 @@ internal static class Vp8LTransforms
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void PredictRun(int mode, Span<uint> p, int start, int count, int width, bool vectorised)
     {
         int end = start + count;
@@ -259,6 +264,7 @@ internal static class Vp8LTransforms
     /// Returns the first index not handled: each step loads four pixels, so the last three
     /// pixels of the buffer are left to the scalar loop.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static int PredictHalfRun(Span<uint> p, int start, int end, int width)
     {
         int stop = Math.Min(end, p.Length - 3);
