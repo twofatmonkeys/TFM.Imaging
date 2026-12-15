@@ -5,7 +5,7 @@ using System.Runtime.Intrinsics;
 namespace TFM.Imaging.Png;
 
 /// <summary>
-/// Reverses PNG filtering (filter method 0) for one row. Filtering works on bytes, with "the
+/// Reverses PNG filtering (filter method 0) for one row, and applies it for the encoder. Filtering works on bytes, with "the
 /// pixel to the left" meaning <c>bpp</c> bytes back, where bpp is the bytes per complete pixel
 /// rounded up to 1, so sub-byte depths filter byte by byte.
 /// </summary>
@@ -264,6 +264,49 @@ internal static class PngFilter
         6 => Vector128.Shuffle(pixel, Vector128.Create((byte)0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0, 1, 2, 3)),
         _ => Vector128.Shuffle(pixel, Vector128.Create((byte)0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7))
     };
+
+    /// <summary>
+    /// Filters one row for encoding: each byte minus its predictor. <paramref name="previous"/> is
+    /// the row above, or empty for the first row, which counts as all zero.
+    /// </summary>
+    public static void Filter(byte filter, ReadOnlySpan<byte> row, ReadOnlySpan<byte> previous, Span<byte> output, int bpp)
+    {
+        int length = row.Length;
+        output = output[..length];
+        bool first = previous.IsEmpty;
+        switch (filter)
+        {
+            case None:
+                row.CopyTo(output);
+                break;
+            case Sub:
+                row[..bpp].CopyTo(output);
+                for (int i = bpp; i < length; i++)
+                    output[i] = (byte)(row[i] - row[i - bpp]);
+                break;
+            case Up:
+                for (int i = 0; i < length; i++)
+                    output[i] = (byte)(row[i] - (first ? 0 : previous[i]));
+                break;
+            case Average:
+                for (int i = 0; i < length; i++)
+                {
+                    int left = i >= bpp ? row[i - bpp] : 0;
+                    int up = first ? 0 : previous[i];
+                    output[i] = (byte)(row[i] - ((left + up) >> 1));
+                }
+                break;
+            default:
+                for (int i = 0; i < length; i++)
+                {
+                    int left = i >= bpp ? row[i - bpp] : 0;
+                    int up = first ? 0 : previous[i];
+                    int upLeft = !first && i >= bpp ? previous[i - bpp] : 0;
+                    output[i] = (byte)(row[i] - PaethPredictor(left, up, upLeft));
+                }
+                break;
+        }
+    }
 
     /// <summary>
     /// The Paeth predictor without branches: which of a, b and c is nearest to a + b - c depends

@@ -1,8 +1,13 @@
 # TFM.Imaging
 
-Pure managed image decoding for .NET: JPEG, PNG, GIF, TIFF, WebP, BMP and ICO, with EXIF and
-orientation. Built for PDF output, server-side image pipelines and Blazor WebAssembly. No package
-dependencies, no native code, no `unsafe`.
+Pure managed image decoding, resizing and encoding for .NET: reads JPEG, PNG, GIF, TIFF, WebP, BMP
+and ICO, with EXIF and orientation; writes JPEG and PNG. Built for PDF output, server-side image
+pipelines and Blazor WebAssembly. No package dependencies, no native code, no `unsafe`.
+
+```csharp
+// An upload to a 400 pixel thumbnail, upright, as JPEG:
+RenderedImage thumb = ImageRenderer.Render(upload, new RenderOptions { Resize = new ResizeOptions { Width = 400, Height = 400 } });
+```
 
 ## Install
 
@@ -83,6 +88,43 @@ filter widens with the reduction, so a large reduction averages every source pix
 sampling a few: no aliasing, no mipmaps. The arithmetic follows Pillow's `Image.resize`, within 1
 per sample. Alpha is premultiplied for filtering. Resampling is in encoded sRGB, not linear light,
 as in Pillow and SkiaSharp.
+
+## Encoding
+
+```csharp
+byte[] jpeg = ImageEncoder.EncodeJpeg(pixels, new JpegEncodeOptions { Quality = 85 });
+byte[] png = ImageEncoder.EncodePng(pixels);
+ImageEncoder.EncodeJpeg(pixels, stream);                       // or straight to a stream
+byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen at run time
+```
+
+| Format | Output |
+|---|---|
+| JPEG | Baseline, JFIF, standard tables. `Quality` 1 to 100 (default 85) on the IJG scale libjpeg, Pillow and SkiaSharp use; `Subsampling` 4:2:0 (default) or 4:4:4; one component for grey. Transparency is flattened onto `Background` (default white). The file is byte for byte what libjpeg-turbo writes at the same settings. |
+| PNG | 8-bit grey, RGB or RGBA as the image holds it, each row with its best filter, deflated at `Compression` Fastest, Balanced (default) or Smallest. Lossless. |
+
+No encoder writes metadata: no EXIF, GPS, XMP or colour profile, so nothing about where or with what
+a photo was taken carries over. A JPEG side over 65,535 pixels is `LimitExceeded`; a format this
+library cannot write is `Unsupported`.
+
+## One call: ImageRenderer
+
+```csharp
+RenderedImage result = ImageRenderer.Render(upload, new RenderOptions
+{
+    Resize = new ResizeOptions { Width = 1280, Height = 1280 },   // the box, as the viewer sees the image
+    Format = ImageFormat.Jpeg,                                    // or Png
+    Quality = 80,
+    Background = RgbColour.White,                                 // what transparency becomes in JPEG
+    Decode = new ImageDecodeOptions { MaxPixels = 50_000_000 },
+});
+// result.Bytes, result.Width, result.Height, result.Format
+```
+
+Reads the headers, decodes (a JPEG at 1/2, 1/4 or 1/8 when the result is that much smaller),
+resizes, turns the image upright, flattens transparency when the format has none, and encodes. The
+box applies to the upright image. It is a composition of the calls above, which can be used
+directly for anything it does not cover.
 
 ## Decoding at a smaller size
 
@@ -193,7 +235,9 @@ Decoding to samples is faster than SixLabors.ImageSharp 3.1.12 on every PNG, GIF
 file in the benchmark corpus. JPEG and other pass-through images take microseconds. Decoding JPEG
 samples at full size is currently 2 to 3.3 times slower than ImageSharp, and large reductions in
 `Resize` up to 3.5 times slower than SkiaSharp's (lower quality) mipmapped resize; neither has been
-tuned yet.
+tuned yet. Whole thumbnail pipelines through `ImageRenderer` are already faster than SkiaSharp's,
+thanks to reduced-size decoding; JPEG encoding takes about 1.5 times SkiaSharp's time and PNG
+encoding less than SkiaSharp's.
 Reduced-size decoding (`TargetSize`) does a fraction of the work. Figures in
 [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md); harness and corpus in
 [benchmarks/](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/benchmarks/README.md).
@@ -209,7 +253,7 @@ Reduced-size decoding (`TargetSize`) does a fraction of the work. Figures in
 ## Licence
 
 MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder ports parts of libwebp (BSD 3-Clause). The JPEG
-decoder ports algorithms from libjpeg as libjpeg-turbo distributes it: this software is based in
+decoder and encoder port algorithms from libjpeg as libjpeg-turbo distributes it: this software is based in
 part on the work of the Independent JPEG Group. The resampler follows Pillow's (MIT-CMU). The
 licences, and libwebp's patent grant, are in
 [THIRD-PARTY-NOTICES.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/THIRD-PARTY-NOTICES.txt).

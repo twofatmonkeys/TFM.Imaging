@@ -42,6 +42,19 @@ public class ThumbnailBenchmarks
         _ => throw new ArgumentOutOfRangeException(nameof(Case), Case, "Unknown case."),
     };
 
+    /// <summary>The same work through <see cref="ImageRenderer"/>; -1 for a format TFM.Imaging does not encode yet.</summary>
+    [Benchmark]
+    public long TfmImaging() => Case switch
+    {
+        Thumbnail => Render(400, ImageFormat.Jpeg, 85),
+        PhoneThumbnail => Render(600, ImageFormat.Jpeg, 85),
+        Flatten => ImageRenderer.Render(_data, new RenderOptions { Quality = 80 }).Bytes.Length,
+        _ => -1,
+    };
+
+    private long Render(int box, ImageFormat format, int quality) =>
+        ImageRenderer.Render(_data, new RenderOptions { Resize = new ResizeOptions { Width = box, Height = box }, Format = format, Quality = quality }).Bytes.Length;
+
     private static long SkiaResizeEncode(byte[] data, int box, SKEncodedImageFormat format, int quality)
     {
         using var decoded = SkiaBaseline.Decode(data);

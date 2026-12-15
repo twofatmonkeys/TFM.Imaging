@@ -132,6 +132,10 @@ public static class ImageDecoder
             _ => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format.")
         };
 
+        // Decode rejects an empty image from its header; so does this, whatever the format allows.
+        if (width < 1 || height < 1)
+            throw ImagingException.Corrupt(format, $"The image size {width} x {height} is not valid.");
+
         return new ImageInfo(format, width, height, exif?.Orientation ?? ImageOrientation.TopLeft);
     }
 

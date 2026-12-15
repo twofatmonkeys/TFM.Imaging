@@ -220,6 +220,29 @@ source pixel is averaged). Raw: [benchmarks/results/resize-first-cut.csv](../ben
 The large reduction is where the filters differ most in cost: Skia reads a precomputed mipmap
 level, TFM.Imaging convolves about 31 source pixels per output pixel on each axis.
 
+## Encode and thumbnail pipelines (first cut, untuned)
+
+`EncodeBenchmarks` (decoded photo to a file) and `ThumbnailBenchmarks` (bytes to bytes through
+`ImageRenderer.Render`), mean ms against SkiaSharp 3.119.2 in the same run. WebP encoding comes
+in a later phase. Raw: [encode-first-cut.csv](../benchmarks/results/encode-first-cut.csv),
+[thumbnail-first-cut.csv](../benchmarks/results/thumbnail-first-cut.csv).
+
+| Case | SkiaSharp | TFM.Imaging | vs SkiaSharp |
+|---|---:|---:|---:|
+| M/photo_rgb.png to JPEG q85 | 23.5 | 35.8 | 1.52x |
+| L/photo_rgb.png to JPEG q85 | 177.7 | 277.4 | 1.56x |
+| M/photo_rgb.png to PNG | 270.6 | 241.6 | 0.89x |
+| L/photo_rgb.png to PNG | 2,054.0 | 1,621.4 | 0.79x |
+| L/photo_baseline.jpg to 400 JPEG q85 | 114.1 | 80.6 | 0.71x |
+| Phone/phone_orient6.jpg upright to 600 JPEG q85 | 591.3 | 175.3 | 0.30x |
+| M/photo_rgba.png flattened to JPEG q80 | 56.0 | 73.2 | 1.31x |
+
+The thumbnail cases are faster than SkiaSharp's because a JPEG is decoded at 1/2, 1/4 or 1/8 of
+its size when the result is that much smaller, and orientation is applied after the resize, to
+the small image. The JPEG TFM.Imaging writes is byte for byte the file libjpeg-turbo writes at the
+same quality. The byte array encode methods allocate more than the returned array (the
+`MemoryStream` growing, then its copy); the stream overloads do not.
+
 ## Reproduce
 
 ```powershell

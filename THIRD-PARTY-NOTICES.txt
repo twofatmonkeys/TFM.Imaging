@@ -16,8 +16,12 @@ libjpeg as libjpeg-turbo 3.x distributes it (https://libjpeg-turbo.org): the acc
 inverse DCT and the reduced-size inverse DCTs (jidctint.c, jidctred.c), the post-IDCT range limit
 table (jdmaster.c), the choice of IDCT sizes for scaled decoding (jdmaster.c), fancy upsampling
 (jdsample.c), YCbCr and YCCK colour conversion (jdcolor.c), the colour space defaults
-(jdapimin.c), Huffman table derivation (jdhuff.c) and progressive decoding (jdphuff.c). The
-original C files are not included. The port is a translation to C# with the code restructured
+(jdapimin.c), Huffman table derivation (jdhuff.c) and progressive decoding (jdphuff.c). The JPEG
+encoder (src/TFM.Imaging/Jpeg: JpegEncoder.cs, JpegFdct.cs) ports the compression side the same
+way: the accurate integer forward DCT (jfdctint.c), quantisation by reciprocals (jcdctmgr.c), RGB
+to YCbCr conversion (jccolor.c), downsampling (jcsample.c), edge expansion and dummy blocks
+(jcprepct.c, jccoefct.c), quality scaling (jcparam.c), the standard Huffman tables (jstdhuff.c),
+Huffman coding (jchuff.c) and marker writing (jcmarker.c). The original C files are not included. The port is a translation to C# with the code restructured
 around spans and this library's buffers, error handling changed to throw ImagingException, and
 the files named above merged and reorganised; each ported file says which sources it follows.
 The parts of libjpeg-turbo under its other licences (the TurboJPEG API, SIMD extensions) were not

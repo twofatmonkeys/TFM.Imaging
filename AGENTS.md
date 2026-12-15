@@ -25,7 +25,9 @@ package. Do not split processing into a separate package.
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
 | Crop | Shipped |
 | Resize (quality downscaling, not plain bilinear) and fit to a box: `Exact`, `Max`, `Crop`, `Pad` | Shipped |
-| Encode JPEG, PNG and WebP | Planned |
+| Encode JPEG and PNG (`ImageEncoder`) | Shipped |
+| One-call decode, resize, orient, flatten, encode (`ImageRenderer`) | Shipped |
+| Encode WebP | Planned |
 
 Update the status column, the architecture notes below, `README.md` and the csproj description in
 the same commit that ships a capability. Until then the README describes only what is shipped.
@@ -64,6 +66,19 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   horizontal pass over only the rows needed, vertical pass accumulating whole rows, alpha
   premultiplied as Pillow does. Keep the arithmetic as it is unless the fixtures are regenerated:
   the tests compare with Pillow within 1 (2 with alpha). `AllowUpscale` affects `Max` only.
+  `Resampler.ResampledSize` is the one place a fit's size is worked out; `ImageRenderer` uses it too.
+- `ImageEncoder` (static, `ImageEncoder.cs` with the option records) dispatches to
+  `Jpeg/JpegEncoder.cs` (+ `JpegFdct.cs`) and `Png/PngEncoder.cs`. The JPEG encoder follows
+  libjpeg-turbo's compression path exactly (colour tables, h2v2 downsampling bias, edge expansion,
+  dummy blocks with the previous block's DC, islow FDCT, reciprocal quantiser with 16-bit
+  elements, standard Huffman tables, marker order), so its files equal libjpeg-turbo's byte for
+  byte; any change must keep `EncodeTests.Jpeg_IsByteForByteWhatLibjpegTurboWrites` passing. PNG
+  filters each row with all five filters and keeps the smallest sum of absolute values; the
+  encode direction lives in `PngFilter.Filter` beside the decoder's. No encoder writes metadata.
+- `ImageRenderer.Render`: `Identify`, box turned into stored axes when the orientation swaps them,
+  `TargetSize` from `ResampledSize` so JPEG decodes reduced, Max and Exact sized from the full-size
+  header (so a reduced decode cannot shift the size by a pixel), resize, `Orient` on the small
+  image, encode (JPEG flattens onto `Background`).
 - `DecodedImage` is the domain model, and its layout is the PDF image stream layout on purpose:
   packed rows at the image's **native** colour model (`Grey`, `Rgb`, `Cmyk`, `Indexed`) and bit
   depth (1, 2, 4, 8; 16-bit sources reduced to 8 by taking the high byte), alpha as a separate
@@ -149,6 +164,13 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - `tests/fixtures/resize/` (`generate_resize.py`): sources and Pillow's `resize(..., reducing_gap=None)`
   output for each filter at ratios 0.9, 0.5, 2.0 (64 x 48) and 0.1, 0.013 (240 x 160), grey, RGB
   and RGBA, all PNG. `ResizeTests` allows 1 per sample, 2 with alpha.
+- `tests/fixtures/jpeg-encode/` (`generate_encode_refs.py`): PNG sources and Pillow's JPEGs of
+  them at qualities 30, 60, 85, 95, at 4:2:0, 4:4:4 and grey, `optimize=False`, including odd sizes
+  and 1 x 1. The encoder's output must equal these files byte for byte. PNG encoding is tested by
+  lossless round trip over every lossless fixture. Before committing an encoder change, set
+  `TFM_IMAGING_ENCODE_DUMP` to an empty folder, run `EncodeTests`, and run
+  `python tests/fixtures/verify_encoded.py <folder>`: Pillow must read every file to the pixels
+  encoded.
 - Exceptions to "expected from the source": lossy WebP is compared exactly with libwebp's output
   (Pillow's decoder), because the VP8 decoder is a port of libwebp; `tests/fixtures/webp-lossy/`
   holds bare VP8 payloads (`.vp8`) with libwebp's RGB beside them, and `vp8_syntax.py` rewrites

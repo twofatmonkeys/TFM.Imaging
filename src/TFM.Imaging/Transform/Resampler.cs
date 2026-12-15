@@ -24,12 +24,9 @@ internal static class Resampler
 
             case FitMode.Max:
             {
-                double boxWidth = options.Width > 0 ? options.Width : double.PositiveInfinity;
-                double boxHeight = options.Height > 0 ? options.Height : double.PositiveInfinity;
-                double scale = Math.Min(boxWidth / w, boxHeight / h);
-                if (scale >= 1 && !options.AllowUpscale)
+                var (width, height) = ResampledSize(w, h, options);
+                if (width == w && height == h)
                     return image.ConvertTo(image.Layout);
-                var (width, height) = Scaled(w, h, scale);
                 return Resize(image, width, height, 0, 0, w, h, options.Filter);
             }
 
@@ -47,6 +44,31 @@ internal static class Resampler
         }
     }
 
+    /// <summary>
+    /// The size a fit resamples the whole image to, before any crop or padding: the box for
+    /// Exact, the fitted size for Max (the image's own when it must not enlarge), the covering
+    /// size for Crop, the inner size for Pad.
+    /// </summary>
+    internal static (int Width, int Height) ResampledSize(int w, int h, ResizeOptions options)
+    {
+        switch (options.Fit)
+        {
+            case FitMode.Exact:
+                return (options.Width, options.Height);
+            case FitMode.Max:
+            {
+                double boxWidth = options.Width > 0 ? options.Width : double.PositiveInfinity;
+                double boxHeight = options.Height > 0 ? options.Height : double.PositiveInfinity;
+                double scale = Math.Min(boxWidth / w, boxHeight / h);
+                return scale >= 1 && !options.AllowUpscale ? (w, h) : Scaled(w, h, scale);
+            }
+            case FitMode.Crop:
+                return Scaled(w, h, Math.Max((double)options.Width / w, (double)options.Height / h));
+            default:
+                return Scaled(w, h, Math.Min((double)options.Width / w, (double)options.Height / h));
+        }
+    }
+
     /// <summary>A size scaled and rounded to the nearest pixel (ties to even, as <see cref="Math.Round(double)"/>), at least 1.</summary>
     private static (int Width, int Height) Scaled(int w, int h, double scale) =>
         (Math.Max(1, (int)Math.Round(w * scale)), Math.Max(1, (int)Math.Round(h * scale)));
@@ -54,7 +76,7 @@ internal static class Resampler
     private static PixelImage Pad(PixelImage image, ResizeOptions options)
     {
         int boxWidth = options.Width, boxHeight = options.Height;
-        var (width, height) = Scaled(image.Width, image.Height, Math.Min((double)boxWidth / image.Width, (double)boxHeight / image.Height));
+        var (width, height) = ResampledSize(image.Width, image.Height, options);
         width = Math.Min(width, boxWidth);
         height = Math.Min(height, boxHeight);
 

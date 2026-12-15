@@ -1,0 +1,177 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using TFM.Imaging.Internal;
+
+namespace TFM.Imaging.Png;
+
+/// <summary>
+/// Writes PNG from working pixels: grey, RGB or RGBA at 8 bits, not interlaced, each row given the
+/// filter whose output has the smallest sum of absolute values (libpng's heuristic), deflated with
+/// the BCL's zlib. Only IHDR, IDAT and IEND are written: no metadata, no gamma or colour profile.
+/// </summary>
+internal static class PngEncoder
+{
+    private const int IdatChunkSize = 64 * 1024;
+
+    public static void Encode(PixelImage image, PngEncodeOptions options, Stream destination)
+    {
+        int width = image.Width, height = image.Height, bpp = image.BytesPerPixel, stride = image.Stride;
+        byte colourType = image.Layout switch
+        {
+            PixelLayout.Grey8 => 0,
+            PixelLayout.Rgb8 => 2,
+            _ => 6
+        };
+
+        destination.Write(ImageDecoder.PngSignature);
+        Span<byte> header = stackalloc byte[13];
+        BinaryPrimitives.WriteUInt32BigEndian(header, (uint)width);
+        BinaryPrimitives.WriteUInt32BigEndian(header[4..], (uint)height);
+        header[8] = 8;
+        header[9] = colourType;
+        WriteChunk(destination, "IHDR"u8, header);
+
+        var level = options.Compression switch
+        {
+            PngCompression.Fastest => CompressionLevel.Fastest,
+            PngCompression.Smallest => CompressionLevel.SmallestSize,
+            _ => CompressionLevel.Optimal
+        };
+
+        using (var idat = new IdatStream(destination))
+        using (var zlib = new ZLibStream(idat, level, leaveOpen: true))
+        using (var candidates = PooledBuffer.Rent(5 * (stride + 1)))
+        {
+            var pixels = image.Span;
+            for (int y = 0; y < height; y++)
+            {
+                var row = pixels.Slice(y * stride, stride);
+                var previous = y == 0 ? ReadOnlySpan<byte>.Empty : pixels.Slice((y - 1) * stride, stride);
+                zlib.Write(BestFilter(row, previous, bpp, candidates.Span));
+            }
+        }
+
+        WriteChunk(destination, "IEND"u8, []);
+    }
+
+    /// <summary>The filtered row, with its filter type byte first, whose bytes as signed values sum smallest.</summary>
+    private static ReadOnlySpan<byte> BestFilter(ReadOnlySpan<byte> row, ReadOnlySpan<byte> previous, int bpp, Span<byte> candidates)
+    {
+        int length = row.Length + 1;
+        int best = 0;
+        long bestSum = long.MaxValue;
+        for (byte filter = 0; filter <= 4; filter++)
+        {
+            var candidate = candidates.Slice(filter * length, length);
+            candidate[0] = filter;
+            PngFilter.Filter(filter, row, previous, candidate[1..], bpp);
+
+            long sum = 0;
+            foreach (byte b in candidate[1..])
+                sum += b < 128 ? b : 256 - b;
+            if (sum < bestSum)
+            {
+                bestSum = sum;
+                best = filter;
+            }
+        }
+
+        return candidates.Slice(best * length, length);
+    }
+
+    private static void WriteChunk(Stream destination, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+    {
+        Span<byte> prefix = stackalloc byte[8];
+        BinaryPrimitives.WriteUInt32BigEndian(prefix, (uint)data.Length);
+        type.CopyTo(prefix[4..]);
+        destination.Write(prefix);
+        destination.Write(data);
+
+        uint crc = Crc32.Update(Crc32.Start, type);
+        crc = Crc32.Update(crc, data);
+        Span<byte> suffix = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(suffix, ~crc);
+        destination.Write(suffix);
+    }
+
+    /// <summary>Collects deflated data and writes it out as IDAT chunks of up to 64 KiB.</summary>
+    private sealed class IdatStream(Stream destination) : Stream
+    {
+        private readonly PooledBuffer _buffer = PooledBuffer.Rent(IdatChunkSize);
+        private int _length;
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> data)
+        {
+            while (!data.IsEmpty)
+            {
+                int n = Math.Min(data.Length, IdatChunkSize - _length);
+                data[..n].CopyTo(_buffer.Span[_length..]);
+                _length += n;
+                data = data[n..];
+                if (_length == IdatChunkSize)
+                    Flush();
+            }
+        }
+
+        public override void Flush()
+        {
+            if (_length == 0)
+                return;
+            WriteChunk(destination, "IDAT"u8, _buffer.Span[.._length]);
+            _length = 0;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Flush();
+                _buffer.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+}
+
+/// <summary>The CRC-32 PNG chunks carry (ISO 3309, polynomial 0xEDB88320), table driven.</summary>
+internal static class Crc32
+{
+    public const uint Start = 0xFFFFFFFF;
+
+    private static readonly uint[] Table = BuildTable();
+
+    private static uint[] BuildTable()
+    {
+        var table = new uint[256];
+        for (uint n = 0; n < 256; n++)
+        {
+            uint c = n;
+            for (int k = 0; k < 8; k++)
+                c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+            table[n] = c;
+        }
+
+        return table;
+    }
+
+    /// <summary>Continues a running CRC; the finished value is the complement.</summary>
+    public static uint Update(uint crc, ReadOnlySpan<byte> data)
+    {
+        foreach (byte b in data)
+            crc = Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        return crc;
+    }
+}

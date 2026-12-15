@@ -1,0 +1,129 @@
+using TFM.Imaging.Jpeg;
+using TFM.Imaging.Png;
+
+namespace TFM.Imaging;
+
+/// <summary>How JPEG stores colour.</summary>
+public enum JpegSubsampling
+{
+    /// <summary>Colour at half resolution both ways: the usual choice for photographs, and the smallest.</summary>
+    Chroma420,
+
+    /// <summary>Colour at full resolution: larger, sharper colour edges (text, line art in colour).</summary>
+    Chroma444
+}
+
+/// <summary>Choices for <see cref="ImageEncoder.EncodeJpeg(PixelImage, JpegEncodeOptions?)"/>.</summary>
+public sealed record JpegEncodeOptions
+{
+    /// <summary>
+    /// 1 to 100 on the IJG scale that libjpeg, Pillow and SkiaSharp use, so a number means the same
+    /// file size and quality as there. Defaults to 85.
+    /// </summary>
+    public int Quality { get; init; } = 85;
+
+    /// <summary>Defaults to <see cref="JpegSubsampling.Chroma420"/>. Ignored for grey images.</summary>
+    public JpegSubsampling Subsampling { get; init; } = JpegSubsampling.Chroma420;
+
+    /// <summary>JPEG has no alpha: an <see cref="PixelLayout.Rgba8"/> image is flattened onto this first. Defaults to white.</summary>
+    public RgbColour Background { get; init; } = RgbColour.White;
+
+    internal void Validate()
+    {
+        if (Quality is < 1 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(Quality), Quality, "JPEG quality is 1 to 100.");
+        if (!Enum.IsDefined(Subsampling))
+            throw new ArgumentOutOfRangeException(nameof(Subsampling), Subsampling, "Not a JPEG subsampling.");
+    }
+}
+
+/// <summary>How hard PNG compression works. The image is lossless at every level.</summary>
+public enum PngCompression
+{
+    /// <summary>Fastest, largest.</summary>
+    Fastest,
+
+    /// <summary>The default: close to the smallest, at a fraction of its time.</summary>
+    Balanced,
+
+    /// <summary>Smallest, slowest.</summary>
+    Smallest
+}
+
+/// <summary>Choices for <see cref="ImageEncoder.EncodePng(PixelImage, PngEncodeOptions?)"/>.</summary>
+public sealed record PngEncodeOptions
+{
+    /// <summary>Defaults to <see cref="PngCompression.Balanced"/>.</summary>
+    public PngCompression Compression { get; init; } = PngCompression.Balanced;
+
+    internal void Validate()
+    {
+        if (!Enum.IsDefined(Compression))
+            throw new ArgumentOutOfRangeException(nameof(Compression), Compression, "Not a PNG compression level.");
+    }
+}
+
+/// <summary>
+/// Encodes working pixels to a file format. Pure managed code, safe to call concurrently. No
+/// metadata is ever written: no EXIF, GPS, XMP or colour profile, so nothing about where or with
+/// what an image was taken leaks into the output.
+/// </summary>
+public static class ImageEncoder
+{
+    /// <summary>
+    /// Baseline JPEG, the way libjpeg-turbo writes it with the same quality and subsampling:
+    /// JFIF, the standard tables, byte for byte the same file as Pillow's.
+    /// </summary>
+    /// <exception cref="ImagingException"><see cref="ImagingErrorKind.LimitExceeded"/> for a side over 65,535 pixels.</exception>
+    public static byte[] EncodeJpeg(PixelImage image, JpegEncodeOptions? options = null) =>
+        ToArray(image, stream => EncodeJpeg(image, stream, options));
+
+    /// <inheritdoc cref="EncodeJpeg(PixelImage, JpegEncodeOptions?)"/>
+    public static void EncodeJpeg(PixelImage image, Stream destination, JpegEncodeOptions? options = null)
+    {
+        Check(image, destination);
+        options ??= new JpegEncodeOptions();
+        options.Validate();
+        JpegEncoder.Encode(image, options, destination);
+    }
+
+    /// <summary>PNG at 8 bits: grey, RGB or RGBA as the image holds it. Lossless.</summary>
+    public static byte[] EncodePng(PixelImage image, PngEncodeOptions? options = null) =>
+        ToArray(image, stream => EncodePng(image, stream, options));
+
+    /// <inheritdoc cref="EncodePng(PixelImage, PngEncodeOptions?)"/>
+    public static void EncodePng(PixelImage image, Stream destination, PngEncodeOptions? options = null)
+    {
+        Check(image, destination);
+        options ??= new PngEncodeOptions();
+        options.Validate();
+        PngEncoder.Encode(image, options, destination);
+    }
+
+    /// <summary>
+    /// Encodes in a format chosen at run time, with defaults apart from <paramref name="quality"/>
+    /// (1 to 100), which lossy formats use and PNG ignores.
+    /// </summary>
+    /// <exception cref="ImagingException"><see cref="ImagingErrorKind.Unsupported"/> for a format this library does not encode.</exception>
+    public static byte[] Encode(PixelImage image, ImageFormat format, int quality) => format switch
+    {
+        ImageFormat.Jpeg => EncodeJpeg(image, new JpegEncodeOptions { Quality = quality }),
+        ImageFormat.Png => EncodePng(image),
+        _ => throw ImagingException.Unsupported(format, $"{format} encoding is not available; JPEG and PNG are.")
+    };
+
+    private static void Check(PixelImage image, Stream destination)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ArgumentNullException.ThrowIfNull(destination);
+        _ = image.Pixels;
+    }
+
+    private static byte[] ToArray(PixelImage image, Action<Stream> encode)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        using var stream = new MemoryStream(Math.Max(1024, image.Width * image.Height / 4));
+        encode(stream);
+        return stream.ToArray();
+    }
+}

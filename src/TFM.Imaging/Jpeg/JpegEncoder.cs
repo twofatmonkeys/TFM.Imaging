@@ -1,0 +1,498 @@
+using System.Buffers.Binary;
+using TFM.Imaging.Internal;
+
+namespace TFM.Imaging.Jpeg;
+
+/// <summary>
+/// Writes baseline JPEG the way libjpeg-turbo does with its defaults (what Pillow, SkiaSharp and
+/// most libraries produce): JFIF, the Annex K quantisation tables scaled by the IJG quality
+/// formula, the standard Huffman tables, YCbCr at 4:2:0 or 4:4:4 or one grey component. The colour
+/// conversion (jccolor.c), downsampling (jcsample.c), edge handling and dummy blocks (jcprepct.c,
+/// jccoefct.c), forward DCT and quantiser (<see cref="JpegFdct"/>), Huffman coding (jchuff.c) and
+/// marker order (jcmarker.c) follow libjpeg-turbo, so the file is byte for byte what it writes.
+/// No metadata is written.
+/// </summary>
+internal static class JpegEncoder
+{
+    /// <summary>The Annex K luminance table, natural order.</summary>
+    private static ReadOnlySpan<byte> LuminanceQuant =>
+    [
+        16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56,
+        14, 17, 22, 29, 51, 87, 80, 62, 18, 22, 37, 56, 68, 109, 103, 77, 24, 35, 55, 64, 81, 104, 113, 92,
+        49, 64, 78, 87, 103, 121, 120, 101, 72, 92, 95, 98, 112, 100, 103, 99
+    ];
+
+    /// <summary>The Annex K chrominance table, natural order.</summary>
+    private static ReadOnlySpan<byte> ChrominanceQuant =>
+    [
+        17, 18, 24, 47, 99, 99, 99, 99, 18, 21, 26, 66, 99, 99, 99, 99, 24, 26, 56, 99, 99, 99, 99, 99,
+        47, 66, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99,
+        99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99
+    ];
+
+    // The Annex K Huffman tables (jstdhuff.c): code counts per length, then symbols.
+    private static ReadOnlySpan<byte> DcLuminanceBits => [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0];
+    private static ReadOnlySpan<byte> DcLuminanceValues => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    private static ReadOnlySpan<byte> DcChrominanceBits => [0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0];
+    private static ReadOnlySpan<byte> DcChrominanceValues => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    private static ReadOnlySpan<byte> AcLuminanceBits => [0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 0x7D];
+
+    private static ReadOnlySpan<byte> AcLuminanceValues =>
+    [
+        0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05, 0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07,
+        0x22, 0x71, 0x14, 0x32, 0x81, 0x91, 0xA1, 0x08, 0x23, 0x42, 0xB1, 0xC1, 0x15, 0x52, 0xD1, 0xF0,
+        0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0A, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x25, 0x26, 0x27, 0x28,
+        0x29, 0x2A, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49,
+        0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69,
+        0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89,
+        0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7,
+        0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4, 0xC5,
+        0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE1, 0xE2,
+        0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8,
+        0xF9, 0xFA
+    ];
+
+    private static ReadOnlySpan<byte> AcChrominanceBits => [0, 2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 0x77];
+
+    private static ReadOnlySpan<byte> AcChrominanceValues =>
+    [
+        0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05, 0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71,
+        0x13, 0x22, 0x32, 0x81, 0x08, 0x14, 0x42, 0x91, 0xA1, 0xB1, 0xC1, 0x09, 0x23, 0x33, 0x52, 0xF0,
+        0x15, 0x62, 0x72, 0xD1, 0x0A, 0x16, 0x24, 0x34, 0xE1, 0x25, 0xF1, 0x17, 0x18, 0x19, 0x1A, 0x26,
+        0x27, 0x28, 0x29, 0x2A, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48,
+        0x49, 0x4A, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68,
+        0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87,
+        0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5,
+        0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3,
+        0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xDA,
+        0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8,
+        0xF9, 0xFA
+    ];
+
+    // jccolor.c, rgb_ycc_start: one table per term, in 16-bit fixed point.
+    private static readonly int[] RToY = new int[256], GToY = new int[256], BToY = new int[256];
+    private static readonly int[] RToCb = new int[256], GToCb = new int[256], BToCb = new int[256];
+    private static readonly int[] GToCr = new int[256], BToCr = new int[256];
+
+    static JpegEncoder()
+    {
+        const int oneHalf = 1 << 15;
+        const int cbcrOffset = 128 << 16;
+        for (int i = 0; i < 256; i++)
+        {
+            RToY[i] = 19595 * i;                         // FIX(0.29900)
+            GToY[i] = 38470 * i;                         // FIX(0.58700)
+            BToY[i] = 7471 * i + oneHalf;                // FIX(0.11400)
+            RToCb[i] = -11059 * i;                       // -FIX(0.16874)
+            GToCb[i] = -21709 * i;                       // -FIX(0.33126)
+            BToCb[i] = 32768 * i + cbcrOffset + oneHalf - 1; // FIX(0.5), rounding 0.5 - epsilon; also R to Cr
+            GToCr[i] = -27439 * i;                       // -FIX(0.41869)
+            BToCr[i] = -5329 * i;                        // -FIX(0.08131)
+        }
+    }
+
+    private sealed class Component(int id, int h, int v, int table)
+    {
+        public int Id { get; } = id;
+        public int H { get; } = h;
+        public int V { get; } = v;
+        public int Table { get; } = table;
+        public int WidthInBlocks { get; set; }
+        public int HeightInBlocks { get; set; }
+        public int LastDc { get; set; }
+    }
+
+    public static void Encode(PixelImage image, JpegEncodeOptions options, Stream destination)
+    {
+        if (image.Width > 65535 || image.Height > 65535)
+            throw ImagingException.LimitExceeded(ImageFormat.Jpeg, $"JPEG holds at most 65,535 pixels a side; the image is {image.Width} x {image.Height}.");
+
+        using var flattened = image.Layout == PixelLayout.Rgba8 ? image.Flatten(options.Background) : null;
+        var source = flattened ?? image;
+        bool grey = source.Layout == PixelLayout.Grey8;
+        bool subsample = !grey && options.Subsampling == JpegSubsampling.Chroma420;
+
+        Component[] components = grey
+            ? [new Component(1, 1, 1, 0)]
+            : [new Component(1, subsample ? 2 : 1, subsample ? 2 : 1, 0), new Component(2, 1, 1, 1), new Component(3, 1, 1, 1)];
+
+        int maxH = components.Max(c => c.H), maxV = components.Max(c => c.V);
+        int width = source.Width, height = source.Height;
+        foreach (var c in components)
+        {
+            c.WidthInBlocks = (width * c.H + 8 * maxH - 1) / (8 * maxH);
+            c.HeightInBlocks = (height * c.V + 8 * maxV - 1) / (8 * maxV);
+        }
+
+        Span<byte> luminance = stackalloc byte[64];
+        Span<byte> chrominance = stackalloc byte[64];
+        ScaleTable(LuminanceQuant, options.Quality, luminance);
+        ScaleTable(ChrominanceQuant, options.Quality, chrominance);
+
+        var writer = new JpegWriter(destination);
+        try
+        {
+            WriteHeaders(ref writer, components, width, height, luminance, chrominance, grey);
+
+            var divisors = new JpegFdct.Divisor[2][];
+            divisors[0] = Divisors(luminance);
+            divisors[1] = Divisors(chrominance);
+            var dc = new[] { HuffmanCodes(DcLuminanceBits, DcLuminanceValues), HuffmanCodes(DcChrominanceBits, DcChrominanceValues) };
+            var ac = new[] { HuffmanCodes(AcLuminanceBits, AcLuminanceValues), HuffmanCodes(AcChrominanceBits, AcChrominanceValues) };
+
+            EncodeScan(ref writer, source, components, maxH, maxV, divisors, dc, ac);
+
+            writer.FlushBits();
+            writer.WriteMarker(0xD9);
+            writer.Flush();
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+    }
+
+    /// <summary>jcparam.c: jpeg_quality_scaling and jpeg_add_quant_table with force_baseline.</summary>
+    private static void ScaleTable(ReadOnlySpan<byte> basic, int quality, Span<byte> table)
+    {
+        int scale = quality < 50 ? 5000 / quality : 200 - quality * 2;
+        for (int i = 0; i < 64; i++)
+            table[i] = (byte)Math.Clamp((basic[i] * scale + 50) / 100, 1, 255);
+    }
+
+    private static JpegFdct.Divisor[] Divisors(ReadOnlySpan<byte> table)
+    {
+        var divisors = new JpegFdct.Divisor[64];
+        for (int i = 0; i < 64; i++)
+            divisors[i] = JpegFdct.Reciprocal(table[i] << 3);
+        return divisors;
+    }
+
+    /// <summary>Code and length per symbol, from canonical code counts.</summary>
+    private static (ushort Code, byte Length)[] HuffmanCodes(ReadOnlySpan<byte> bits, ReadOnlySpan<byte> values)
+    {
+        var codes = new (ushort, byte)[256];
+        int code = 0, k = 0;
+        for (int length = 1; length <= 16; length++)
+        {
+            for (int i = 0; i < bits[length - 1]; i++)
+                codes[values[k++]] = ((ushort)code++, (byte)length);
+            code <<= 1;
+        }
+
+        return codes;
+    }
+
+    /// <summary>jcmarker.c order: SOI, JFIF APP0, a DQT per table, SOF0, a DHT per table, SOS.</summary>
+    private static void WriteHeaders(ref JpegWriter writer, Component[] components, int width, int height,
+        ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> chrominance, bool grey)
+    {
+        writer.WriteMarker(0xD8);
+
+        writer.WriteMarker(0xE0);
+        writer.WriteBytes([0x00, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+
+        WriteQuantTable(ref writer, 0, luminance);
+        if (!grey)
+            WriteQuantTable(ref writer, 1, chrominance);
+
+        writer.WriteMarker(0xC0);
+        Span<byte> frame = stackalloc byte[8 + 3 * components.Length];
+        BinaryPrimitives.WriteUInt16BigEndian(frame, (ushort)frame.Length);
+        frame[2] = 8;
+        BinaryPrimitives.WriteUInt16BigEndian(frame[3..], (ushort)height);
+        BinaryPrimitives.WriteUInt16BigEndian(frame[5..], (ushort)width);
+        frame[7] = (byte)components.Length;
+        for (int i = 0; i < components.Length; i++)
+        {
+            frame[8 + 3 * i] = (byte)components[i].Id;
+            frame[9 + 3 * i] = (byte)(components[i].H << 4 | components[i].V);
+            frame[10 + 3 * i] = (byte)components[i].Table;
+        }
+
+        writer.WriteBytes(frame);
+
+        WriteHuffmanTable(ref writer, 0x00, DcLuminanceBits, DcLuminanceValues);
+        WriteHuffmanTable(ref writer, 0x10, AcLuminanceBits, AcLuminanceValues);
+        if (!grey)
+        {
+            WriteHuffmanTable(ref writer, 0x01, DcChrominanceBits, DcChrominanceValues);
+            WriteHuffmanTable(ref writer, 0x11, AcChrominanceBits, AcChrominanceValues);
+        }
+
+        writer.WriteMarker(0xDA);
+        Span<byte> scan = stackalloc byte[6 + 2 * components.Length];
+        BinaryPrimitives.WriteUInt16BigEndian(scan, (ushort)scan.Length);
+        scan[2] = (byte)components.Length;
+        for (int i = 0; i < components.Length; i++)
+        {
+            scan[3 + 2 * i] = (byte)components[i].Id;
+            scan[4 + 2 * i] = (byte)(components[i].Table << 4 | components[i].Table);
+        }
+
+        scan[^3] = 0;
+        scan[^2] = 63;
+        scan[^1] = 0;
+        writer.WriteBytes(scan);
+    }
+
+    private static void WriteQuantTable(ref JpegWriter writer, int id, ReadOnlySpan<byte> table)
+    {
+        writer.WriteMarker(0xDB);
+        Span<byte> segment = stackalloc byte[67];
+        BinaryPrimitives.WriteUInt16BigEndian(segment, 67);
+        segment[2] = (byte)id;
+        var natural = JpegDecoder.NaturalOrder;
+        for (int i = 0; i < 64; i++)
+            segment[3 + i] = table[natural[i]];
+        writer.WriteBytes(segment);
+    }
+
+    private static void WriteHuffmanTable(ref JpegWriter writer, int classAndId, ReadOnlySpan<byte> bits, ReadOnlySpan<byte> values)
+    {
+        writer.WriteMarker(0xC4);
+        Span<byte> header = stackalloc byte[3];
+        BinaryPrimitives.WriteUInt16BigEndian(header, (ushort)(3 + 16 + values.Length));
+        header[2] = (byte)classAndId;
+        writer.WriteBytes(header);
+        writer.WriteBytes(bits);
+        writer.WriteBytes(values);
+    }
+
+    /// <summary>
+    /// Encodes the image a row of MCUs at a time. Each row group is colour converted with the
+    /// image's last column and last row repeated out to whole MCUs (jcprepct.c, jcsample.c), then
+    /// downsampled, transformed and coded; blocks past a component's real width or height are
+    /// libjpeg's dummy blocks: no AC, and the DC of the block before them in the MCU (jccoefct.c).
+    /// </summary>
+    private static void EncodeScan(ref JpegWriter writer, PixelImage source, Component[] components, int maxH, int maxV,
+        JpegFdct.Divisor[][] divisors, (ushort, byte)[][] dc, (ushort, byte)[][] ac)
+    {
+        int width = source.Width, height = source.Height, bpp = source.BytesPerPixel;
+        bool single = components.Length == 1;
+        int mcusAcross = single ? components[0].WidthInBlocks : (width + 8 * maxH - 1) / (8 * maxH);
+        int mcusDown = single ? components[0].HeightInBlocks : (height + 8 * maxV - 1) / (8 * maxV);
+        int groupWidth = mcusAcross * 8 * (single ? 1 : maxH);
+        int groupRows = 8 * (single ? 1 : maxV);
+
+        // Full resolution colour planes for one row group, then each component's samples.
+        using var full = PooledBuffer.Rent(groupWidth * groupRows * components.Length);
+        var planes = new int[components.Length][];
+        var planeWidths = new int[components.Length];
+        for (int c = 0; c < components.Length; c++)
+        {
+            planeWidths[c] = groupWidth / maxH * components[c].H;
+            if (single)
+                planeWidths[c] = groupWidth;
+            planes[c] = new int[planeWidths[c] * groupRows / (single ? 1 : maxV) * (single ? 1 : components[c].V)];
+        }
+
+        Span<int> work = stackalloc int[64];
+        Span<short> block = stackalloc short[64];
+        var source8 = source.Span;
+        int stride = source.Stride;
+
+        for (int my = 0; my < mcusDown; my++)
+        {
+            // Colour convert the row group, repeating the last row and column of the image.
+            var group = full.Span;
+            for (int r = 0; r < groupRows; r++)
+            {
+                int y = Math.Min(my * groupRows + r, height - 1);
+                var row = source8.Slice(y * stride, stride);
+                for (int x = 0; x < groupWidth; x++)
+                {
+                    int sx = Math.Min(x, width - 1) * bpp;
+                    int at = r * groupWidth + x;
+                    if (bpp == 1)
+                    {
+                        group[at] = row[sx];
+                        continue;
+                    }
+
+                    int red = row[sx], green = row[sx + 1], blue = row[sx + 2];
+                    int plane = groupWidth * groupRows;
+                    group[at] = (byte)((RToY[red] + GToY[green] + BToY[blue]) >> 16);
+                    group[plane + at] = (byte)((RToCb[red] + GToCb[green] + BToCb[blue]) >> 16);
+                    group[2 * plane + at] = (byte)((BToCb[red] + GToCr[green] + BToCr[blue]) >> 16);
+                }
+            }
+
+            for (int c = 0; c < components.Length; c++)
+                Downsample(group.Slice(c * groupWidth * groupRows, groupWidth * groupRows), groupWidth, groupRows,
+                    single ? 1 : maxH / components[c].H, single ? 1 : maxV / components[c].V, planes[c], planeWidths[c]);
+
+            for (int mx = 0; mx < mcusAcross; mx++)
+            {
+                for (int c = 0; c < components.Length; c++)
+                {
+                    var comp = components[c];
+                    int across = single ? 1 : comp.H, down = single ? 1 : comp.V;
+                    int lastColWidth = comp.WidthInBlocks % across == 0 ? across : comp.WidthInBlocks % across;
+                    int lastRowHeight = comp.HeightInBlocks % down == 0 ? down : comp.HeightInBlocks % down;
+                    int previousDc = 0;
+                    for (int v = 0; v < down; v++)
+                    {
+                        bool realRow = my < mcusDown - 1 || v < lastRowHeight;
+                        int realBlocks = mx < mcusAcross - 1 ? across : lastColWidth;
+                        int bottomDc = previousDc;
+                        for (int h = 0; h < across; h++)
+                        {
+                            if (realRow && h < realBlocks)
+                            {
+                                var plane = planes[c];
+                                int pw = planeWidths[c];
+                                int bx = (mx * across + h) * 8, by = v * 8;
+                                for (int y = 0; y < 8; y++)
+                                {
+                                    for (int x = 0; x < 8; x++)
+                                        work[y * 8 + x] = plane[(by + y) * pw + bx + x] - 128;
+                                }
+
+                                JpegFdct.Forward(work);
+                                JpegFdct.Quantise(work, divisors[comp.Table], block);
+                            }
+                            else
+                            {
+                                block.Clear();
+                                block[0] = (short)(realRow ? previousDc : bottomDc);
+                            }
+
+                            previousDc = block[0];
+                            EncodeBlock(ref writer, block, comp, dc[comp.Table], ac[comp.Table]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// jcsample.c: full size is copied; 2:1 in both directions averages each 2x2 group with a
+    /// rounding bias that alternates 1, 2 along the row (h2v2_downsample).
+    /// </summary>
+    private static void Downsample(ReadOnlySpan<byte> full, int width, int rows, int hFactor, int vFactor, int[] plane, int planeWidth)
+    {
+        if (hFactor == 1 && vFactor == 1)
+        {
+            for (int i = 0; i < width * rows; i++)
+                plane[i] = full[i];
+            return;
+        }
+
+        int outRows = rows / vFactor;
+        for (int y = 0; y < outRows; y++)
+        {
+            var top = full.Slice(2 * y * width, width);
+            var bottom = full.Slice((2 * y + 1) * width, width);
+            int bias = 1;
+            for (int x = 0; x < planeWidth; x++)
+            {
+                plane[y * planeWidth + x] = (top[2 * x] + top[2 * x + 1] + bottom[2 * x] + bottom[2 * x + 1] + bias) >> 2;
+                bias ^= 3;
+            }
+        }
+    }
+
+    /// <summary>jchuff.c, encode_one_block.</summary>
+    private static void EncodeBlock(ref JpegWriter writer, ReadOnlySpan<short> block, Component component,
+        (ushort Code, byte Length)[] dc, (ushort Code, byte Length)[] ac)
+    {
+        int diff = block[0] - component.LastDc;
+        component.LastDc = block[0];
+        int size = Category(diff);
+        writer.WriteBits(dc[size].Code, dc[size].Length);
+        if (size > 0)
+            writer.WriteBits(diff < 0 ? diff - 1 : diff, size);
+
+        var natural = JpegDecoder.NaturalOrder;
+        int run = 0;
+        for (int k = 1; k < 64; k++)
+        {
+            int value = block[natural[k]];
+            if (value == 0)
+            {
+                run++;
+                continue;
+            }
+
+            while (run > 15)
+            {
+                writer.WriteBits(ac[0xF0].Code, ac[0xF0].Length);
+                run -= 16;
+            }
+
+            size = Category(value);
+            int symbol = run << 4 | size;
+            writer.WriteBits(ac[symbol].Code, ac[symbol].Length);
+            writer.WriteBits(value < 0 ? value - 1 : value, size);
+            run = 0;
+        }
+
+        if (run > 0)
+            writer.WriteBits(ac[0].Code, ac[0].Length);
+    }
+
+    private static int Category(int value) => value == 0 ? 0 : 32 - int.LeadingZeroCount(Math.Abs(value));
+}
+
+/// <summary>Buffers JPEG output: whole marker segments, and entropy coded bits with 0xFF stuffing.</summary>
+internal struct JpegWriter : IDisposable
+{
+    private readonly Stream _destination;
+    private readonly PooledBuffer _buffer;
+    private int _length;
+    private ulong _bits;
+    private int _count;
+
+    public JpegWriter(Stream destination)
+    {
+        _destination = destination;
+        _buffer = PooledBuffer.Rent(64 * 1024);
+    }
+
+    public void WriteMarker(byte marker) => WriteBytes([0xFF, marker]);
+
+    public void WriteBytes(ReadOnlySpan<byte> bytes)
+    {
+        foreach (byte b in bytes)
+            Put(b);
+    }
+
+    /// <summary>Writes the low <paramref name="length"/> bits of <paramref name="value"/>, most significant first.</summary>
+    public void WriteBits(int value, int length)
+    {
+        _bits = _bits << length | (uint)(value & ((1 << length) - 1));
+        _count += length;
+        while (_count >= 8)
+        {
+            _count -= 8;
+            byte b = (byte)(_bits >> _count);
+            Put(b);
+            if (b == 0xFF)
+                Put(0);
+        }
+    }
+
+    /// <summary>Pads the last byte with 1 bits, as libjpeg does at the end of a scan.</summary>
+    public void FlushBits()
+    {
+        if (_count > 0)
+            WriteBits(0x7F, 8 - _count);
+    }
+
+    private void Put(byte b)
+    {
+        if (_length == _buffer.Length)
+            Flush();
+        _buffer.Span[_length++] = b;
+    }
+
+    public void Flush()
+    {
+        _destination.Write(_buffer.Span[.._length]);
+        _length = 0;
+    }
+
+    public void Dispose() => _buffer.Dispose();
+}

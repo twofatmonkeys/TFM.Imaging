@@ -8,6 +8,7 @@ namespace TFM.Imaging.Benchmarks;
 public class EncodeBenchmarks
 {
     private SKBitmap _skiaSource = null!;
+    private PixelImage _tfmSource = null!;
 
     [Params("M/photo_rgb.png", "L/photo_rgb.png")]
     public string File { get; set; } = string.Empty;
@@ -16,10 +17,28 @@ public class EncodeBenchmarks
     public string Format { get; set; } = string.Empty;
 
     [GlobalSetup]
-    public void Setup() => _skiaSource = SkiaBaseline.Decode(Corpus.Load(File));
+    public void Setup()
+    {
+        var data = Corpus.Load(File);
+        _skiaSource = SkiaBaseline.Decode(data);
+        _tfmSource = ImageDecoder.DecodePixels(data);
+    }
 
     [GlobalCleanup]
-    public void Cleanup() => _skiaSource.Dispose();
+    public void Cleanup()
+    {
+        _skiaSource.Dispose();
+        _tfmSource.Dispose();
+    }
+
+    /// <summary>-1 for a format TFM.Imaging does not encode yet.</summary>
+    [Benchmark]
+    public long TfmImaging() => Format switch
+    {
+        "Jpeg q85" => ImageEncoder.EncodeJpeg(_tfmSource, new JpegEncodeOptions { Quality = 85 }).Length,
+        "Png" => ImageEncoder.EncodePng(_tfmSource).Length,
+        _ => -1,
+    };
 
     [Benchmark(Baseline = true)]
     public long Skia()

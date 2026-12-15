@@ -42,9 +42,15 @@ public class RobustnessTests
         }
     }
 
+    private static readonly RenderOptions Thumbnail = new()
+    {
+        Resize = new ResizeOptions { Width = 16, Height = 16 },
+        Decode = new ImageDecodeOptions { MaxPixels = 4_000_000, MaxDecodedBytes = 64L << 20 }
+    };
+
     /// <summary>
-    /// The same mutations through the header reader and the working-pixel path, which add their
-    /// own parsing (Identify) and their own buffers (DecodePixels).
+    /// The same mutations through the header reader, the working-pixel path and the renderer,
+    /// which add their own parsing (Identify), buffers (DecodePixels) and reduced decoding (Render).
     /// </summary>
     [Theory]
     [MemberData(nameof(AllFixtures))]
@@ -60,8 +66,15 @@ public class RobustnessTests
             try
             {
                 ImageDecoder.TryIdentify(mutated, out _);
-                using var pixels = ImageDecoder.DecodePixels(mutated, options);
-                using var upright = pixels.Orient();
+                if (i % 2 == 0)
+                {
+                    using var pixels = ImageDecoder.DecodePixels(mutated, options);
+                    using var upright = pixels.Orient();
+                }
+                else
+                {
+                    ImageRenderer.Render(mutated, Thumbnail);
+                }
             }
             catch (ImagingException)
             {
