@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -103,6 +104,7 @@ internal static class PngPixels
         ((header.Width - PassX[pass] + StepX[pass] - 1) / StepX[pass],
          (header.Height - PassY[pass] + StepY[pass] - 1) / StepY[pass]);
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void DecodeSequential(InflatedRows rows, RowContext context, Span<byte> pixels, Span<byte> alpha)
     {
         var header = context.Header;
@@ -250,6 +252,7 @@ internal static class PngPixels
         public int Stride { get; } = stride;
 
         /// <summary>Turns one unfiltered row at the file's depth into output samples and, where the layout has one, alpha.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public void Convert(ReadOnlySpan<byte> raw, Span<byte> output, Span<byte> alpha, int width)
         {
             switch (Layout.Rows)
@@ -328,6 +331,7 @@ internal static class PngPixels
         /// with <paramref name="colours"/> samples then alpha, at 8 bits or (when the pixel is twice
         /// as long as its samples) 16 bits, of which the high byte is kept.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private static void SplitAlpha(ReadOnlySpan<byte> raw, Span<byte> output, Span<byte> alpha, int pixelBytes, int colours)
         {
             int sampleBytes = pixelBytes / (colours + 1);
@@ -390,6 +394,7 @@ internal static class PngPixels
     /// Separates a row of 8-bit RGBA into RGB and alpha, one pixel per byte of <paramref name="alpha"/>.
     /// <paramref name="vectorised"/> is off only in tests, to compare the two paths.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static void SplitRgba8(ReadOnlySpan<byte> raw, Span<byte> output, Span<byte> alpha, bool vectorised)
     {
         raw = raw[..(4 * alpha.Length)];
