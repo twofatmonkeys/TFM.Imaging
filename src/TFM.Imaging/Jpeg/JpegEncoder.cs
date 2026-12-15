@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Buffers.Binary;
+using System.Numerics;
 using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.Jpeg;
@@ -74,6 +76,12 @@ internal static class JpegEncoder
     private static readonly int[] RToCb = new int[256], GToCb = new int[256], BToCb = new int[256];
     private static readonly int[] GToCr = new int[256], BToCr = new int[256];
 
+    // Code and length per symbol of each standard table, as HuffmanCodes packs them.
+    private static readonly uint[] DcLuminanceCodes = HuffmanCodes(DcLuminanceBits, DcLuminanceValues);
+    private static readonly uint[] DcChrominanceCodes = HuffmanCodes(DcChrominanceBits, DcChrominanceValues);
+    private static readonly uint[] AcLuminanceCodes = HuffmanCodes(AcLuminanceBits, AcLuminanceValues);
+    private static readonly uint[] AcChrominanceCodes = HuffmanCodes(AcChrominanceBits, AcChrominanceValues);
+
     static JpegEncoder()
     {
         const int oneHalf = 1 << 15;
@@ -134,13 +142,11 @@ internal static class JpegEncoder
         {
             WriteHeaders(ref writer, components, width, height, luminance, chrominance, grey);
 
-            var divisors = new JpegFdct.Divisor[2][];
-            divisors[0] = Divisors(luminance);
-            divisors[1] = Divisors(chrominance);
-            var dc = new[] { HuffmanCodes(DcLuminanceBits, DcLuminanceValues), HuffmanCodes(DcChrominanceBits, DcChrominanceValues) };
-            var ac = new[] { HuffmanCodes(AcLuminanceBits, AcLuminanceValues), HuffmanCodes(AcChrominanceBits, AcChrominanceValues) };
+            Span<JpegFdct.Divisor> divisors = stackalloc JpegFdct.Divisor[128];
+            Divisors(luminance, divisors[..64]);
+            Divisors(chrominance, divisors[64..]);
 
-            EncodeScan(ref writer, source, components, maxH, maxV, divisors, dc, ac);
+            EncodeScan(ref writer, source, components, maxH, maxV, divisors);
 
             writer.FlushBits();
             writer.WriteMarker(0xD9);
@@ -160,23 +166,24 @@ internal static class JpegEncoder
             table[i] = (byte)Math.Clamp((basic[i] * scale + 50) / 100, 1, 255);
     }
 
-    private static JpegFdct.Divisor[] Divisors(ReadOnlySpan<byte> table)
+    /// <summary>The quantiser's divisors for a table (natural order), in zigzag order as <see cref="JpegFdct.Quantise"/> takes them.</summary>
+    private static void Divisors(ReadOnlySpan<byte> table, Span<JpegFdct.Divisor> divisors)
     {
-        var divisors = new JpegFdct.Divisor[64];
-        for (int i = 0; i < 64; i++)
-            divisors[i] = JpegFdct.Reciprocal(table[i] << 3);
-        return divisors;
+        var natural = JpegDecoder.NaturalOrder;
+        for (int k = 0; k < 64; k++)
+            divisors[k] = JpegFdct.Reciprocal(table[natural[k]] << 3);
     }
 
-    /// <summary>Code and length per symbol, from canonical code counts.</summary>
-    private static (ushort Code, byte Length)[] HuffmanCodes(ReadOnlySpan<byte> bits, ReadOnlySpan<byte> values)
+    /// <summary>Per symbol, from canonical code counts: the code in the low 16 bits, its length above them.</summary>
+    private static uint[] HuffmanCodes(ReadOnlySpan<byte> bits, ReadOnlySpan<byte> values)
     {
-        var codes = new (ushort, byte)[256];
-        int code = 0, k = 0;
-        for (int length = 1; length <= 16; length++)
+        var codes = new uint[256];
+        uint code = 0;
+        int k = 0;
+        for (uint length = 1; length <= 16; length++)
         {
-            for (int i = 0; i < bits[length - 1]; i++)
-                codes[values[k++]] = ((ushort)code++, (byte)length);
+            for (int i = 0; i < bits[(int)length - 1]; i++)
+                codes[values[k++]] = length << 16 | code++;
             code <<= 1;
         }
 
@@ -266,7 +273,7 @@ internal static class JpegEncoder
     /// libjpeg's dummy blocks: no AC, and the DC of the block before them in the MCU (jccoefct.c).
     /// </summary>
     private static void EncodeScan(ref JpegWriter writer, PixelImage source, Component[] components, int maxH, int maxV,
-        JpegFdct.Divisor[][] divisors, (ushort, byte)[][] dc, (ushort, byte)[][] ac)
+        ReadOnlySpan<JpegFdct.Divisor> divisors)
     {
         int width = source.Width, height = source.Height, bpp = source.BytesPerPixel;
         bool single = components.Length == 1;
@@ -288,7 +295,7 @@ internal static class JpegEncoder
         }
 
         Span<int> work = stackalloc int[64];
-        Span<short> block = stackalloc short[64];
+        Span<short> block = stackalloc short[64]; // zigzag order
         var source8 = source.Span;
         int stride = source.Stride;
 
@@ -331,6 +338,9 @@ internal static class JpegEncoder
                     int lastColWidth = comp.WidthInBlocks % across == 0 ? across : comp.WidthInBlocks % across;
                     int lastRowHeight = comp.HeightInBlocks % down == 0 ? down : comp.HeightInBlocks % down;
                     int previousDc = 0;
+                    var table = divisors.Slice(comp.Table * 64, 64);
+                    uint[] dc = comp.Table == 0 ? DcLuminanceCodes : DcChrominanceCodes;
+                    uint[] ac = comp.Table == 0 ? AcLuminanceCodes : AcChrominanceCodes;
                     for (int v = 0; v < down; v++)
                     {
                         bool realRow = my < mcusDown - 1 || v < lastRowHeight;
@@ -338,6 +348,7 @@ internal static class JpegEncoder
                         int bottomDc = previousDc;
                         for (int h = 0; h < across; h++)
                         {
+                            ulong nonZero = 0;
                             if (realRow && h < realBlocks)
                             {
                                 var plane = planes[c];
@@ -350,7 +361,7 @@ internal static class JpegEncoder
                                 }
 
                                 JpegFdct.Forward(work);
-                                JpegFdct.Quantise(work, divisors[comp.Table], block);
+                                nonZero = JpegFdct.Quantise(work, table, block);
                             }
                             else
                             {
@@ -359,7 +370,7 @@ internal static class JpegEncoder
                             }
 
                             previousDc = block[0];
-                            EncodeBlock(ref writer, block, comp, dc[comp.Table], ac[comp.Table]);
+                            EncodeBlock(ref writer, block, nonZero, comp, dc, ac);
                         }
                     }
                 }
@@ -394,61 +405,60 @@ internal static class JpegEncoder
         }
     }
 
-    /// <summary>jchuff.c, encode_one_block.</summary>
-    private static void EncodeBlock(ref JpegWriter writer, ReadOnlySpan<short> block, Component component,
-        (ushort Code, byte Length)[] dc, (ushort Code, byte Length)[] ac)
+    /// <summary>
+    /// jchuff.c, encode_one_block, over a block in zigzag order. Bit k of <paramref name="nonZero"/>
+    /// is set where coefficient k is not zero, so a run of zeros is one bit scan instead of a
+    /// test per coefficient. Each code goes out with its value bits in one write.
+    /// </summary>
+    private static void EncodeBlock(ref JpegWriter writer, ReadOnlySpan<short> block, ulong nonZero, Component component, uint[] dc, uint[] ac)
     {
         int diff = block[0] - component.LastDc;
         component.LastDc = block[0];
         int size = Category(diff);
-        writer.WriteBits(dc[size].Code, dc[size].Length);
-        if (size > 0)
-            writer.WriteBits(diff < 0 ? diff - 1 : diff, size);
+        uint entry = dc[size];
+        // A negative value is sent as the low bits of the value less one: value + (value >> 31).
+        writer.WriteBits((entry & 0xFFFF) << size | (uint)(diff + (diff >> 31)) & ((1u << size) - 1), (int)(entry >> 16) + size);
 
-        var natural = JpegDecoder.NaturalOrder;
-        int run = 0;
-        for (int k = 1; k < 64; k++)
+        ulong left = nonZero >> 1;
+        int k = 1;
+        while (left != 0)
         {
-            int value = block[natural[k]];
-            if (value == 0)
-            {
-                run++;
-                continue;
-            }
-
+            int run = BitOperations.TrailingZeroCount(left);
+            k += run;
+            left = left >> run >> 1;
             while (run > 15)
             {
-                writer.WriteBits(ac[0xF0].Code, ac[0xF0].Length);
+                writer.WriteBits(ac[0xF0] & 0xFFFF, (int)(ac[0xF0] >> 16));
                 run -= 16;
             }
 
+            int value = block[k++];
             size = Category(value);
-            int symbol = run << 4 | size;
-            writer.WriteBits(ac[symbol].Code, ac[symbol].Length);
-            writer.WriteBits(value < 0 ? value - 1 : value, size);
-            run = 0;
+            entry = ac[run << 4 | size];
+            writer.WriteBits((entry & 0xFFFF) << size | (uint)(value + (value >> 31)) & ((1u << size) - 1), (int)(entry >> 16) + size);
         }
 
-        if (run > 0)
-            writer.WriteBits(ac[0].Code, ac[0].Length);
+        // End of block, unless the last coefficient is coded.
+        if (nonZero >> 63 == 0)
+            writer.WriteBits(ac[0] & 0xFFFF, (int)(ac[0] >> 16));
     }
 
-    private static int Category(int value) => value == 0 ? 0 : 32 - int.LeadingZeroCount(Math.Abs(value));
+    private static int Category(int value) => 32 - int.LeadingZeroCount(Math.Abs(value));
 }
 
 /// <summary>Buffers JPEG output: whole marker segments, and entropy coded bits with 0xFF stuffing.</summary>
 internal struct JpegWriter : IDisposable
 {
     private readonly Stream _destination;
-    private readonly PooledBuffer _buffer;
+    private readonly byte[] _buffer;
     private int _length;
     private ulong _bits;
-    private int _count;
+    private int _count; // bits held in _bits: under 32 between writes
 
     public JpegWriter(Stream destination)
     {
         _destination = destination;
-        _buffer = PooledBuffer.Rent(64 * 1024);
+        _buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
     }
 
     public void WriteMarker(byte marker) => WriteBytes([0xFF, marker]);
@@ -459,12 +469,53 @@ internal struct JpegWriter : IDisposable
             Put(b);
     }
 
-    /// <summary>Writes the low <paramref name="length"/> bits of <paramref name="value"/>, most significant first.</summary>
-    public void WriteBits(int value, int length)
+    /// <summary>
+    /// Writes <paramref name="length"/> bits (at most 32), most significant first.
+    /// <paramref name="value"/> must have no bit set above them.
+    /// </summary>
+    public void WriteBits(uint value, int length)
     {
-        _bits = _bits << length | (uint)(value & ((1 << length) - 1));
+        _bits = _bits << length | value;
         _count += length;
-        while (_count >= 8)
+        if (_count >= 32)
+            WriteWord();
+    }
+
+    /// <summary>
+    /// Moves the oldest 32 bits held to the buffer: in one store, unless one of the four bytes is
+    /// 0xFF and needs its stuffed zero.
+    /// </summary>
+    private void WriteWord()
+    {
+        _count -= 32;
+        uint word = (uint)(_bits >> _count);
+        if (_length > _buffer.Length - 8)
+            Flush();
+
+        // A byte of the word is 0xFF where the same byte of its complement is zero.
+        if (((~word - 0x01010101) & word & 0x80808080) == 0)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(_buffer.AsSpan(_length), word);
+            _length += 4;
+            return;
+        }
+
+        for (int shift = 24; shift >= 0; shift -= 8)
+        {
+            byte b = (byte)(word >> shift);
+            _buffer[_length++] = b;
+            if (b == 0xFF)
+                _buffer[_length++] = 0;
+        }
+    }
+
+    /// <summary>Writes out the bits held, the last byte padded with 1 bits as libjpeg does at the end of a scan.</summary>
+    public void FlushBits()
+    {
+        int pad = -_count & 7;
+        _bits = _bits << pad | ((1u << pad) - 1);
+        _count += pad;
+        while (_count > 0)
         {
             _count -= 8;
             byte b = (byte)(_bits >> _count);
@@ -474,25 +525,18 @@ internal struct JpegWriter : IDisposable
         }
     }
 
-    /// <summary>Pads the last byte with 1 bits, as libjpeg does at the end of a scan.</summary>
-    public void FlushBits()
-    {
-        if (_count > 0)
-            WriteBits(0x7F, 8 - _count);
-    }
-
     private void Put(byte b)
     {
         if (_length == _buffer.Length)
             Flush();
-        _buffer.Span[_length++] = b;
+        _buffer[_length++] = b;
     }
 
     public void Flush()
     {
-        _destination.Write(_buffer.Span[.._length]);
+        _destination.Write(_buffer.AsSpan(0, _length));
         _length = 0;
     }
 
-    public void Dispose() => _buffer.Dispose();
+    public void Dispose() => ArrayPool<byte>.Shared.Return(_buffer);
 }

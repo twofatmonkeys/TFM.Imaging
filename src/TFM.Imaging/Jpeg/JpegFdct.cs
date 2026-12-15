@@ -109,17 +109,20 @@ internal static class JpegFdct
         o1 = tmp7 + z1 + z4;
     }
 
-    /// <summary>One quantiser step: a reciprocal, a rounding correction and a shift, for one table entry.</summary>
+    /// <summary>
+    /// One quantiser step for one table entry: a reciprocal, a rounding correction and the whole
+    /// shift (libjpeg-turbo's shift plus the 16 bits of the reciprocal).
+    /// </summary>
     public readonly record struct Divisor(uint Reciprocal, uint Correction, int Shift);
 
     /// <summary>
     /// compute_reciprocal for 16-bit DCT elements: dividing by <paramref name="divisor"/> becomes
-    /// (x + correction) * reciprocal >> (16 + shift), rounding as libjpeg-turbo rounds.
+    /// (x + correction) * reciprocal >> shift, rounding as libjpeg-turbo rounds.
     /// </summary>
     public static Divisor Reciprocal(int divisor)
     {
         if (divisor == 1)
-            return new Divisor(1, 0, -16);
+            return new Divisor(1, 0, 0);
 
         int b = 31 - int.LeadingZeroCount(divisor);
         int r = 16 + b;
@@ -140,23 +143,29 @@ internal static class JpegFdct
             fq++;
         }
 
-        return new Divisor(fq & 0xFFFF, c & 0xFFFF, r - 16);
+        return new Divisor(fq & 0xFFFF, c & 0xFFFF, r);
     }
 
-    /// <summary>Quantises a transformed block (natural order) into <paramref name="output"/> (natural order).</summary>
-    public static void Quantise(ReadOnlySpan<int> data, ReadOnlySpan<Divisor> divisors, Span<short> output)
+    /// <summary>
+    /// Quantises a transformed block (natural order) into <paramref name="output"/> in zigzag
+    /// order, with <paramref name="divisors"/> in zigzag order too. Returns which coefficients
+    /// are not zero: bit k for zigzag position k.
+    /// </summary>
+    public static ulong Quantise(ReadOnlySpan<int> data, ReadOnlySpan<Divisor> divisors, Span<short> output)
     {
-        for (int i = 0; i < 64; i++)
+        var natural = JpegDecoder.NaturalOrder;
+        ulong nonZero = 0;
+        for (int k = 0; k < 64; k++)
         {
-            int temp = data[i];
-            var d = divisors[i];
-            bool negative = temp < 0;
-            if (negative)
-                temp = -temp;
+            int value = data[natural[k]];
+            var d = divisors[k];
+            int sign = value >> 31;
             // The reciprocal and correction are 16-bit unsigned; the sum and product are 32-bit.
-            uint product = (uint)(temp + (int)d.Correction) * d.Reciprocal;
-            temp = (int)(product >> (d.Shift + 16));
-            output[i] = (short)(negative ? -temp : temp);
+            uint magnitude = (uint)((value ^ sign) - sign + (int)d.Correction) * d.Reciprocal >> d.Shift;
+            output[k] = (short)(((int)magnitude ^ sign) - sign);
+            nonZero |= (magnitude != 0 ? 1UL : 0UL) << k;
         }
+
+        return nonZero;
     }
 }
