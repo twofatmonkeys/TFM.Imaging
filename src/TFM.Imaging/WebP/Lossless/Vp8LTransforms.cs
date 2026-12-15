@@ -158,7 +158,7 @@ internal static class Vp8LTransforms
     /// top-right neighbour of a pixel in the last column: by the spec it is the first pixel of the
     /// current row, which is exactly what sits one row back and one column on in a packed buffer.
     /// </summary>
-    public static void Predictor(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> modes)
+    public static void Predictor(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> modes, bool vectorised)
     {
         // The first row predicts from the left, after black for its first pixel.
         pixels[0] = Add(pixels[0], Black);
@@ -179,13 +179,13 @@ internal static class Vp8LTransforms
             while (x < width)
             {
                 int end = Math.Min((x & ~mask) + tileWidth, width);
-                PredictRun((int)(tiles[x >> bits] >> 8) & 0xF, pixels, start + x, end - x, width);
+                PredictRun((int)(tiles[x >> bits] >> 8) & 0xF, pixels, start + x, end - x, width, vectorised);
                 x = end;
             }
         }
     }
 
-    private static void PredictRun(int mode, Span<uint> p, int start, int count, int width)
+    private static void PredictRun(int mode, Span<uint> p, int start, int count, int width, bool vectorised)
     {
         int end = start + count;
         switch (mode)
@@ -239,9 +239,12 @@ internal static class Vp8LTransforms
                     p[i] = Add(p[i], ClampAddSubtractFull(p[i - 1], p[i - width], p[i - width - 1]));
                 break;
             case 13:
-                for (int i = start; i < end; i++)
+            {
+                int i = vectorised ? PredictHalfRun(p, start, end, width) : start;
+                for (; i < end; i++)
                     p[i] = Add(p[i], ClampAddSubtractHalf(Average2(p[i - 1], p[i - width]), p[i - width - 1]));
                 break;
+            }
             default:
                 // Mode 0, and 14 and 15, which the format leaves undefined and libwebp treats as 0.
                 for (int i = start; i < end; i++)
@@ -249,6 +252,47 @@ internal static class Vp8LTransforms
                 break;
         }
     }
+
+    /// <summary>
+    /// Predictor 13 with the four channels of a pixel in 16-bit lanes, so one pixel costs one
+    /// pass through the arithmetic instead of four. A pixel still waits for the one to its left.
+    /// Returns the first index not handled: each step loads four pixels, so the last three
+    /// pixels of the buffer are left to the scalar loop.
+    /// </summary>
+    private static int PredictHalfRun(Span<uint> p, int start, int end, int width)
+    {
+        int stop = Math.Min(end, p.Length - 3);
+        if (start >= stop)
+            return start;
+
+        ref uint first = ref MemoryMarshal.GetReference(p);
+        var zero = Vector128<short>.Zero;
+        var low = Vector128.Create((short)0xFF);
+        var left = Channels(ref first, start - 1);
+        var topLeft = Channels(ref first, start - width - 1);
+        int i = start;
+        for (; i < stop; i++)
+        {
+            var top = Channels(ref first, i - width);
+            var average = (left + top) >> 1;
+
+            // Half the distance from the top-left pixel, rounded towards zero as the scalar
+            // division does: an arithmetic shift rounds down, so negatives get one added first.
+            var distance = average - topLeft;
+            var half = (distance - (distance >> 15)) >> 1;
+            var predicted = Vector128.Min(Vector128.Max(average + half, zero), low);
+            left = (Channels(ref first, i) + predicted) & low;
+            Unsafe.Add(ref first, i) = Vector128.Narrow(left, left).AsUInt32().ToScalar();
+            topLeft = top;
+        }
+
+        return i;
+    }
+
+    /// <summary>The four channels of the pixel at <paramref name="at"/> in the low four lanes; the rest belong to the next pixel and are ignored.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> Channels(ref uint first, int at) =>
+        Vector128.WidenLower(Vector128.LoadUnsafe(ref first, (nuint)at).AsByte()).AsInt16();
 
     /// <summary>
     /// Replaces palette indices (in green, <paramref name="bits"/> bundled per pixel) with colours.

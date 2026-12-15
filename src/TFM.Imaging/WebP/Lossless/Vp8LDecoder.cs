@@ -193,7 +193,7 @@ internal ref struct Vp8LDecoder
                         Vp8LTransforms.AddGreen(span[..(t.Width * height)], Vector128.IsHardwareAccelerated);
                         break;
                     case Vp8LTransformType.Predictor:
-                        Vp8LTransforms.Predictor(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));
+                        Vp8LTransforms.Predictor(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength), Vector128.IsHardwareAccelerated);
                         break;
                     case Vp8LTransformType.CrossColour:
                         Vp8LTransforms.CrossColour(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength), Vector128.IsHardwareAccelerated);

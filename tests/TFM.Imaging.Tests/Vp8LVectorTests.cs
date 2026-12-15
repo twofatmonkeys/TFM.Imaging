@@ -100,6 +100,43 @@ public class Vp8LVectorTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Predictor_VectorMatchesScalar_ForEveryWidth(bool onlyClampedHalf)
+    {
+        // Mode 13 (clamped half) has a vector form; the other rounds mix all sixteen modes, so a
+        // vector run starts after and ends before runs of every other kind.
+        var random = new Random(onlyClampedHalf ? 47 : 48);
+        for (int bits = 2; bits <= 4; bits++)
+        {
+            for (int width = 1; width <= 45; width++)
+            {
+                const int Height = 7;
+                var pixels = RandomPixels(random, width * Height);
+
+                // Small residuals keep neighbouring pixels close, as in a real image; large ones
+                // drive the prediction into its clamps.
+                if (width % 2 == 0)
+                {
+                    for (int i = 0; i < pixels.Length; i++)
+                        pixels[i] &= 0x03070F01;
+                }
+
+                var modes = new uint[Vp8LTransforms.SubSampleSize(width, bits) * Vp8LTransforms.SubSampleSize(Height, bits)];
+                for (int i = 0; i < modes.Length; i++)
+                    modes[i] = (uint)(onlyClampedHalf ? 13 : random.Next(16)) << 8;
+
+                var expected = (uint[])pixels.Clone();
+                Vp8LTransforms.Predictor(expected, width, Height, bits, modes, vectorised: false);
+                var actual = (uint[])pixels.Clone();
+                Vp8LTransforms.Predictor(actual, width, Height, bits, modes, vectorised: true);
+
+                Assert.True(expected.AsSpan().SequenceEqual(actual), $"tile bits {bits}, width {width}");
+            }
+        }
+    }
+
     private static uint[] RandomPixels(Random random, int count)
     {
         var pixels = new uint[count];
