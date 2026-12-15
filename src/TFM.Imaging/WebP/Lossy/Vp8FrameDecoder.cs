@@ -46,6 +46,7 @@ internal sealed class Vp8FrameDecoder : IDisposable
     private readonly int _height;
     private readonly int _mbWidth;
     private readonly int _mbHeight;
+    private readonly bool _vectorised;
 
     // Segment header (RFC 6386 9.3).
     private bool _useSegment;
@@ -101,10 +102,15 @@ internal sealed class Vp8FrameDecoder : IDisposable
     private int _uvStride;
     private int _extraRows;
 
-    public Vp8FrameDecoder(int width, int height)
+    /// <summary>
+    /// <paramref name="vectorised"/> chooses the vector kernels over the scalar ones; it is false
+    /// on hardware without vector support and in tests, to cover the scalar ones.
+    /// </summary>
+    public Vp8FrameDecoder(int width, int height, bool vectorised)
     {
         _width = width;
         _height = height;
+        _vectorised = vectorised;
         _mbWidth = (width + 15) >> 4;
         _mbHeight = (height + 15) >> 4;
         _coeffProbs = ArrayPool<byte>.Shared.Rent(Vp8Tables.NumTypes * ProbsPerType);
@@ -864,6 +870,35 @@ internal sealed class Vp8FrameDecoder : IDisposable
                     Vp8Dsp.SimpleVFilter16(_cacheY, yAt, _yStride, limit + 4);
                 if (mb.FilterInner)
                     Vp8Dsp.SimpleVFilter16Inner(_cacheY, yAt, _yStride, limit);
+            }
+            else if (_vectorised)
+            {
+                int uvAt = uvRow + mbX * 8;
+                int inner = mb.FilterInnerLevel;
+                int hev = mb.FilterHevThreshold;
+                if (mbX > 0)
+                {
+                    Vp8LoopFilterVector.HFilter16(_cacheY, yAt, _yStride, limit + 4, inner, hev);
+                    Vp8LoopFilterVector.HFilter8(_cacheU, _cacheV, uvAt, _uvStride, limit + 4, inner, hev);
+                }
+
+                if (mb.FilterInner)
+                {
+                    Vp8LoopFilterVector.HFilter16Inner(_cacheY, yAt, _yStride, limit, inner, hev);
+                    Vp8LoopFilterVector.HFilter8Inner(_cacheU, _cacheV, uvAt, _uvStride, limit, inner, hev);
+                }
+
+                if (mbY > 0)
+                {
+                    Vp8LoopFilterVector.VFilter16(_cacheY, yAt, _yStride, limit + 4, inner, hev);
+                    Vp8LoopFilterVector.VFilter8(_cacheU, _cacheV, uvAt, _uvStride, limit + 4, inner, hev);
+                }
+
+                if (mb.FilterInner)
+                {
+                    Vp8LoopFilterVector.VFilter16Inner(_cacheY, yAt, _yStride, limit, inner, hev);
+                    Vp8LoopFilterVector.VFilter8Inner(_cacheU, _cacheV, uvAt, _uvStride, limit, inner, hev);
+                }
             }
             else
             {
