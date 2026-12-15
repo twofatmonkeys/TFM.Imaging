@@ -1003,12 +1003,12 @@ internal sealed class Vp8FrameDecoder : IDisposable
         {
             // The first row mirrors the chroma above the image.
             Vp8Yuv.UpsampleLinePair(cacheY[curY..], default, cacheU[curU..], cacheV[curV..], cacheU[curU..], cacheV[curV..],
-                rgb[dst..], default, width);
+                rgb[dst..], default, width, _vectorised);
         }
         else
         {
             Vp8Yuv.UpsampleLinePair(savedY, cacheY[curY..], savedU, savedV, cacheU[curU..], cacheV[curV..],
-                rgb[(dst - rgbStride)..], rgb[dst..], width);
+                rgb[(dst - rgbStride)..], rgb[dst..], width, _vectorised);
         }
 
         for (; y + 2 < yEnd; y += 2)
@@ -1019,7 +1019,7 @@ internal sealed class Vp8FrameDecoder : IDisposable
             dst += 2 * rgbStride;
             curY += 2 * _yStride;
             Vp8Yuv.UpsampleLinePair(cacheY[(curY - _yStride)..], cacheY[curY..], cacheU[topU..], cacheV[topV..], cacheU[curU..], cacheV[curV..],
-                rgb[(dst - rgbStride)..], rgb[dst..], width);
+                rgb[(dst - rgbStride)..], rgb[dst..], width, _vectorised);
         }
 
         curY += _yStride;
@@ -1034,7 +1034,7 @@ internal sealed class Vp8FrameDecoder : IDisposable
         {
             // The last row of an even height image mirrors the chroma below it.
             Vp8Yuv.UpsampleLinePair(cacheY[curY..], default, cacheU[curU..], cacheV[curV..], cacheU[curU..], cacheV[curV..],
-                rgb[(dst + rgbStride)..], default, width);
+                rgb[(dst + rgbStride)..], default, width, _vectorised);
         }
     }
 
