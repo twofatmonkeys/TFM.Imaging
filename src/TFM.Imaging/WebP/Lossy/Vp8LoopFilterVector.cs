@@ -31,10 +31,12 @@ internal static class Vp8LoopFilterVector
     // ---------------------------------------------------------------- public filters
 
     /// <summary>Normal filter on the top macroblock edge.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void VFilter16(Span<byte> p, int o, int stride, int thresh, int ithresh, int hevThresh) =>
         AcrossRows16(p, o, stride, thresh, ithresh, hevThresh, macroblockEdge: true);
 
     /// <summary>Normal filter on the left macroblock edge.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void HFilter16(Span<byte> p, int o, int stride, int thresh, int ithresh, int hevThresh)
     {
         AcrossColumns(p, o, stride, thresh, ithresh, hevThresh, macroblockEdge: true);
@@ -42,6 +44,7 @@ internal static class Vp8LoopFilterVector
     }
 
     /// <summary>Normal filter on the three inner horizontal edges.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void VFilter16Inner(Span<byte> p, int o, int stride, int thresh, int ithresh, int hevThresh)
     {
         for (int k = 1; k <= 3; k++)
@@ -49,6 +52,7 @@ internal static class Vp8LoopFilterVector
     }
 
     /// <summary>Normal filter on the three inner vertical edges.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void HFilter16Inner(Span<byte> p, int o, int stride, int thresh, int ithresh, int hevThresh)
     {
         for (int k = 1; k <= 3; k++)
@@ -58,24 +62,28 @@ internal static class Vp8LoopFilterVector
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void VFilter8(Span<byte> u, Span<byte> v, int o, int stride, int thresh, int ithresh, int hevThresh)
     {
         AcrossRows8(u, o, stride, thresh, ithresh, hevThresh, macroblockEdge: true);
         AcrossRows8(v, o, stride, thresh, ithresh, hevThresh, macroblockEdge: true);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void HFilter8(Span<byte> u, Span<byte> v, int o, int stride, int thresh, int ithresh, int hevThresh)
     {
         AcrossColumns(u, o, stride, thresh, ithresh, hevThresh, macroblockEdge: true);
         AcrossColumns(v, o, stride, thresh, ithresh, hevThresh, macroblockEdge: true);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void VFilter8Inner(Span<byte> u, Span<byte> v, int o, int stride, int thresh, int ithresh, int hevThresh)
     {
         AcrossRows8(u, o + 4 * stride, stride, thresh, ithresh, hevThresh, macroblockEdge: false);
         AcrossRows8(v, o + 4 * stride, stride, thresh, ithresh, hevThresh, macroblockEdge: false);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void HFilter8Inner(Span<byte> u, Span<byte> v, int o, int stride, int thresh, int ithresh, int hevThresh)
     {
         AcrossColumns(u, o + 4, stride, thresh, ithresh, hevThresh, macroblockEdge: false);
@@ -85,6 +93,7 @@ internal static class Vp8LoopFilterVector
     // ---------------------------------------------------------------- edges between rows
 
     /// <summary>Sixteen positions along the edge above row <paramref name="o"/>: the taps are whole rows.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void AcrossRows16(Span<byte> p, int o, int stride, int thresh, int ithresh, int hevThresh, bool macroblockEdge)
     {
         var p3 = Vector128.Create<byte>(p.Slice(o - 4 * stride, 16));
@@ -133,6 +142,7 @@ internal static class Vp8LoopFilterVector
     }
 
     /// <summary>Eight positions along the edge above row <paramref name="o"/> of a chroma plane.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void AcrossRows8(Span<byte> p, int o, int stride, int thresh, int ithresh, int hevThresh, bool macroblockEdge)
     {
         Taps taps;
@@ -175,6 +185,7 @@ internal static class Vp8LoopFilterVector
     /// a position are eight neighbouring bytes of its row, so the eight rows are transposed into
     /// the eight tap vectors and, once filtered, back.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void AcrossColumns(Span<byte> p, int o, int stride, int thresh, int ithresh, int hevThresh, bool macroblockEdge)
     {
         int at = o - 4;
@@ -270,6 +281,7 @@ internal static class Vp8LoopFilterVector
     /// edge this is Vp8Dsp's FilterLoop26 (DoFilter2 where the edge variance is high, otherwise
     /// DoFilter6), on an inner edge its FilterLoop24 (DoFilter2 or DoFilter4).
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool Filter(ref Taps t, int thresh, int ithresh, int hevThresh, bool macroblockEdge)
     {
         var p1 = t.P1;

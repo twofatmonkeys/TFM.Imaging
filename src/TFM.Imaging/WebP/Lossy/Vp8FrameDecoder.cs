@@ -848,6 +848,7 @@ internal sealed class Vp8FrameDecoder : IDisposable
 
     // ------------------------------------------------------------------------------------- filtering and output
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void FilterRow(int mbY)
     {
         int yRow = _extraRows * _yStride;
@@ -937,6 +938,7 @@ internal sealed class Vp8FrameDecoder : IDisposable
     /// to the upsampler. The last few rows wait in the cache for the next macroblock row, whose
     /// top edge filtering still changes them.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void FinishRow(int mbY, Span<byte> rgb)
     {
         int extra = _extraRows;
@@ -983,6 +985,7 @@ internal sealed class Vp8FrameDecoder : IDisposable
     /// EmitFancyRGB. Output rows come in pairs that straddle a chroma row boundary, so the last row
     /// of one call is finished at the start of the next, from a saved copy of its samples.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void EmitFancyRgb(int yAt, int uvAt, int yStart, int yEnd, Span<byte> rgb)
     {
         int width = _width;

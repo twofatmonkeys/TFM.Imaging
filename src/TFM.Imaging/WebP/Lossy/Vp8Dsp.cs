@@ -37,6 +37,7 @@ internal static class Vp8Dsp
     // ---------------------------------------------------------------- transforms (RFC 6386 14.3, 14.4)
 
     /// <summary>Inverse DCT of one 4x4 block, added to the prediction in place.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void TransformOne(ReadOnlySpan<short> input, Span<byte> dst, int o)
     {
         input = input[..16];
@@ -83,6 +84,7 @@ internal static class Vp8Dsp
     }
 
     /// <summary>One block, or two side by side when <paramref name="two"/> is set.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void Transform(ReadOnlySpan<short> input, Span<byte> dst, int o, bool two)
     {
         TransformOne(input, dst, o);
@@ -91,6 +93,7 @@ internal static class Vp8Dsp
     }
 
     /// <summary>Simplified inverse DCT for blocks where only coefficients 0, 1 and 4 are non-zero.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void TransformAc3(ReadOnlySpan<short> input, Span<byte> dst, int o)
     {
         int a = input[0] + 4;
@@ -114,6 +117,7 @@ internal static class Vp8Dsp
     }
 
     /// <summary>Inverse DCT of a block with only a DC coefficient.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void TransformDc(ReadOnlySpan<short> input, Span<byte> dst, int o)
     {
         int dc = input[0] + 4;
@@ -126,6 +130,7 @@ internal static class Vp8Dsp
     }
 
     /// <summary>The four 4x4 blocks of an 8x8 chroma block.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void TransformUv(ReadOnlySpan<short> input, Span<byte> dst, int o)
     {
         Transform(input, dst, o, true);
@@ -133,6 +138,7 @@ internal static class Vp8Dsp
     }
 
     /// <summary>The four 4x4 blocks of an 8x8 chroma block, where each has only a DC coefficient.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void TransformDcUv(ReadOnlySpan<short> input, Span<byte> dst, int o)
     {
         if (input[0] != 0)
@@ -149,6 +155,7 @@ internal static class Vp8Dsp
     /// Inverse Walsh-Hadamard transform of the Y2 block, writing each result to the DC position of
     /// one of the sixteen luma blocks (every 16th coefficient).
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void TransformWht(ReadOnlySpan<short> input, Span<short> output)
     {
         input = input[..16];
