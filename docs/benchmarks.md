@@ -22,18 +22,18 @@ line art content at 1024x768 (M) and 3000x2000 (L).
 
 | File | ImageSharp | TFM.Imaging samples, before | TFM.Imaging samples | TFM.Imaging default | Samples vs ImageSharp |
 |---|---:|---:|---:|---:|---:|
-| L/lineart_1bit.bmp | 15.3 | 18.8 µs | 21.9 µs | 21.2 µs | 698x faster |
+| L/lineart_1bit.bmp | 15.3 | 18.8 Ã‚Âµs | 21.9 Ã‚Âµs | 21.2 Ã‚Âµs | 698x faster |
 | L/photo_palette256.bmp | 17.1 | 0.23 | 0.26 | 0.26 | 65.2x faster |
 | L/photo_rgb24.bmp | 7.02 | 4.01 | 1.69 | 1.65 | 4.2x faster |
 | L/photo_rgba32.bmp | 7.00 | 7.98 | 2.77 | 2.73 | 2.5x faster |
 | L/diagram_palette16.gif | 26.0 | 20.4 | 2.22 | 2.27 | 11.7x faster |
 | L/photo_palette256.gif | 53.1 | 32.0 | 10.7 | 10.2 | 5.0x faster |
-| L/photo_baseline.jpg | 31.8 | - | - | 0.1 µs | pass-through only |
-| L/photo_exiffirst.jpg | 25.1 | - | - | 0.5 µs | pass-through only |
-| L/photo_progressive.jpg | 64.7 | - | - | 0.1 µs | pass-through only |
-| L/diagram_palette16.png | 23.6 | 3.98 | 1.23 | 0.1 µs | 19.2x faster |
-| L/diagram_rgb.png | 23.5 | 52.8 | 3.76 | 4.6 µs | 6.3x faster |
-| L/lineart_1bit.png | 11.0 | 0.77 | 0.34 | 0.1 µs | 32.7x faster |
+| L/photo_baseline.jpg | 31.8 | - | - | 0.1 Ã‚Âµs | pass-through only |
+| L/photo_exiffirst.jpg | 25.1 | - | - | 0.5 Ã‚Âµs | pass-through only |
+| L/photo_progressive.jpg | 64.7 | - | - | 0.1 Ã‚Âµs | pass-through only |
+| L/diagram_palette16.png | 23.6 | 3.98 | 1.23 | 0.1 Ã‚Âµs | 19.2x faster |
+| L/diagram_rgb.png | 23.5 | 52.8 | 3.76 | 4.6 Ã‚Âµs | 6.3x faster |
+| L/lineart_1bit.png | 11.0 | 0.77 | 0.34 | 0.1 Ã‚Âµs | 32.7x faster |
 | L/photo_grey.png | 58.9 | 85.7 | 30.2 | 0.08 | 2.0x faster |
 | L/photo_palette256.png | 36.2 | 20.9 | 20.6 | 0.10 | 1.8x faster |
 | L/photo_rgb.png | 184.0 | 219.2 | 75.0 | 0.39 | 2.5x faster |
@@ -49,20 +49,20 @@ line art content at 1024x768 (M) and 3000x2000 (L).
 | L/photo_lossless_alpha.webp | 170.1 | 155.3 | 84.9 | 85.7 | 2.0x faster |
 | L/photo_lossy_alpha_q80.webp | 84.3 | 133.0 | 53.6 | 54.3 | 1.6x faster |
 | L/photo_lossy_q80.webp | 65.6 | 139.4 | 49.4 | 49.4 | 1.3x faster |
-| M/lineart_1bit.bmp | 1.95 | 4.4 µs | 4.6 µs | 5.2 µs | 420x faster |
-| M/photo_palette256.bmp | 2.16 | 17.8 µs | 16.8 µs | 19.9 µs | 128x faster |
+| M/lineart_1bit.bmp | 1.95 | 4.4 Ã‚Âµs | 4.6 Ã‚Âµs | 5.2 Ã‚Âµs | 420x faster |
+| M/photo_palette256.bmp | 2.16 | 17.8 Ã‚Âµs | 16.8 Ã‚Âµs | 19.9 Ã‚Âµs | 128x faster |
 | M/photo_rgb24.bmp | 0.62 | 0.52 | 0.10 | 0.10 | 6.4x faster |
 | M/photo_rgba32.bmp | 0.65 | 1.00 | 0.21 | 0.22 | 3.0x faster |
 | M/diagram_palette16.gif | 3.87 | 1.40 | 0.54 | 0.54 | 7.2x faster |
 | M/photo_palette256.gif | 8.24 | 4.10 | 1.35 | 1.45 | 6.1x faster |
-| M/photo_baseline.jpg | 3.42 | - | - | 0.1 µs | pass-through only |
-| M/photo_exiffirst.jpg | 3.52 | - | - | 0.6 µs | pass-through only |
-| M/photo_progressive.jpg | 6.91 | - | - | 0.1 µs | pass-through only |
-| M/diagram_palette16.png | 3.57 | 0.69 | 0.49 | 0.1 µs | 7.2x faster |
-| M/diagram_rgb.png | 4.46 | 3.52 | 1.34 | 3.4 µs | 3.3x faster |
-| M/lineart_1bit.png | 1.47 | 0.08 | 0.05 | 0.1 µs | 29.1x faster |
-| M/photo_grey.png | 8.38 | 7.97 | 4.08 | 6.0 µs | 2.1x faster |
-| M/photo_palette256.png | 5.17 | 2.38 | 2.45 | 7.5 µs | 2.1x faster |
+| M/photo_baseline.jpg | 3.42 | - | - | 0.1 Ã‚Âµs | pass-through only |
+| M/photo_exiffirst.jpg | 3.52 | - | - | 0.6 Ã‚Âµs | pass-through only |
+| M/photo_progressive.jpg | 6.91 | - | - | 0.1 Ã‚Âµs | pass-through only |
+| M/diagram_palette16.png | 3.57 | 0.69 | 0.49 | 0.1 Ã‚Âµs | 7.2x faster |
+| M/diagram_rgb.png | 4.46 | 3.52 | 1.34 | 3.4 Ã‚Âµs | 3.3x faster |
+| M/lineart_1bit.png | 1.47 | 0.08 | 0.05 | 0.1 Ã‚Âµs | 29.1x faster |
+| M/photo_grey.png | 8.38 | 7.97 | 4.08 | 6.0 Ã‚Âµs | 2.1x faster |
+| M/photo_palette256.png | 5.17 | 2.38 | 2.45 | 7.5 Ã‚Âµs | 2.1x faster |
 | M/photo_rgb.png | 23.8 | 29.9 | 9.37 | 0.03 | 2.5x faster |
 | M/photo_rgba.png | 10.9 | 34.8 | 10.2 | 12.2 | 1.1x faster |
 | M/diagram_rgb_packbits.tif | 0.91 | 0.23 | 0.23 | 0.24 | 4.0x faster |
@@ -203,7 +203,7 @@ Raw: [benchmarks/results/decode-jpeg-first-cut.csv](../benchmarks/results/decode
 | L/photo_cmyk.jpg | 134.1 | 131.0 | 347.4 | 2.59x | 2.65x |
 | Phone/phone_orient6.jpg (4032 x 3024) | 142.7 | 145.2 | 412.5 | 2.89x | 2.84x |
 
-Default decoding (`AllowEncoded = true`) still hands JPEG back undecoded in about 0.3 µs.
+Default decoding (`AllowEncoded = true`) still hands JPEG back undecoded in about 0.3 Ã‚Âµs.
 
 ## Resize (first cut, untuned)
 
@@ -223,7 +223,7 @@ level, TFM.Imaging convolves about 31 source pixels per output pixel on each axi
 ## Encode and thumbnail pipelines (first cut, untuned)
 
 `EncodeBenchmarks` (decoded photo to a file) and `ThumbnailBenchmarks` (bytes to bytes through
-`ImageRenderer.Render`), mean ms against SkiaSharp 3.119.2 in the same run. WebP encoding comes
+`ImageRenderer.Render`), mean ms against SkiaSharp 3.119.2 in the same run. Lossy WebP encoding comes
 in a later phase. Raw: [encode-first-cut.csv](../benchmarks/results/encode-first-cut.csv),
 [thumbnail-first-cut.csv](../benchmarks/results/thumbnail-first-cut.csv).
 
@@ -242,6 +242,20 @@ its size when the result is that much smaller, and orientation is applied after 
 the small image. The JPEG TFM.Imaging writes is byte for byte the file libjpeg-turbo writes at the
 same quality. The byte array encode methods allocate more than the returned array (the
 `MemoryStream` growing, then its copy); the stream overloads do not.
+
+Lossless WebP, quality 75 on both sides (the run that added it; raw:
+[encode-webp-lossless.csv](../benchmarks/results/encode-webp-lossless.csv)):
+
+| Case | SkiaSharp | TFM.Imaging | vs SkiaSharp |
+|---|---:|---:|---:|
+| M/photo_rgb.png to WebP lossless | 101.9 | 735.9 | 7.22x |
+| L/photo_rgb.png to WebP lossless | 1,514.8 | 7,274.4 | 4.80x |
+
+TFM.Imaging writes what libwebp writes at method 4, byte for byte. Timed against libwebp itself
+through Pillow at method 4 on the same machine (outside BenchmarkDotNet), it takes about 1.2 to
+1.35 times libwebp's time (M: 0.87 s against 0.64 to 0.78 s; L: 8.6 s against 6.6 to 7.1 s, at
+quality 80). SkiaSharp is far faster than either, so it is not running libwebp at method 4; the
+encoder is untuned and has no lower effort setting yet.
 
 ## Reproduce
 

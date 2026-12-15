@@ -1,0 +1,574 @@
+// The forward predictor and cross-colour transforms of the lossless encoder: per tile, the
+// predictor mode or colour multipliers whose residuals cost fewest bits, then the image turned
+// into residuals. A port of libwebp's src/enc/predictor_enc.c and the residual, colour transform
+// and histogram helpers of src/dsp/lossless_enc.c (BSD-3-Clause, see THIRD-PARTY-NOTICES.txt),
+// for exact (no near lossless) encoding with one predictor tile size: at libwebp's method 4 the
+// smallest and largest sizes it tries are the same.
+
+using System.Buffers;
+using System.Runtime.CompilerServices;
+
+namespace TFM.Imaging.WebP.Lossless;
+
+internal static class Vp8LPredictorEncoder
+{
+    public const int MaxTransformBits = 9;
+
+    private const int HistoSize = 4 * 256;
+    private const int NumPredModes = 14;
+    private const uint Black = 0xFF000000;
+    private static readonly long SpatialPredictorBias = 15L << Vp8LEntropy.PrecisionBits;
+
+    // ---------------------------------------------------------------------------------------
+    // Predictor transform
+
+    /// <summary>
+    /// Chooses a predictor mode for every tile of 2^<paramref name="bits"/> pixels, writes the
+    /// modes (in green) to <paramref name="modes"/>, possibly at a coarser tile size when
+    /// neighbouring tiles agree, and replaces <paramref name="argb"/> by its residuals.
+    /// </summary>
+    public static int ResidualImage(int width, int height, int bits, Span<uint> argb, Span<uint> modes)
+    {
+        int tilesPerRow = Vp8LEntropy.SubSampleSize(width, bits);
+        int tilesPerCol = Vp8LEntropy.SubSampleSize(height, bits);
+        uint[] histograms = ArrayPool<uint>.Shared.Rent(NumPredModes * HistoSize + HistoSize + (1 << MaxTransformBits));
+        try
+        {
+            var histos = histograms.AsSpan(0, NumPredModes * HistoSize);
+            var accumulated = histograms.AsSpan(NumPredModes * HistoSize, HistoSize);
+            var residuals = histograms.AsSpan(NumPredModes * HistoSize + HistoSize, 1 << MaxTransformBits);
+            histos.Clear();
+            accumulated.Clear();
+            for (int tileY = 0; tileY < tilesPerCol; tileY++)
+            {
+                for (int tileX = 0; tileX < tilesPerRow; tileX++)
+                {
+                    TileResidualHistograms(width, height, tileX, tileY, bits, argb, histos, residuals);
+                    BestPredictorForTile(histos, accumulated, modes, tileX, tileY, tilesPerRow);
+                    histos.Clear();
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<uint>.Shared.Return(histograms);
+        }
+
+        int bestBits = OptimizeSampling(modes, width, height, bits, MaxTransformBits);
+        CopyImageWithPrediction(width, height, bestBits, modes, argb);
+        return bestBits;
+    }
+
+    /// <summary>Counts the residuals of every predictor mode over one tile.</summary>
+    private static void TileResidualHistograms(int width, int height, int tileX, int tileY, int bits, ReadOnlySpan<uint> argb,
+        Span<uint> histos, Span<uint> residuals)
+    {
+        int startX = tileX << bits;
+        int startY = tileY << bits;
+        int tileSize = 1 << bits;
+        int maxY = Math.Min(tileSize, height - startY);
+        int maxX = Math.Min(tileSize, width - startX);
+        var output = residuals[..maxX];
+        for (int mode = 0; mode < NumPredModes; mode++)
+        {
+            var histo = histos.Slice(mode * HistoSize, HistoSize);
+            for (int y = startY; y < startY + maxY; y++)
+            {
+                var current = argb.Slice(y * width);
+                var upper = y > 0 ? argb.Slice((y - 1) * width) : default;
+                Residuals(mode, current, upper, y, startX, output);
+                foreach (uint r in output)
+                    UpdateHisto(histo, r);
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void UpdateHisto(Span<uint> histo, uint argb)
+    {
+        histo[(int)(argb >> 24)]++;
+        histo[256 + (int)((argb >> 16) & 0xFF)]++;
+        histo[512 + (int)((argb >> 8) & 0xFF)]++;
+        histo[768 + (int)(argb & 0xFF)]++;
+    }
+
+    private static void BestPredictorForTile(ReadOnlySpan<uint> histos, Span<uint> accumulated, Span<uint> modes, int tileX, int tileY, int tilesPerRow)
+    {
+        int leftMode = tileX > 0 ? (int)(modes[tileY * tilesPerRow + tileX - 1] >> 8) & 0xFF : 0xFF;
+        int aboveMode = tileY > 0 ? (int)(modes[(tileY - 1) * tilesPerRow + tileX] >> 8) & 0xFF : 0xFF;
+        long bestDiff = long.MaxValue;
+        int bestMode = 0;
+        for (int mode = 0; mode < NumPredModes; mode++)
+        {
+            long diff = SpatialHistogramCost(accumulated, histos.Slice(mode * HistoSize, HistoSize), mode, leftMode, aboveMode);
+            if (diff < bestDiff)
+            {
+                bestDiff = diff;
+                bestMode = mode;
+            }
+        }
+
+        var best = histos.Slice(bestMode * HistoSize, HistoSize);
+        for (int i = 0; i < HistoSize; i++)
+            accumulated[i] += best[i];
+        modes[tileY * tilesPerRow + tileX] = Black | ((uint)bestMode << 8);
+    }
+
+    private static long SpatialHistogramCost(ReadOnlySpan<uint> accumulated, ReadOnlySpan<uint> tile, int mode, int leftMode, int aboveMode)
+    {
+        long result = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            result += PredictionCostBias(tile.Slice(i * 256, 256), 1, 94);
+            result += (long)Vp8LEntropy.CombinedShannonEntropy(tile.Slice(i * 256, 256), accumulated.Slice(i * 256, 256));
+        }
+
+        if (mode == leftMode)
+            result -= SpatialPredictorBias;
+        if (mode == aboveMode)
+            result -= SpatialPredictorBias;
+        return result;
+    }
+
+    /// <summary>A bonus (negative cost) for residuals near zero; <paramref name="expValue"/> is in hundredths.</summary>
+    private static long PredictionCostBias(ReadOnlySpan<uint> counts, ulong weight0, ulong expValue)
+    {
+        const int significantSymbols = 256 >> 4;
+        const ulong expDecayFactor = 6;
+        ulong bits = (weight0 * counts[0]) << Vp8LEntropy.PrecisionBits;
+        expValue <<= Vp8LEntropy.PrecisionBits;
+        for (int i = 1; i < significantSymbols; i++)
+        {
+            bits += (ulong)Vp8LEntropy.DivRound((long)(expValue * (counts[i] + counts[256 - i])), 100);
+            expValue = (ulong)Vp8LEntropy.DivRound((long)(expDecayFactor * expValue), 10);
+        }
+
+        return -Vp8LEntropy.DivRound((long)bits, 10);
+    }
+
+    /// <summary>Replaces the image by its residuals under the chosen modes, a row at a time.</summary>
+    private static void CopyImageWithPrediction(int width, int height, int bits, ReadOnlySpan<uint> modes, Span<uint> argb)
+    {
+        int tilesPerRow = Vp8LEntropy.SubSampleSize(width, bits);
+        uint[] rows = ArrayPool<uint>.Shared.Rent(2 * (width + 1));
+        try
+        {
+            var upper = rows.AsSpan(0, width + 1);
+            var current = rows.AsSpan(width + 1, width + 1);
+            for (int y = 0; y < height; y++)
+            {
+                var swap = upper;
+                upper = current;
+                current = swap;
+
+                // The row and, past its end, the first pixel of the next row: the top-right
+                // neighbour of the last pixel of the row below.
+                int copy = width + (y + 1 < height ? 1 : 0);
+                argb.Slice(y * width, copy).CopyTo(current);
+
+                var output = argb.Slice(y * width, width);
+                for (int x = 0; x < width;)
+                {
+                    int mode = (int)(modes[(y >> bits) * tilesPerRow + (x >> bits)] >> 8) & 0xFF;
+                    int end = Math.Min(x + (1 << bits), width);
+                    Residuals(mode, current, upper, y, x, output[x..end]);
+                    x = end;
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<uint>.Shared.Return(rows);
+        }
+    }
+
+    /// <summary>
+    /// The residuals of one run of a row: the first pixel of the image against black, the rest
+    /// of the first row against the left, the first column against the top, everything else
+    /// against <paramref name="mode"/>. <paramref name="upper"/> reaches one pixel past the row.
+    /// </summary>
+    private static void Residuals(int mode, ReadOnlySpan<uint> current, ReadOnlySpan<uint> upper, int y, int xStart, Span<uint> output)
+    {
+        int x = xStart;
+        int end = xStart + output.Length;
+        int o = 0;
+        if (x == 0)
+        {
+            output[o++] = Vp8LEntropy.SubPixels(current[0], y == 0 ? Black : upper[0]);
+            x++;
+        }
+
+        if (y == 0)
+        {
+            for (; x < end; x++)
+                output[o++] = Vp8LEntropy.SubPixels(current[x], current[x - 1]);
+            return;
+        }
+
+        switch (mode)
+        {
+            case 1:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], current[x - 1]);
+                break;
+            case 2:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], upper[x]);
+                break;
+            case 3:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], upper[x + 1]);
+                break;
+            case 4:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], upper[x - 1]);
+                break;
+            case 5:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.Average2(Vp8LTransforms.Average2(current[x - 1], upper[x + 1]), upper[x]));
+                break;
+            case 6:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.Average2(current[x - 1], upper[x - 1]));
+                break;
+            case 7:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.Average2(current[x - 1], upper[x]));
+                break;
+            case 8:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.Average2(upper[x - 1], upper[x]));
+                break;
+            case 9:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.Average2(upper[x], upper[x + 1]));
+                break;
+            case 10:
+                for (; x < end; x++)
+                {
+                    uint predicted = Vp8LTransforms.Average2(Vp8LTransforms.Average2(current[x - 1], upper[x - 1]), Vp8LTransforms.Average2(upper[x], upper[x + 1]));
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], predicted);
+                }
+
+                break;
+            case 11:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.Select(upper[x], current[x - 1], upper[x - 1]));
+                break;
+            case 12:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.ClampAddSubtractFull(current[x - 1], upper[x], upper[x - 1]));
+                break;
+            case 13:
+                for (; x < end; x++)
+                {
+                    uint average = Vp8LTransforms.Average2(current[x - 1], upper[x]);
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Vp8LTransforms.ClampAddSubtractHalf(average, upper[x - 1]));
+                }
+
+                break;
+            default:
+                for (; x < end; x++)
+                    output[o++] = Vp8LEntropy.SubPixels(current[x], Black);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Finds the largest power of two blocks of tiles that all hold the same value and, if larger
+    /// than one tile, subsamples <paramref name="image"/> in place to that size. Returns the bits.
+    /// </summary>
+    public static int OptimizeSampling(Span<uint> image, int fullWidth, int fullHeight, int bits, int maxBits)
+    {
+        int width = Vp8LEntropy.SubSampleSize(fullWidth, bits);
+        int height = Vp8LEntropy.SubSampleSize(fullHeight, bits);
+        int bestBits = bits;
+
+        // Rows first.
+        while (bestBits < maxBits)
+        {
+            int newSquare = 1 << (bestBits + 1 - bits);
+            int square = 1 << (bestBits - bits);
+            bool good = true;
+            for (int y = 0; y + square < height; y += newSquare)
+            {
+                if (!image.Slice(y * width, width).SequenceEqual(image.Slice((y + square) * width, width)))
+                {
+                    good = false;
+                    break;
+                }
+            }
+
+            if (!good)
+                break;
+            bestBits++;
+        }
+
+        if (bestBits == bits)
+            return bits;
+
+        // Then columns.
+        while (bestBits > bits)
+        {
+            int square = 1 << (bestBits - bits);
+            bool good = true;
+            for (int y = 0; good && y < height; y++)
+            {
+                for (int x = 0; good && x < width; x += square)
+                {
+                    int end = Math.Min(x + square, width);
+                    for (int i = x + 1; i < end; i++)
+                    {
+                        if (image[y * width + i] != image[y * width + x])
+                        {
+                            good = false;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (good)
+                break;
+            bestBits--;
+        }
+
+        if (bestBits == bits)
+            return bits;
+
+        int oldWidth = width;
+        int step = 1 << (bestBits - bits);
+        width = Vp8LEntropy.SubSampleSize(fullWidth, bestBits);
+        height = Vp8LEntropy.SubSampleSize(fullHeight, bestBits);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+                image[y * width + x] = image[step * (y * oldWidth + x)];
+        }
+
+        return bestBits;
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Cross-colour transform
+
+    private struct Multipliers
+    {
+        public byte GreenToRed;
+        public byte GreenToBlue;
+        public byte RedToBlue;
+    }
+
+    /// <summary>
+    /// Chooses colour multipliers for every tile, writes them to <paramref name="image"/> and
+    /// applies them to <paramref name="argb"/>. Returns the tile bits after subsampling.
+    /// </summary>
+    public static int ColourSpaceTransform(int width, int height, int bits, int quality, Span<uint> argb, Span<uint> image)
+    {
+        int maxTileSize = 1 << bits;
+        int tileXSize = Vp8LEntropy.SubSampleSize(width, bits);
+        int tileYSize = Vp8LEntropy.SubSampleSize(height, bits);
+        Span<uint> accumulatedRed = stackalloc uint[256];
+        Span<uint> accumulatedBlue = stackalloc uint[256];
+        Span<uint> histo = stackalloc uint[256];
+        accumulatedRed.Clear();
+        accumulatedBlue.Clear();
+        Multipliers previousX = default, previousY = default;
+        for (int tileY = 0; tileY < tileYSize; tileY++)
+        {
+            for (int tileX = 0; tileX < tileXSize; tileX++)
+            {
+                int tileXOffset = tileX * maxTileSize;
+                int tileYOffset = tileY * maxTileSize;
+                int allXMax = Math.Min(tileXOffset + maxTileSize, width);
+                int allYMax = Math.Min(tileYOffset + maxTileSize, height);
+                int offset = tileY * tileXSize + tileX;
+                if (tileY != 0)
+                    previousY = ToMultipliers(image[offset - tileXSize]);
+
+                var tile = argb[(tileYOffset * width + tileXOffset)..];
+                int tileWidth = allXMax - tileXOffset;
+                int tileHeight = allYMax - tileYOffset;
+                Multipliers best = default;
+                best.GreenToRed = BestGreenToRed(tile, width, tileWidth, tileHeight, previousX, previousY, quality, accumulatedRed, histo);
+                BestGreenRedToBlue(tile, width, tileWidth, tileHeight, previousX, previousY, quality, accumulatedBlue, histo, ref best);
+                previousX = best;
+                image[offset] = Black | ((uint)best.RedToBlue << 16) | ((uint)best.GreenToBlue << 8) | best.GreenToRed;
+
+                for (int y = tileYOffset; y < allYMax; y++)
+                    TransformColour(best, argb.Slice(y * width + tileXOffset, tileWidth));
+
+                // Count what the backward references will not take care of.
+                for (int y = tileYOffset; y < allYMax; y++)
+                {
+                    int ix = y * width + tileXOffset;
+                    int ixEnd = ix + tileWidth;
+                    for (; ix < ixEnd; ix++)
+                    {
+                        uint pix = argb[ix];
+                        if (ix >= 2 && pix == argb[ix - 2] && pix == argb[ix - 1])
+                            continue;
+                        if (ix >= width + 2 && argb[ix - 2] == argb[ix - width - 2] && argb[ix - 1] == argb[ix - width - 1] && pix == argb[ix - width])
+                            continue;
+                        accumulatedRed[(int)((pix >> 16) & 0xFF)]++;
+                        accumulatedBlue[(int)(pix & 0xFF)]++;
+                    }
+                }
+            }
+        }
+
+        return OptimizeSampling(image, width, height, bits, MaxTransformBits);
+    }
+
+    private static Multipliers ToMultipliers(uint code) => new()
+    {
+        GreenToRed = (byte)code,
+        GreenToBlue = (byte)(code >> 8),
+        RedToBlue = (byte)(code >> 16)
+    };
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int ColourTransformDelta(sbyte predictor, sbyte colour) => (predictor * colour) >> 5;
+
+    private static void TransformColour(Multipliers m, Span<uint> data)
+    {
+        for (int i = 0; i < data.Length; i++)
+        {
+            uint argb = data[i];
+            sbyte green = (sbyte)(argb >> 8);
+            sbyte red = (sbyte)(argb >> 16);
+            int newRed = red & 0xFF;
+            int newBlue = (int)(argb & 0xFF);
+            newRed -= ColourTransformDelta((sbyte)m.GreenToRed, green);
+            newRed &= 0xFF;
+            newBlue -= ColourTransformDelta((sbyte)m.GreenToBlue, green);
+            newBlue -= ColourTransformDelta((sbyte)m.RedToBlue, red);
+            newBlue &= 0xFF;
+            data[i] = (argb & 0xFF00FF00u) | ((uint)newRed << 16) | (uint)newBlue;
+        }
+    }
+
+    private static long CrossColourCost(ReadOnlySpan<uint> accumulated, ReadOnlySpan<uint> counts) =>
+        (long)Vp8LEntropy.CombinedShannonEntropy(counts, accumulated) + PredictionCostBias(counts, 3, 240);
+
+    private static long RedCost(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
+        int greenToRed, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+    {
+        histo.Clear();
+        sbyte g2r = (sbyte)greenToRed;
+        for (int y = 0; y < tileHeight; y++)
+        {
+            var row = tile.Slice(y * stride, tileWidth);
+            foreach (uint argb in row)
+            {
+                int newRed = (int)(argb >> 16) - ColourTransformDelta(g2r, (sbyte)(argb >> 8));
+                histo[newRed & 0xFF]++;
+            }
+        }
+
+        long cost = CrossColourCost(accumulated, histo);
+        const long bonus = 3L << Vp8LEntropy.PrecisionBits;
+        if ((byte)greenToRed == previousX.GreenToRed)
+            cost -= bonus;
+        if ((byte)greenToRed == previousY.GreenToRed)
+            cost -= bonus;
+        if (greenToRed == 0)
+            cost -= bonus;
+        return cost;
+    }
+
+    private static byte BestGreenToRed(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
+        int quality, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+    {
+        int maxIters = 4 + ((7 * quality) >> 8);
+        int best = 0;
+        long bestDiff = RedCost(tile, stride, tileWidth, tileHeight, previousX, previousY, best, accumulated, histo);
+        for (int iter = 0; iter < maxIters; iter++)
+        {
+            // The multiplier is 3.5 fixed point, so 32 is 1.0.
+            int delta = 32 >> iter;
+            for (int offset = -delta; offset <= delta; offset += 2 * delta)
+            {
+                int candidate = offset + best;
+                long diff = RedCost(tile, stride, tileWidth, tileHeight, previousX, previousY, candidate, accumulated, histo);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    best = candidate;
+                }
+            }
+        }
+
+        return (byte)(best & 0xFF);
+    }
+
+    private static long BlueCost(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
+        int greenToBlue, int redToBlue, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+    {
+        histo.Clear();
+        sbyte g2b = (sbyte)greenToBlue;
+        sbyte r2b = (sbyte)redToBlue;
+        for (int y = 0; y < tileHeight; y++)
+        {
+            var row = tile.Slice(y * stride, tileWidth);
+            foreach (uint argb in row)
+            {
+                int newBlue = (int)(argb & 0xFF);
+                newBlue -= ColourTransformDelta(g2b, (sbyte)(argb >> 8));
+                newBlue -= ColourTransformDelta(r2b, (sbyte)(argb >> 16));
+                histo[newBlue & 0xFF]++;
+            }
+        }
+
+        long cost = CrossColourCost(accumulated, histo);
+        const long bonus = 3L << Vp8LEntropy.PrecisionBits;
+        if ((byte)greenToBlue == previousX.GreenToBlue)
+            cost -= bonus;
+        if ((byte)greenToBlue == previousY.GreenToBlue)
+            cost -= bonus;
+        if ((byte)redToBlue == previousX.RedToBlue)
+            cost -= bonus;
+        if ((byte)redToBlue == previousY.RedToBlue)
+            cost -= bonus;
+        if (greenToBlue == 0)
+            cost -= bonus;
+        if (redToBlue == 0)
+            cost -= bonus;
+        return cost;
+    }
+
+    private static void BestGreenRedToBlue(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
+        int quality, ReadOnlySpan<uint> accumulated, Span<uint> histo, ref Multipliers best)
+    {
+        ReadOnlySpan<sbyte> offsets = [0, -1, 0, 1, -1, 0, 1, 0, -1, -1, -1, 1, 1, -1, 1, 1];
+        ReadOnlySpan<byte> deltas = [16, 16, 8, 4, 2, 2, 2];
+        int iters = quality < 25 ? 1 : quality > 50 ? deltas.Length : 4;
+        int greenToBlueBest = 0, redToBlueBest = 0;
+        long bestDiff = BlueCost(tile, stride, tileWidth, tileHeight, previousX, previousY, 0, 0, accumulated, histo);
+        for (int iter = 0; iter < iters; iter++)
+        {
+            int delta = deltas[iter];
+            for (int axis = 0; axis < 8; axis++)
+            {
+                int greenToBlue = offsets[2 * axis] * delta + greenToBlueBest;
+                int redToBlue = offsets[2 * axis + 1] * delta + redToBlueBest;
+                long diff = BlueCost(tile, stride, tileWidth, tileHeight, previousX, previousY, greenToBlue, redToBlue, accumulated, histo);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    greenToBlueBest = greenToBlue;
+                    redToBlueBest = redToBlue;
+                }
+
+                if (quality < 25 && iter == 4)
+                    break;
+            }
+
+            if (delta == 2 && greenToBlueBest == 0 && redToBlueBest == 0)
+                break;
+        }
+
+        best.GreenToBlue = (byte)(greenToBlueBest & 0xFF);
+        best.RedToBlue = (byte)(redToBlueBest & 0xFF);
+    }
+}

@@ -152,7 +152,7 @@ public class EncodeTests
     /// With TFM_IMAGING_ENCODE_DUMP set to a folder, writes an encoded file and the pixels it must
     /// decode to, for tests/fixtures/verify_encoded.py to check with an independent decoder.
     /// </summary>
-    private static void Dump(string name, byte[] encoded, PixelImage expected)
+    internal static void Dump(string name, byte[] encoded, PixelImage expected)
     {
         string? folder = Environment.GetEnvironmentVariable("TFM_IMAGING_ENCODE_DUMP");
         if (string.IsNullOrEmpty(folder))

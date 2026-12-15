@@ -27,7 +27,8 @@ package. Do not split processing into a separate package.
 | Resize (quality downscaling, not plain bilinear) and fit to a box: `Exact`, `Max`, `Crop`, `Pad` | Shipped |
 | Encode JPEG and PNG (`ImageEncoder`) | Shipped |
 | One-call decode, resize, orient, flatten, encode (`ImageRenderer`) | Shipped |
-| Encode WebP | Planned |
+| Encode WebP lossless (`ImageEncoder.EncodeWebP`, `Lossless = true`) | Shipped |
+| Encode WebP lossy | Planned |
 
 Update the status column, the architecture notes below, `README.md` and the csproj description in
 the same commit that ships a capability. Until then the README describes only what is shipped.
@@ -68,13 +69,27 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   the tests compare with Pillow within 1 (2 with alpha). `AllowUpscale` affects `Max` only.
   `Resampler.ResampledSize` is the one place a fit's size is worked out; `ImageRenderer` uses it too.
 - `ImageEncoder` (static, `ImageEncoder.cs` with the option records) dispatches to
-  `Jpeg/JpegEncoder.cs` (+ `JpegFdct.cs`) and `Png/PngEncoder.cs`. The JPEG encoder follows
+  `Jpeg/JpegEncoder.cs` (+ `JpegFdct.cs`), `Png/PngEncoder.cs` and `WebP/WebPEncoder.cs`. The JPEG encoder follows
   libjpeg-turbo's compression path exactly (colour tables, h2v2 downsampling bias, edge expansion,
   dummy blocks with the previous block's DC, islow FDCT, reciprocal quantiser with 16-bit
   elements, standard Huffman tables, marker order), so its files equal libjpeg-turbo's byte for
   byte; any change must keep `EncodeTests.Jpeg_IsByteForByteWhatLibjpegTurboWrites` passing. PNG
   filters each row with all five filters and keeps the smallest sum of absolute values; the
   encode direction lives in `PngFilter.Filter` beside the decoder's. No encoder writes metadata.
+- Lossless WebP: `WebP/WebPEncoder.cs` writes RIFF + one `VP8L` chunk (no VP8X, so no metadata;
+  sides up to 16,383); `WebP/Lossless/Vp8LEncoder.cs` and its helpers (`Vp8LBackwardRefs*`,
+  `Vp8LHistogram*`, `Vp8LPredictorEncoder`, `Vp8LEntropy`, `Vp8LHuffmanEncoder`, `Vp8LBitWriter`)
+  port libwebp 1.6.0's lossless encoder at method 4 with `exact` on: entropy analysis picks palette
+  or subtract green, predictor and cross-colour; hash-chain LZ77 (standard and RLE, plus the box
+  search for palettes of up to 16 colours) refined by cost-model path finding; colour cache;
+  clustered entropy image. Costs are libwebp's integers (bits scaled by 2^23), so the output equals
+  libwebp's byte for byte (`WebPEncodeTests.IsByteForByteWhatLibwebpWrites`); keep it that way, and
+  regenerate the references if the arithmetic must change. The branches only other methods use
+  (low effort, the no-cache candidate, several predictor tile sizes, palette plus predictor) are
+  left out. `Vp8LEncoder.EncodeAlphaStream` codes an alpha plane as the headerless stream of an
+  `ALPH` chunk (alpha in green, quality 32 as libwebp gives alpha at method 4) for the lossy
+  encoder. `Quality` is libwebp's lossless effort; lossy (`Lossless = false`, and
+  `Encode(..., WebP, ...)`) is `Unsupported` until the VP8 encoder lands.
 - `ImageRenderer.Render`: `Identify`, box turned into stored axes when the orientation swaps them,
   `TargetSize` from `ResampledSize` so JPEG decodes reduced, Max and Exact sized from the full-size
   header (so a reduced decode cannot shift the size by a pixel), resize, `Orient` on the small
@@ -167,7 +182,13 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - `tests/fixtures/jpeg-encode/` (`generate_encode_refs.py`): PNG sources and Pillow's JPEGs of
   them at qualities 30, 60, 85, 95, at 4:2:0, 4:4:4 and grey, `optimize=False`, including odd sizes
   and 1 x 1. The encoder's output must equal these files byte for byte. PNG encoding is tested by
-  lossless round trip over every lossless fixture. Before committing an encoder change, set
+  lossless round trip over every lossless fixture.
+- `tests/fixtures/webp-lossless/` (`generate_webp_lossless_refs.py`): PNG sources (photo, odd
+  sizes, grey, diagrams, gradients, RGBA alpha ramp, palettes of 2, 16 and 256, 1 x 1) with the
+  size and SHA-256 of Pillow's `lossless=True, method=4, quality=80, exact=True` WebP. The encoder
+  must match the hash and stay within 1.15 times the size, and `WebPEncodeTests` round trips every
+  lossless fixture of every folder. `exact` because libwebp otherwise zeroes the colour of
+  transparent pixels, which this encoder never does. Before committing an encoder change, set
   `TFM_IMAGING_ENCODE_DUMP` to an empty folder, run `EncodeTests`, and run
   `python tests/fixtures/verify_encoded.py <folder>`: Pillow must read every file to the pixels
   encoded.
