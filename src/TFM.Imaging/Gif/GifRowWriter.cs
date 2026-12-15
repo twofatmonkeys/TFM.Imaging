@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
 namespace TFM.Imaging.Gif;
 
 /// <summary>
@@ -96,11 +99,27 @@ internal ref struct GifRowWriter
     }
 
     /// <summary>Packs one byte per index into rows of 1, 2 or 4 bits per index, most significant bits first.</summary>
-    public static void Pack(ReadOnlySpan<byte> indices, Span<byte> target, int depth)
+    public static void Pack(ReadOnlySpan<byte> indices, Span<byte> target, int depth) =>
+        Pack(indices, target, depth, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void Pack(ReadOnlySpan<byte> indices, Span<byte> target, int depth, bool vectorised)
     {
         int n = indices.Length;
         int i = 0;
         int o = 0;
+        if (depth == 4 && vectorised)
+        {
+            // Sixteen indices a step: the first of each pair, shifted up, ORed with the second.
+            for (; i + 16 <= n; i += 16, o += 8)
+            {
+                var pairs = Vector128.Create(indices.Slice(i, 16));
+                var first = Vector128.Shuffle(pairs, Vector128.Create((byte)0, 2, 4, 6, 8, 10, 12, 14, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80));
+                var second = Vector128.Shuffle(pairs, Vector128.Create((byte)1, 3, 5, 7, 9, 11, 13, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80));
+                MemoryMarshal.Write(target.Slice(o, 8), ((first << 4) | second).AsUInt64().ToScalar());
+            }
+        }
+
         switch (depth)
         {
             case 1:
