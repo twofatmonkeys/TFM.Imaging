@@ -1,4 +1,4 @@
-Scryber end-to-end image benchmark: TFM.Scryber.Core 2.x with TFM.Imaging (this release). Interleaved with the ImageSharp build, image by image, fresh process per image, 10 timed renders after 2 warm-up renders.
+Scryber end-to-end image benchmark: TFM.Scryber.Core 1.26.349.3 with TFM.Imaging 1.26.349.2. Interleaved with the ImageSharp build, image by image, fresh process per image, 10 timed renders after 2 warm-up renders.
 
 | Image | Median ms | Min ms | PDF bytes |
 |---|---:|---:|---:|

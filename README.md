@@ -9,8 +9,8 @@ output and Blazor WebAssembly. No package dependencies, no native code, no `unsa
 dotnet add package TFM.Imaging
 ```
 
-Published to GitHub Packages under `twofatmonkeys`; the feed needs authentication. See
-[docs/publishing.md](docs/publishing.md). Targets `net8.0` and `net10.0`.
+Published to [nuget.org](https://www.nuget.org/packages/TFM.Imaging) and to GitHub Packages under
+`twofatmonkeys`. Targets `net8.0` and `net10.0`.
 
 ## Usage
 

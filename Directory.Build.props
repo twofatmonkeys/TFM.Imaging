@@ -82,7 +82,7 @@
       It lives here rather than in the workflow so that the workflow files stay byte identical in
       every package repo. Anything absent or not exactly "true" means no nuget.org push.
     -->
-    <PublishToNuGetOrg>false</PublishToNuGetOrg>
+    <PublishToNuGetOrg>true</PublishToNuGetOrg>
     <!--
       Whether alpha and beta packages also go to nuget.org. Only takes effect when
       PublishToNuGetOrg is true as well, so an internal package can never reach the public feed

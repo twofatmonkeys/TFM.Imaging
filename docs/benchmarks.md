@@ -102,7 +102,7 @@ each render with its own copy of the image (Scryber caches decoded images by pat
 ran image by image in fresh processes, alternating which went first.
 
 - **ImageSharp**: TFM.Scryber.Core 1.26.349.2.
-- **TFM.Imaging**: TFM.Scryber.Core 2.x with this release.
+- **TFM.Imaging**: TFM.Scryber.Core 1.26.349.3.
 
 | Image | ImageSharp ms | TFM.Imaging ms | Speed | ImageSharp PDF KB | TFM.Imaging PDF KB | Size |
 |---|---:|---:|---:|---:|---:|---:|
