@@ -1,0 +1,9 @@
+file                             build       N=1   N=3 sum  N=12 sum med last10   (median over 5 fresh processes; min in brackets)
+M/photo_lossy_q80.webp           base    97.59[ 88.16]  179.82[165.64]  409.83[401.73]   34.28[ 28.97]
+M/photo_lossy_q80.webp           new     81.03[ 79.83]  111.54[110.87]  238.69[227.50]   12.90[ 12.31]
+M/photo_rgba.png                 base    39.92[ 39.85]   81.22[ 78.26]  234.57[231.53]   18.81[ 18.48]
+M/photo_rgba.png                 new     31.72[ 30.17]   55.31[ 52.66]  157.71[153.99]   11.15[ 11.09]
+M/photo_lossless.webp            base    50.92[ 48.45]   88.16[ 84.61]  240.05[238.33]   17.56[ 17.28]
+M/photo_lossless.webp            new     46.03[ 44.56]   71.92[ 69.53]  187.08[184.10]   12.71[ 12.17]
+M/diagram_palette16.gif          base    19.31[ 18.40]   25.69[ 24.80]   53.42[ 51.49]    3.01[  2.96]
+M/diagram_palette16.gif          new     18.13[ 17.79]   21.13[ 20.64]   33.88[ 32.84]    1.38[  1.32]

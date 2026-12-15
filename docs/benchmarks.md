@@ -1,0 +1,173 @@
+# Benchmarks
+
+TFM.Imaging against SixLabors.ImageSharp 3.1.12, the version TFM.Scryber.Core 1.x shipped.
+
+Machine: Intel Core Ultra 7 165H (16 cores, 22 threads), Windows 11, .NET 10.0.16, x64. Raw results
+are in [benchmarks/results](../benchmarks/results); the harness is described in
+[benchmarks/README.md](../benchmarks/README.md).
+
+## Decode
+
+BenchmarkDotNet, `--job short`, mean ms, steady state. The corpus is generated: photo, diagram and
+line art content at 1024x768 (M) and 3000x2000 (L).
+
+- **ImageSharp**: `Image.Load<Rgba32>`, then the copy into RGB rows and an alpha plane that a PDF
+  image stream needs.
+- **Samples**: `ImageDecoder.Decode` with `AllowEncoded = false`, decoding every image.
+  "Before" is the first complete build, before the performance pass.
+- **Default**: `ImageDecoder.Decode` with default options. JPEG, plain PNG and single-strip CCITT
+  are returned undecoded.
+
+| File | ImageSharp | TFM.Imaging samples, before | TFM.Imaging samples | TFM.Imaging default | Samples vs ImageSharp |
+|---|---:|---:|---:|---:|---:|
+| L/diagram_palette16.gif | 26.0 | 20.4 | 2.22 | 2.27 | 11.7x faster |
+| L/photo_palette256.gif | 53.1 | 32.0 | 10.7 | 10.2 | 5.0x faster |
+| L/photo_baseline.jpg | 31.8 | - | - | 0.1 µs | pass-through only |
+| L/photo_exiffirst.jpg | 25.1 | - | - | 0.5 µs | pass-through only |
+| L/photo_progressive.jpg | 64.7 | - | - | 0.1 µs | pass-through only |
+| L/diagram_palette16.png | 23.6 | 3.98 | 1.23 | 0.1 µs | 19.2x faster |
+| L/diagram_rgb.png | 23.5 | 52.8 | 3.76 | 4.6 µs | 6.3x faster |
+| L/lineart_1bit.png | 11.0 | 0.77 | 0.34 | 0.1 µs | 32.7x faster |
+| L/photo_grey.png | 58.9 | 85.7 | 30.2 | 0.08 | 2.0x faster |
+| L/photo_palette256.png | 36.2 | 20.9 | 20.6 | 0.10 | 1.8x faster |
+| L/photo_rgb.png | 184.0 | 219.2 | 75.0 | 0.39 | 2.5x faster |
+| L/photo_rgba.png | 87.5 | 253.1 | 77.6 | 82.2 | 1.1x faster |
+| L/diagram_rgb_packbits.tif | 7.47 | 2.59 | 1.72 | 1.75 | 4.4x faster |
+| L/lineart_g4.tif | 15.8 | 1.30 | 0.93 | 0.93 | 17.0x faster |
+| L/photo_cmyk_lzw.tif | 319.3 | 139.0 | 47.1 | 47.4 | 6.8x faster |
+| L/photo_rgb_deflate.tif | 63.7 | 51.7 | 53.1 | 53.7 | 1.2x faster |
+| L/photo_rgb_lzw.tif | 256.0 | 88.1 | 42.9 | 44.8 | 6.0x faster |
+| L/photo_rgb_raw.tif | 14.0 | 0.64 | 0.73 | 0.68 | 19.3x faster |
+| L/diagram_lossless.webp | 19.8 | 27.2 | 8.68 | 8.61 | 2.3x faster |
+| L/photo_lossless.webp | 168.5 | 130.2 | 83.4 | 83.6 | 2.0x faster |
+| L/photo_lossless_alpha.webp | 170.1 | 155.3 | 84.9 | 85.7 | 2.0x faster |
+| L/photo_lossy_alpha_q80.webp | 84.3 | 133.0 | 53.6 | 54.3 | 1.6x faster |
+| L/photo_lossy_q80.webp | 65.6 | 139.4 | 49.4 | 49.4 | 1.3x faster |
+| M/diagram_palette16.gif | 3.87 | 1.40 | 0.54 | 0.54 | 7.2x faster |
+| M/photo_palette256.gif | 8.24 | 4.10 | 1.35 | 1.45 | 6.1x faster |
+| M/photo_baseline.jpg | 3.42 | - | - | 0.1 µs | pass-through only |
+| M/photo_exiffirst.jpg | 3.52 | - | - | 0.6 µs | pass-through only |
+| M/photo_progressive.jpg | 6.91 | - | - | 0.1 µs | pass-through only |
+| M/diagram_palette16.png | 3.57 | 0.69 | 0.49 | 0.1 µs | 7.2x faster |
+| M/diagram_rgb.png | 4.46 | 3.52 | 1.34 | 3.4 µs | 3.3x faster |
+| M/lineart_1bit.png | 1.47 | 0.08 | 0.05 | 0.1 µs | 29.1x faster |
+| M/photo_grey.png | 8.38 | 7.97 | 4.08 | 6.0 µs | 2.1x faster |
+| M/photo_palette256.png | 5.17 | 2.38 | 2.45 | 7.5 µs | 2.1x faster |
+| M/photo_rgb.png | 23.8 | 29.9 | 9.37 | 0.03 | 2.5x faster |
+| M/photo_rgba.png | 10.9 | 34.8 | 10.2 | 12.2 | 1.1x faster |
+| M/diagram_rgb_packbits.tif | 0.91 | 0.23 | 0.23 | 0.24 | 4.0x faster |
+| M/lineart_g4.tif | 2.51 | 0.20 | 0.19 | 0.19 | 13.3x faster |
+| M/photo_cmyk_lzw.tif | 45.9 | 13.5 | 6.68 | 6.40 | 6.9x faster |
+| M/photo_rgb_deflate.tif | 7.32 | 6.46 | 6.67 | 6.64 | 1.1x faster |
+| M/photo_rgb_lzw.tif | 31.5 | 11.7 | 5.64 | 5.57 | 5.6x faster |
+| M/photo_rgb_raw.tif | 0.92 | 0.09 | 0.09 | 0.10 | 10.0x faster |
+| M/diagram_lossless.webp | 2.06 | 2.31 | 1.31 | 1.26 | 1.6x faster |
+| M/photo_lossless.webp | 20.9 | 17.8 | 12.3 | 11.8 | 1.7x faster |
+| M/photo_lossless_alpha.webp | 21.5 | 16.9 | 13.2 | 13.0 | 1.6x faster |
+| M/photo_lossy_alpha_q80.webp | 9.26 | 17.3 | 7.65 | 7.66 | 1.2x faster |
+| M/photo_lossy_q80.webp | 8.49 | 16.5 | 6.78 | 6.78 | 1.3x faster |
+
+Managed allocation per decode is under 10 KB, except Deflate TIFF (13 KB M, 77 KB L, one zlib
+stream per strip): sample buffers come from `ArrayPool<byte>.Shared`. ImageSharp allocates from its
+own pool, which BenchmarkDotNet does not see, so its allocation is not compared.
+
+## Cold start
+
+First decodes in a fresh process, which steady state hides: the JIT has not optimised the decoder
+yet. `AggressiveOptimization` on the per-row and per-image methods that earn it brought these down.
+Samples mode, ms, median of 5 processes; before and after that change.
+
+| File | First, before | First, after | 12 decodes, before | 12 decodes, after | Median of 3-12, before | Median of 3-12, after |
+|---|---:|---:|---:|---:|---:|---:|
+| M/photo_lossy_q80.webp | 104.0 | 98.7 | 427 | 271 | 31.3 | 14.8 |
+| M/photo_lossy_alpha_q80.webp | 153.8 | 130.4 | 526 | 322 | 22.4 | 16.1 |
+| L/photo_lossy_q80.webp | 280.5 | 211.3 | 1018 | 866 | 54.6 | 54.5 |
+| M/photo_lossless.webp | 58.9 | 57.9 | 242 | 187 | 16.8 | 11.3 |
+| L/photo_lossless.webp | 184.3 | 134.2 | 1216 | 1108 | 89.2 | 88.4 |
+| M/photo_rgba.png | 37.6 | 33.5 | 234 | 149 | 18.2 | 10.4 |
+| M/photo_rgb.png | 33.2 | 30.4 | 204 | 138 | 15.4 | 9.4 |
+| M/photo_grey.png | 29.2 | 23.0 | 146 | 72 | 10.6 | 4.3 |
+| L/diagram_rgb.png | 36.2 | 32.6 | 180 | 93 | 13.4 | 5.3 |
+| M/diagram_palette16.gif | 19.2 | 19.6 | 92 | 28 | 6.5 | 0.7 |
+| L/diagram_palette16.gif | 33.8 | 22.6 | 206 | 55 | 2.6 | 2.9 |
+| M/photo_rgb_lzw.tif | 32.0 | 30.5 | 105 | 102 | 6.3 | 6.3 |
+
+Full tables, including default mode and net8.0: `cold-start-*.txt` in the results folder. The
+first decode of a large lossy WebP is still mostly JIT time.
+
+## End to end (TFM.Scryber.Core)
+
+One A4 document per corpus image, image width 100%. Median of 10 renders after 2 warm-up renders,
+each render with its own copy of the image (Scryber caches decoded images by path). The two builds
+ran image by image in fresh processes, alternating which went first.
+
+- **ImageSharp**: TFM.Scryber.Core 1.26.349.2.
+- **TFM.Imaging**: TFM.Scryber.Core 2.x with this release.
+
+| Image | ImageSharp ms | TFM.Imaging ms | Speed | ImageSharp PDF KB | TFM.Imaging PDF KB | Size |
+|---|---:|---:|---:|---:|---:|---:|
+| L/diagram_palette16.gif | 170.6 | 55.7 | 3.1x | 146 | 62 | 43% |
+| L/photo_palette256.gif | 1071.0 | 387.8 | 2.8x | 3,364 | 2,668 | 79% |
+| L/photo_baseline.jpg | 2.2 | 1.7 | 1.3x | 807 | 807 | 100% |
+| L/photo_exiffirst.jpg | 30.5 | 1.6 | 19.1x | 807 | 807 | 100% |
+| L/photo_progressive.jpg | 107.7 | 1.7 | 63.4x | 752 | 752 | 100% |
+| L/diagram_palette16.png | 151.8 | 0.8 | 189.8x | 140 | 61 | 43% |
+| L/diagram_rgb.png | 147.9 | 1.0 | 147.9x | 249 | 250 | 100% |
+| L/lineart_1bit.png | 160.5 | 0.7 | 229.3x | 155 | 34 | 22% |
+| L/photo_grey.png | 1043.3 | 3.6 | 289.8x | 4,017 | 2,212 | 55% |
+| L/photo_palette256.png | 1059.7 | 4.9 | 216.3x | 3,358 | 2,723 | 81% |
+| L/photo_rgb.png | 611.7 | 12.2 | 50.1x | 12,937 | 7,899 | 61% |
+| L/photo_rgba.png | 568.9 | 531.5 | 1.1x | 12,972 | 12,972 | 100% |
+| L/diagram_rgb_packbits.tif | 135.2 | 134.5 | 1.0x | 249 | 249 | 100% |
+| L/lineart_g4.tif | 153.6 | 32.4 | 4.7x | 149 | 32 | 21% |
+| L/photo_cmyk_lzw.tif | 790.9 | 934.2 | 0.8x | 12,937 | 15,607 | 121% |
+| L/photo_rgb_deflate.tif | 498.2 | 492.5 | 1.0x | 12,937 | 12,937 | 100% |
+| L/photo_rgb_lzw.tif | 732.2 | 501.8 | 1.5x | 12,937 | 12,937 | 100% |
+| L/photo_rgb_raw.tif | 483.0 | 458.7 | 1.1x | 12,937 | 12,937 | 100% |
+| L/diagram_lossless.webp | 169.8 | 126.3 | 1.3x | 255 | 249 | 98% |
+| L/photo_lossless.webp | 655.9 | 552.9 | 1.2x | 12,943 | 12,937 | 100% |
+| L/photo_lossless_alpha.webp | 676.4 | 566.9 | 1.2x | 12,925 | 12,925 | 100% |
+| L/photo_lossy_alpha_q80.webp | 600.9 | 554.0 | 1.1x | 10,940 | 10,940 | 100% |
+| L/photo_lossy_q80.webp | 565.6 | 517.7 | 1.1x | 10,923 | 10,918 | 100% |
+| M/diagram_palette16.gif | 41.2 | 14.3 | 2.9x | 60 | 29 | 48% |
+| M/photo_palette256.gif | 137.1 | 53.1 | 2.6x | 451 | 360 | 80% |
+| M/photo_baseline.jpg | 0.9 | 0.9 | 1.0x | 107 | 107 | 100% |
+| M/photo_exiffirst.jpg | 13.5 | 1.1 | 12.3x | 107 | 107 | 100% |
+| M/photo_progressive.jpg | 42.4 | 0.7 | 60.6x | 100 | 100 | 100% |
+| M/diagram_palette16.png | 53.7 | 0.7 | 76.7x | 59 | 38 | 64% |
+| M/diagram_rgb.png | 59.2 | 1.0 | 59.2x | 122 | 166 | 136% |
+| M/lineart_1bit.png | 43.4 | 0.6 | 72.3x | 28 | 11 | 39% |
+| M/photo_grey.png | 157.3 | 1.4 | 112.4x | 528 | 293 | 55% |
+| M/photo_palette256.png | 129.1 | 1.5 | 86.1x | 450 | 371 | 83% |
+| M/photo_rgb.png | 88.9 | 2.4 | 37.0x | 1,708 | 1,038 | 61% |
+| M/photo_rgba.png | 81.8 | 70.9 | 1.2x | 1,712 | 1,712 | 100% |
+| M/diagram_rgb_packbits.tif | 40.7 | 28.5 | 1.4x | 122 | 122 | 100% |
+| M/lineart_g4.tif | 35.2 | 8.2 | 4.3x | 27 | 9 | 35% |
+| M/photo_cmyk_lzw.tif | 127.5 | 125.7 | 1.0x | 1,708 | 2,033 | 119% |
+| M/photo_rgb_deflate.tif | 65.6 | 62.9 | 1.0x | 1,708 | 1,708 | 100% |
+| M/photo_rgb_lzw.tif | 97.3 | 61.9 | 1.6x | 1,708 | 1,708 | 100% |
+| M/photo_rgb_raw.tif | 59.3 | 61.5 | 1.0x | 1,708 | 1,708 | 100% |
+| M/diagram_lossless.webp | 36.9 | 32.2 | 1.1x | 123 | 122 | 99% |
+| M/photo_lossless.webp | 93.7 | 84.3 | 1.1x | 1,709 | 1,708 | 100% |
+| M/photo_lossless_alpha.webp | 81.0 | 74.8 | 1.1x | 1,708 | 1,708 | 100% |
+| M/photo_lossy_alpha_q80.webp | 101.0 | 84.7 | 1.2x | 1,418 | 1,418 | 100% |
+| M/photo_lossy_q80.webp | 100.1 | 95.7 | 1.0x | 1,408 | 1,407 | 100% |
+| **All 46** | **12,274** | **6,744** | **1.82x** | **154.9 MB** | **148.3 MB** | **96%** |
+
+- JPEG, plain PNG and single-strip CCITT TIFF are embedded undecoded.
+- Grey, palette and 1-bit images keep their colour model and bit depth, hence the smaller PDFs.
+- CMYK TIFF is written as CMYK, 4 bytes per pixel, where ImageSharp converted it to RGB: larger
+  and slower, and the colours are the image's own.
+- A PNG embedded undecoded keeps its own compression, which can be weaker than Scryber's
+  (`M/diagram_rgb.png`).
+- Large decoded images spend most of their time in Scryber compressing the samples.
+
+## Reproduce
+
+```powershell
+python benchmarks/corpus/generate_corpus.py
+dotnet run -c Release --project benchmarks/TFM.Imaging.Benchmarks -- --filter '*' --job short
+```
+
+Cold start and end to end: see [benchmarks/README.md](../benchmarks/README.md).
+

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Times the first decodes in a fresh process, which BenchmarkDotNet's steady state hides.
+       Driven by ../coldstart.py; see ../README.md. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TFM.Imaging\TFM.Imaging.csproj" />
+  </ItemGroup>
+
+</Project>

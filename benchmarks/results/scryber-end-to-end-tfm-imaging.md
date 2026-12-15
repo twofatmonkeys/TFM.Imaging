@@ -1,0 +1,50 @@
+Scryber end-to-end image benchmark: TFM.Scryber.Core 2.x with TFM.Imaging (this release). Interleaved with the ImageSharp build, image by image, fresh process per image, 10 timed renders after 2 warm-up renders.
+
+| Image | Median ms | Min ms | PDF bytes |
+|---|---:|---:|---:|
+| L/diagram_lossless.webp | 126.3 | 120.6 | 255,271 |
+| L/diagram_palette16.gif | 55.7 | 53.0 | 63,513 |
+| L/diagram_palette16.png | 0.8 | 0.5 | 62,004 |
+| L/diagram_rgb.png | 1.0 | 0.7 | 255,632 |
+| L/diagram_rgb_packbits.tif | 134.5 | 128.1 | 255,271 |
+| L/lineart_1bit.png | 0.7 | 0.6 | 34,571 |
+| L/lineart_g4.tif | 32.4 | 26.7 | 32,384 |
+| L/photo_baseline.jpg | 1.7 | 1.1 | 826,053 |
+| L/photo_cmyk_lzw.tif | 934.2 | 900.0 | 15,981,752 |
+| L/photo_exiffirst.jpg | 1.6 | 1.1 | 826,299 |
+| L/photo_grey.png | 3.6 | 3.0 | 2,264,777 |
+| L/photo_lossless.webp | 552.9 | 518.0 | 13,247,552 |
+| L/photo_lossless_alpha.webp | 566.9 | 547.7 | 13,234,811 |
+| L/photo_lossy_alpha_q80.webp | 554.0 | 540.8 | 11,202,414 |
+| L/photo_lossy_q80.webp | 517.7 | 501.2 | 11,179,561 |
+| L/photo_palette256.gif | 387.8 | 373.9 | 2,732,443 |
+| L/photo_palette256.png | 4.9 | 3.4 | 2,787,960 |
+| L/photo_progressive.jpg | 1.7 | 1.1 | 769,671 |
+| L/photo_rgb.png | 12.2 | 9.4 | 8,088,489 |
+| L/photo_rgb_deflate.tif | 492.5 | 463.8 | 13,247,552 |
+| L/photo_rgb_lzw.tif | 501.8 | 475.4 | 13,247,552 |
+| L/photo_rgb_raw.tif | 458.7 | 430.4 | 13,247,552 |
+| L/photo_rgba.png | 531.5 | 489.5 | 13,283,168 |
+| M/diagram_lossless.webp | 32.2 | 26.5 | 124,632 |
+| M/diagram_palette16.gif | 14.3 | 13.1 | 29,853 |
+| M/diagram_palette16.png | 0.7 | 0.6 | 39,114 |
+| M/diagram_rgb.png | 1.0 | 0.7 | 170,106 |
+| M/diagram_rgb_packbits.tif | 28.5 | 25.9 | 124,632 |
+| M/lineart_1bit.png | 0.6 | 0.5 | 10,915 |
+| M/lineart_g4.tif | 8.2 | 7.0 | 9,624 |
+| M/photo_baseline.jpg | 0.9 | 0.5 | 109,744 |
+| M/photo_cmyk_lzw.tif | 125.7 | 119.0 | 2,081,955 |
+| M/photo_exiffirst.jpg | 1.1 | 0.5 | 109,990 |
+| M/photo_grey.png | 1.4 | 0.7 | 299,975 |
+| M/photo_lossless.webp | 84.3 | 73.3 | 1,748,542 |
+| M/photo_lossless_alpha.webp | 74.8 | 71.6 | 1,748,562 |
+| M/photo_lossy_alpha_q80.webp | 84.7 | 78.9 | 1,451,889 |
+| M/photo_lossy_q80.webp | 95.7 | 68.7 | 1,440,783 |
+| M/photo_palette256.gif | 53.1 | 49.2 | 368,225 |
+| M/photo_palette256.png | 1.5 | 1.0 | 380,206 |
+| M/photo_progressive.jpg | 0.7 | 0.5 | 102,087 |
+| M/photo_rgb.png | 2.4 | 2.0 | 1,063,236 |
+| M/photo_rgb_deflate.tif | 62.9 | 60.4 | 1,748,542 |
+| M/photo_rgb_lzw.tif | 61.9 | 59.7 | 1,748,542 |
+| M/photo_rgb_raw.tif | 61.5 | 59.1 | 1,748,542 |
+| M/photo_rgba.png | 70.9 | 66.8 | 1,753,023 |
