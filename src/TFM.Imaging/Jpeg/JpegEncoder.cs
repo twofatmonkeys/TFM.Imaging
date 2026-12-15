@@ -364,6 +364,35 @@ internal static class JpegEncoder
         int x = 0;
         if (vectorised)
         {
+            if (Vector256.IsHardwareAccelerated)
+            {
+                for (; 3 * x + 28 <= rgb.Length; x += 8)
+                {
+                    var first = Vector128.Create<byte>(rgb.Slice(3 * x, 16));
+                    var second = Vector128.Create<byte>(rgb.Slice(3 * x + 12, 16));
+                    var red = Vector256.Create(
+                        Vector128.Shuffle(first, Vector128.Create((byte)0, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80, 6, 0x80, 0x80, 0x80, 9, 0x80, 0x80, 0x80)),
+                        Vector128.Shuffle(second, Vector128.Create((byte)0, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80, 6, 0x80, 0x80, 0x80, 9, 0x80, 0x80, 0x80))).AsInt32();
+                    var green = Vector256.Create(
+                        Vector128.Shuffle(first, Vector128.Create((byte)1, 0x80, 0x80, 0x80, 4, 0x80, 0x80, 0x80, 7, 0x80, 0x80, 0x80, 10, 0x80, 0x80, 0x80)),
+                        Vector128.Shuffle(second, Vector128.Create((byte)1, 0x80, 0x80, 0x80, 4, 0x80, 0x80, 0x80, 7, 0x80, 0x80, 0x80, 10, 0x80, 0x80, 0x80))).AsInt32();
+                    var blue = Vector256.Create(
+                        Vector128.Shuffle(first, Vector128.Create((byte)2, 0x80, 0x80, 0x80, 5, 0x80, 0x80, 0x80, 8, 0x80, 0x80, 0x80, 11, 0x80, 0x80, 0x80)),
+                        Vector128.Shuffle(second, Vector128.Create((byte)2, 0x80, 0x80, 0x80, 5, 0x80, 0x80, 0x80, 8, 0x80, 0x80, 0x80, 11, 0x80, 0x80, 0x80))).AsInt32();
+
+                    var luma = (red * 19595 + green * 38470 + blue * 7471 + Vector256.Create(half)) >> 16;
+                    var blueDifference = (red * -11059 + green * -21709 + (blue << 15) + Vector256.Create(chromaOffset)) >> 16;
+                    var redDifference = ((red << 15) + green * -27439 + blue * -5329 + Vector256.Create(chromaOffset)) >> 16;
+
+                    var packed = (luma | blueDifference << 8 | redDifference << 16).AsByte();
+                    var low = Vector128.Shuffle(packed.GetLower(), Vector128.Create((byte)0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 0x80, 0x80, 0x80, 0x80)).AsUInt32();
+                    var high = Vector128.Shuffle(packed.GetUpper(), Vector128.Create((byte)0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 0x80, 0x80, 0x80, 0x80)).AsUInt32();
+                    BinaryPrimitives.WriteUInt64LittleEndian(y.Slice(x, 8), low.GetElement(0) | (ulong)high.GetElement(0) << 32);
+                    BinaryPrimitives.WriteUInt64LittleEndian(cb.Slice(x, 8), low.GetElement(1) | (ulong)high.GetElement(1) << 32);
+                    BinaryPrimitives.WriteUInt64LittleEndian(cr.Slice(x, 8), low.GetElement(2) | (ulong)high.GetElement(2) << 32);
+                }
+            }
+
             // Each sample of four pixels in a 32-bit lane. The load takes 16 bytes for the 12 used.
             for (; 3 * x + 16 <= rgb.Length; x += 4)
             {
