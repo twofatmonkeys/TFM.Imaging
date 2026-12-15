@@ -294,7 +294,7 @@ internal static class JpegEncoder
                         if (single)
                             pixels.Slice(y * stride, width).CopyTo(row);
                         else
-                            RgbToYcc(pixels.Slice(y * stride, width * 3), row[..width], full.Slice(planeSize + r * groupWidth, width), full.Slice(2 * planeSize + r * groupWidth, width));
+                            RgbToYcc(pixels.Slice(y * stride, width * 3), row[..width], full.Slice(planeSize + r * groupWidth, width), full.Slice(2 * planeSize + r * groupWidth, width), vectorised);
                     }
 
                     row[width..].Fill(row[width - 1]);
@@ -303,8 +303,8 @@ internal static class JpegEncoder
 
             if (subsample)
             {
-                Downsample(full.Slice(planeSize, planeSize), groupWidth, halved[..(planeSize / 4)]);
-                Downsample(full.Slice(2 * planeSize, planeSize), groupWidth, halved[(planeSize / 4)..]);
+                Downsample(full.Slice(planeSize, planeSize), groupWidth, halved[..(planeSize / 4)], vectorised);
+                Downsample(full.Slice(2 * planeSize, planeSize), groupWidth, halved[(planeSize / 4)..], vectorised);
             }
 
             for (int mx = 0; mx < mcusAcross; mx++)
@@ -354,13 +354,38 @@ internal static class JpegEncoder
     /// jccolor.c, rgb_ycc_convert, a row at a time, in its 16-bit fixed point: FIX(0.29900),
     /// FIX(0.58700) and FIX(0.11400) for Y, FIX(0.16874), FIX(0.33126) and FIX(0.5) for Cb,
     /// FIX(0.5), FIX(0.41869) and FIX(0.08131) for Cr. Y rounds to nearest; Cb and Cr add 128 and
-    /// round with a half less one, as libjpeg does.
+    /// round with a half less one, as libjpeg does. <paramref name="vectorised"/> converts four
+    /// pixels a step where the row is long enough.
     /// </summary>
-    private static void RgbToYcc(ReadOnlySpan<byte> rgb, Span<byte> y, Span<byte> cb, Span<byte> cr)
+    internal static void RgbToYcc(ReadOnlySpan<byte> rgb, Span<byte> y, Span<byte> cb, Span<byte> cr, bool vectorised)
     {
         const int half = 1 << 15;
         const int chromaOffset = (128 << 16) + half - 1;
-        for (int x = 0; x < y.Length; x++)
+        int x = 0;
+        if (vectorised)
+        {
+            // Each sample of four pixels in a 32-bit lane. The load takes 16 bytes for the 12 used.
+            for (; 3 * x + 16 <= rgb.Length; x += 4)
+            {
+                var pixels = Vector128.Create<byte>(rgb.Slice(3 * x, 16));
+                var red = Vector128.Shuffle(pixels, Vector128.Create((byte)0, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80, 6, 0x80, 0x80, 0x80, 9, 0x80, 0x80, 0x80)).AsInt32();
+                var green = Vector128.Shuffle(pixels, Vector128.Create((byte)1, 0x80, 0x80, 0x80, 4, 0x80, 0x80, 0x80, 7, 0x80, 0x80, 0x80, 10, 0x80, 0x80, 0x80)).AsInt32();
+                var blue = Vector128.Shuffle(pixels, Vector128.Create((byte)2, 0x80, 0x80, 0x80, 5, 0x80, 0x80, 0x80, 8, 0x80, 0x80, 0x80, 11, 0x80, 0x80, 0x80)).AsInt32();
+
+                var luma = (red * 19595 + green * 38470 + blue * 7471 + Vector128.Create(half)) >> 16;
+                var blueDifference = (red * -11059 + green * -21709 + (blue << 15) + Vector128.Create(chromaOffset)) >> 16;
+                var redDifference = ((red << 15) + green * -27439 + blue * -5329 + Vector128.Create(chromaOffset)) >> 16;
+
+                // Every result is one byte of its lane: gather the four of each plane into a word.
+                var planes = Vector128.Shuffle((luma | blueDifference << 8 | redDifference << 16).AsByte(),
+                    Vector128.Create((byte)0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 0x80, 0x80, 0x80, 0x80)).AsUInt32();
+                BinaryPrimitives.WriteUInt32LittleEndian(y.Slice(x, 4), planes.GetElement(0));
+                BinaryPrimitives.WriteUInt32LittleEndian(cb.Slice(x, 4), planes.GetElement(1));
+                BinaryPrimitives.WriteUInt32LittleEndian(cr.Slice(x, 4), planes.GetElement(2));
+            }
+        }
+
+        for (; x < y.Length; x++)
         {
             int red = rgb[3 * x], green = rgb[3 * x + 1], blue = rgb[3 * x + 2];
             y[x] = (byte)((19595 * red + 38470 * green + 7471 * blue + half) >> 16);
@@ -371,9 +396,11 @@ internal static class JpegEncoder
 
     /// <summary>
     /// jcsample.c, h2v2_downsample: each 2x2 group is averaged with a rounding bias that
-    /// alternates 1, 2 along the row.
+    /// alternates 1, 2 along the row. <paramref name="full"/> holds rows of
+    /// <paramref name="width"/> samples, <paramref name="halved"/> takes half as many rows of
+    /// half the width. <paramref name="vectorised"/> averages eight groups a step.
     /// </summary>
-    private static void Downsample(ReadOnlySpan<byte> full, int width, Span<byte> halved)
+    internal static void Downsample(ReadOnlySpan<byte> full, int width, Span<byte> halved, bool vectorised)
     {
         int halfWidth = width / 2;
         for (int y = 0; y < halved.Length / halfWidth; y++)
@@ -381,12 +408,23 @@ internal static class JpegEncoder
             var top = full.Slice(2 * y * width, width);
             var bottom = full.Slice((2 * y + 1) * width, width);
             var to = halved.Slice(y * halfWidth, halfWidth);
-            int bias = 1;
-            for (int x = 0; x < to.Length; x++)
+            int x = 0;
+            if (vectorised)
             {
-                to[x] = (byte)((top[2 * x] + top[2 * x + 1] + bottom[2 * x] + bottom[2 * x + 1] + bias) >> 2);
-                bias ^= 3;
+                for (; x + 8 <= to.Length; x += 8)
+                {
+                    // As 16-bit lanes, each pair of samples is a low and a high byte.
+                    var above = Vector128.Create<byte>(top.Slice(2 * x, 16)).AsUInt16();
+                    var below = Vector128.Create<byte>(bottom.Slice(2 * x, 16)).AsUInt16();
+                    var low = Vector128.Create((ushort)0xFF);
+                    var sum = (above & low) + (above >> 8) + (below & low) + (below >> 8) + Vector128.Create((ushort)1, 2, 1, 2, 1, 2, 1, 2);
+                    var average = sum >> 2;
+                    BinaryPrimitives.WriteUInt64LittleEndian(to.Slice(x, 8), Vector128.Narrow(average, average).AsUInt64().ToScalar());
+                }
             }
+
+            for (; x < to.Length; x++)
+                to[x] = (byte)((top[2 * x] + top[2 * x + 1] + bottom[2 * x] + bottom[2 * x + 1] + 1 + (x & 1)) >> 2);
         }
     }
 
