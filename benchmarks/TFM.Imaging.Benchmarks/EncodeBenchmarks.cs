@@ -39,7 +39,8 @@ public class EncodeBenchmarks
         "Png" => ImageEncoder.EncodePng(_tfmSource).Length,
         // Quality 75 as SkiaBaseline.EncodeWebPLossless asks libwebp for.
         "WebP lossless" => ImageEncoder.EncodeWebP(_tfmSource, new WebPEncodeOptions { Lossless = true, Quality = 75 }).Length,
-        _ => -1,
+        "WebP q80" => ImageEncoder.EncodeWebP(_tfmSource, new WebPEncodeOptions { Quality = 80 }).Length,
+        _ => throw new ArgumentOutOfRangeException(nameof(Format), Format, "Unknown format case."),
     };
 
     [Benchmark(Baseline = true)]

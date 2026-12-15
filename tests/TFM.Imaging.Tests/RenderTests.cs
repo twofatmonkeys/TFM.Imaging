@@ -110,6 +110,19 @@ public class RenderTests
     }
 
     [Fact]
+    public void Render_ToWebP_KeepsAlpha()
+    {
+        var bytes = Fixtures.Load("resize", "source_rgba_64x48.png");
+
+        var rendered = ImageRenderer.Render(bytes, new RenderOptions { Format = ImageFormat.WebP, Quality = 75, Resize = new ResizeOptions { Width = 32 } });
+
+        Assert.Equal(ImageFormat.WebP, ImageDecoder.DetectFormat(rendered.Bytes));
+        using var decoded = ImageDecoder.DecodePixels(rendered.Bytes);
+        Assert.Equal(PixelLayout.Rgba8, decoded.Layout);
+        Assert.Equal((32, 24), (decoded.Width, decoded.Height));
+    }
+
+    [Fact]
     public void Render_Failures()
     {
         var bytes = Fixtures.Load("orientation", "orientation1.png");

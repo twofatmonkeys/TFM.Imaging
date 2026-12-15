@@ -42,14 +42,15 @@ public class ThumbnailBenchmarks
         _ => throw new ArgumentOutOfRangeException(nameof(Case), Case, "Unknown case."),
     };
 
-    /// <summary>The same work through <see cref="ImageRenderer"/>; -1 for a format TFM.Imaging does not encode yet.</summary>
+    /// <summary>The same work through <see cref="ImageRenderer"/>.</summary>
     [Benchmark]
     public long TfmImaging() => Case switch
     {
         Thumbnail => Render(400, ImageFormat.Jpeg, 85),
         PhoneThumbnail => Render(600, ImageFormat.Jpeg, 85),
+        Rendition => Render(1280, ImageFormat.WebP, 75),
         Flatten => ImageRenderer.Render(_data, new RenderOptions { Quality = 80 }).Bytes.Length,
-        _ => -1,
+        _ => throw new ArgumentOutOfRangeException(nameof(Case), Case, "Unknown case."),
     };
 
     private long Render(int box, ImageFormat format, int quality) =>

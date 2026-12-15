@@ -28,7 +28,7 @@ package. Do not split processing into a separate package.
 | Encode JPEG and PNG (`ImageEncoder`) | Shipped |
 | One-call decode, resize, orient, flatten, encode (`ImageRenderer`) | Shipped |
 | Encode WebP lossless (`ImageEncoder.EncodeWebP`, `Lossless = true`) | Shipped |
-| Encode WebP lossy | Planned |
+| Encode WebP lossy, with lossless alpha | Shipped |
 
 Update the status column, the architecture notes below, `README.md` and the csproj description in
 the same commit that ships a capability. Until then the README describes only what is shipped.
@@ -88,8 +88,16 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   (low effort, the no-cache candidate, several predictor tile sizes, palette plus predictor) are
   left out. `Vp8LEncoder.EncodeAlphaStream` codes an alpha plane as the headerless stream of an
   `ALPH` chunk (alpha in green, quality 32 as libwebp gives alpha at method 4) for the lossy
-  encoder. `Quality` is libwebp's lossless effort; lossy (`Lossless = false`, and
-  `Encode(..., WebP, ...)`) is `Unsupported` until the VP8 encoder lands.
+  encoder. `Quality` is libwebp's lossless effort.
+- Lossy WebP (the default of `EncodeWebP`, and `Encode(..., WebP, ...)`): `WebP/Lossy/Vp8Encoder*.cs`
+  and `Vp8BitWriter.cs` port libwebp 1.6.0's VP8 encoder at method 4 (RGB to YUV import, segment
+  analysis, intra 16/4/chroma mode decision with basic RD, filter level, token probabilities; no
+  trellis, no multi-pass, no sharp YUV), reusing the decoder's tables and DSP for reconstruction.
+  Its frames equal libwebp's byte for byte on every case tried, but one step
+  (`VP8SetSegmentParams`) uses `Math.Pow`, so `Vp8EncoderTests` hold it to libwebp's size (+15%)
+  and PSNR (-0.5 dB) rather than to a hash. `WebPEncoder` writes an opaque image in the simple
+  format (`VP8 `) and one with transparency as VP8X + `ALPH` (filter none, VP8L-compressed by
+  `EncodeAlphaStream`, or raw when that is smaller) + `VP8 `.
 - `ImageRenderer.Render`: `Identify`, box turned into stored axes when the orientation swaps them,
   `TargetSize` from `ResampledSize` so JPEG decodes reduced, Max and Exact sized from the full-size
   header (so a reduced decode cannot shift the size by a pixel), resize, `Orient` on the small

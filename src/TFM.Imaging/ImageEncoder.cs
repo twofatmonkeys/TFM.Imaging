@@ -76,7 +76,7 @@ public sealed record WebPEncodeOptions
 
     /// <summary>
     /// Whether to encode losslessly (VP8L): the pixels, alpha included, come back exactly.
-    /// Defaults to <see langword="false"/>; lossy WebP is not available yet, so set this.
+    /// Defaults to <see langword="false"/>: lossy (VP8), with any alpha kept losslessly.
     /// </summary>
     public bool Lossless { get; init; }
 
@@ -150,13 +150,13 @@ public static class ImageEncoder
     /// Encodes in a format chosen at run time, with defaults apart from <paramref name="quality"/>
     /// (1 to 100), which lossy formats use and PNG ignores. WebP is lossy WebP.
     /// </summary>
-    /// <exception cref="ImagingException"><see cref="ImagingErrorKind.Unsupported"/> for a format this library does not encode, which for now includes lossy WebP.</exception>
+    /// <exception cref="ImagingException"><see cref="ImagingErrorKind.Unsupported"/> for a format this library does not encode.</exception>
     public static byte[] Encode(PixelImage image, ImageFormat format, int quality) => format switch
     {
         ImageFormat.Jpeg => EncodeJpeg(image, new JpegEncodeOptions { Quality = quality }),
         ImageFormat.Png => EncodePng(image),
         ImageFormat.WebP => EncodeWebP(image, new WebPEncodeOptions { Quality = quality }),
-        _ => throw ImagingException.Unsupported(format, $"{format} encoding is not available; JPEG, PNG and lossless WebP are.")
+        _ => throw ImagingException.Unsupported(format, $"{format} encoding is not available; JPEG, PNG and WebP are.")
     };
 
     private static void Check(PixelImage image, Stream destination)

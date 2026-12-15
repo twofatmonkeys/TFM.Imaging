@@ -1,7 +1,7 @@
 # TFM.Imaging
 
 Pure managed image decoding, resizing and encoding for .NET: reads JPEG, PNG, GIF, TIFF, WebP, BMP
-and ICO, with EXIF and orientation; writes JPEG, PNG and lossless WebP. Built for PDF output, server-side image
+and ICO, with EXIF and orientation; writes JPEG, PNG and WebP. Built for PDF output, server-side image
 pipelines and Blazor WebAssembly. No package dependencies, no native code, no `unsafe`.
 
 ```csharp
@@ -94,7 +94,8 @@ as in Pillow and SkiaSharp.
 ```csharp
 byte[] jpeg = ImageEncoder.EncodeJpeg(pixels, new JpegEncodeOptions { Quality = 85 });
 byte[] png = ImageEncoder.EncodePng(pixels);
-byte[] webp = ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Lossless = true });
+byte[] webp = ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Quality = 80 });          // lossy
+byte[] exact = ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Lossless = true });     // lossless
 ImageEncoder.EncodeJpeg(pixels, stream);                       // or straight to a stream
 byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen at run time
 ```
@@ -104,7 +105,7 @@ byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen
 | JPEG | Baseline, JFIF, standard tables. `Quality` 1 to 100 (default 85) on the IJG scale libjpeg, Pillow and SkiaSharp use; `Subsampling` 4:2:0 (default) or 4:4:4; one component for grey. Transparency is flattened onto `Background` (default white). The file is byte for byte what libjpeg-turbo writes at the same settings. |
 | PNG | 8-bit grey, RGB or RGBA as the image holds it, each row with its best filter, deflated at `Compression` Fastest, Balanced (default) or Smallest. Lossless. |
 | WebP lossless | `Lossless = true`: VP8L in the simple format, alpha when any pixel uses it, every pixel kept exactly (the colour of transparent pixels too). `Quality` 1 to 100 (default 80) trades time for size as in libwebp. The file is byte for byte what libwebp 1.6.0 writes at the same quality, method 4 (its default effort) and `exact` set. |
-| WebP lossy | Not available yet: `EncodeWebP` without `Lossless`, and `Encode(..., ImageFormat.WebP, ...)`, are `Unsupported`. |
+| WebP lossy | The default. VP8 as libwebp 1.6.0 writes it at the same quality and method 4 (its default effort): on every case tested, byte for byte its frame. An image with transparency gets its alpha plane in an ALPH chunk, kept exactly (compressed losslessly, or raw when that is smaller). `Quality` 1 to 100, default 80. |
 
 No encoder writes metadata: no EXIF, GPS, XMP or colour profile, so nothing about where or with what
 a photo was taken carries over. A JPEG side over 65,535 pixels, or a WebP side over 16,383, is
@@ -116,7 +117,7 @@ a photo was taken carries over. A JPEG side over 65,535 pixels, or a WebP side o
 RenderedImage result = ImageRenderer.Render(upload, new RenderOptions
 {
     Resize = new ResizeOptions { Width = 1280, Height = 1280 },   // the box, as the viewer sees the image
-    Format = ImageFormat.Jpeg,                                    // or Png
+    Format = ImageFormat.Jpeg,                                    // or Png, or WebP (lossy, alpha kept)
     Quality = 80,
     Background = RgbColour.White,                                 // what transparency becomes in JPEG
     Decode = new ImageDecodeOptions { MaxPixels = 50_000_000 },
@@ -255,7 +256,7 @@ Reduced-size decoding (`TargetSize`) does a fraction of the work. Figures in
 
 ## Licence
 
-MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder and the lossless WebP encoder port parts of libwebp (BSD 3-Clause). The JPEG
+MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder and encoders port parts of libwebp (BSD 3-Clause). The JPEG
 decoder and encoder port algorithms from libjpeg as libjpeg-turbo distributes it: this software is based in
 part on the work of the Independent JPEG Group. The resampler follows Pillow's (MIT-CMU). The
 licences, and libwebp's patent grant, are in

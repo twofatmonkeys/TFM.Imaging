@@ -5,9 +5,11 @@ using TFM.Imaging.WebP.Lossless;
 namespace TFM.Imaging.Tests;
 
 /// <summary>
-/// Lossless WebP encoding: exact round trip of every lossless fixture, file size against Pillow's
-/// (libwebp's) method 4 output from generate_webp_lossless_refs.py, the container, the limits, the
-/// options, and the headerless alpha stream the lossy encoder will use for ALPH chunks.
+/// WebP encoding through the public API. Lossless: exact round trip of every lossless fixture,
+/// file size against Pillow's (libwebp's) method 4 output from generate_webp_lossless_refs.py, the
+/// container, the limits, the options, and the headerless alpha stream used for ALPH chunks.
+/// Lossy: the container around the VP8 frame (whose own tests are Vp8EncoderTests), and alpha
+/// carried losslessly in an ALPH chunk.
 /// </summary>
 public class WebPEncodeTests
 {
@@ -301,12 +303,86 @@ public class WebPEncodeTests
     }
 
     [Fact]
-    public void Lossy_IsNotAvailableYet()
+    public void Lossy_Opaque_IsTheSimpleFormatAroundTheVp8Frame()
     {
-        using var image = new PixelImage(4, 4, PixelLayout.Rgb8);
+        using var image = ImageDecoder.DecodePixels(Fixtures.Load("resize", "source_rgb_64x48.png"));
 
-        Assert.Equal(ImagingErrorKind.Unsupported, Assert.Throws<ImagingException>(() => ImageEncoder.EncodeWebP(image)).Kind);
-        Assert.Equal(ImagingErrorKind.Unsupported, Assert.Throws<ImagingException>(() => ImageEncoder.Encode(image, ImageFormat.WebP, 80)).Kind);
+        var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 75 });
+
+        var frame = TFM.Imaging.WebP.Lossy.Vp8Encoder.Encode(image.Pixels.Span, image.Width, image.Height, 75);
+        Assert.Equal("VP8 ", System.Text.Encoding.ASCII.GetString(file, 12, 4));
+        Assert.Equal(frame.Length, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(16)));
+        Assert.True(file.AsSpan(20, frame.Length).SequenceEqual(frame));
+        Assert.Equal(file.Length - 8, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(4)));
+        Assert.Equal(file, ImageEncoder.Encode(image, ImageFormat.WebP, 75));
+
+        using var decoded = ImageDecoder.DecodePixels(file);
+        Assert.Equal(PixelLayout.Rgb8, decoded.Layout);
+        Assert.Equal((64, 48), (decoded.Width, decoded.Height));
+        EncodeTests.Dump("webp_lossy_rgb_64x48.webp", file, decoded);
+    }
+
+    [Theory]
+    [InlineData(PixelLayout.Grey8)]
+    [InlineData(PixelLayout.Rgba8)]
+    public void Lossy_OpaqueLayouts_DecodeToTheSameSize(PixelLayout layout)
+    {
+        using var source = ImageDecoder.DecodePixels(Fixtures.Load("resize", "source_rgb_64x48.png"));
+        using var image = source.ConvertTo(layout);
+
+        var file = ImageEncoder.EncodeWebP(image);
+
+        Assert.Equal("VP8 ", System.Text.Encoding.ASCII.GetString(file, 12, 4));
+        using var decoded = ImageDecoder.DecodePixels(file);
+        Assert.Equal((64, 48), (decoded.Width, decoded.Height));
+        Assert.Equal(PixelLayout.Rgb8, decoded.Layout);
+    }
+
+    [Fact]
+    public void Lossy_WithAlpha_KeepsTheAlphaExactly()
+    {
+        using var image = ImageDecoder.DecodePixels(Fixtures.Load("resize", "source_rgba_64x48.png"));
+        Assert.Equal(PixelLayout.Rgba8, image.Layout);
+
+        var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 80 });
+
+        Assert.Equal(["VP8X", "ALPH", "VP8 "], ChunkTags(file));
+        Assert.Equal(0x10, file[20]);
+        using var decoded = ImageDecoder.DecodePixels(file);
+        Assert.Equal(PixelLayout.Rgba8, decoded.Layout);
+        var expected = image.Pixels.Span;
+        var actual = decoded.Pixels.Span;
+        for (int i = 3; i < expected.Length; i += 4)
+            Assert.Equal(expected[i], actual[i]);
+        EncodeTests.Dump("webp_lossy_rgba_64x48.webp", file, decoded);
+    }
+
+    [Fact]
+    public void Lossy_NoisyAlpha_FallsBackToRawWhenThatIsSmaller()
+    {
+        using var image = new PixelImage(32, 32, PixelLayout.Rgba8);
+        new Random(3).NextBytes(image.Pixels.Span);
+
+        var file = ImageEncoder.EncodeWebP(image);
+
+        Assert.Equal(["VP8X", "ALPH", "VP8 "], ChunkTags(file));
+        using var decoded = ImageDecoder.DecodePixels(file);
+        for (int i = 3; i < image.Pixels.Length; i += 4)
+            Assert.Equal(image.Pixels.Span[i], decoded.Pixels.Span[i]);
+        EncodeTests.Dump("webp_lossy_noise_alpha_32x32.webp", file, decoded);
+    }
+
+    private static string[] ChunkTags(byte[] file)
+    {
+        var tags = new List<string>();
+        for (int pos = 12; pos + 8 <= file.Length;)
+        {
+            int size = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(pos + 4));
+            tags.Add(System.Text.Encoding.ASCII.GetString(file, pos, 4));
+            pos += 8 + size + (size & 1);
+        }
+
+        return [.. tags];
     }
 
     [Theory]

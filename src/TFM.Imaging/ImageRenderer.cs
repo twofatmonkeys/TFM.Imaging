@@ -11,7 +11,7 @@ public sealed record RenderOptions
     /// </summary>
     public ResizeOptions? Resize { get; init; }
 
-    /// <summary>The output format: <see cref="ImageFormat.Jpeg"/> (the default) or <see cref="ImageFormat.Png"/>.</summary>
+    /// <summary>The output format: <see cref="ImageFormat.Jpeg"/> (the default), <see cref="ImageFormat.Png"/> or <see cref="ImageFormat.WebP"/> (lossy, keeping any alpha).</summary>
     public ImageFormat Format { get; init; } = ImageFormat.Jpeg;
 
     /// <summary>1 to 100, for lossy formats. Defaults to 85.</summary>
@@ -50,8 +50,8 @@ public static class ImageRenderer
         ArgumentNullException.ThrowIfNull(options.Decode);
         if (options.Quality is < 1 or > 100)
             throw new ArgumentOutOfRangeException(nameof(options), options.Quality, "Quality is 1 to 100.");
-        if (options.Format is not (ImageFormat.Jpeg or ImageFormat.Png))
-            throw ImagingException.Unsupported(options.Format, $"{options.Format} encoding is not available; JPEG and PNG are.");
+        if (options.Format is not (ImageFormat.Jpeg or ImageFormat.Png or ImageFormat.WebP))
+            throw ImagingException.Unsupported(options.Format, $"{options.Format} encoding is not available; JPEG, PNG and WebP are.");
         options.Resize?.Validate();
 
         var info = ImageDecoder.Identify(source);
@@ -89,9 +89,12 @@ public static class ImageRenderer
             }
 
             using var upright = (resized ?? decoded).Orient();
-            var bytes = options.Format == ImageFormat.Jpeg
-                ? ImageEncoder.EncodeJpeg(upright, new JpegEncodeOptions { Quality = options.Quality, Background = options.Background })
-                : ImageEncoder.EncodePng(upright);
+            var bytes = options.Format switch
+            {
+                ImageFormat.Jpeg => ImageEncoder.EncodeJpeg(upright, new JpegEncodeOptions { Quality = options.Quality, Background = options.Background }),
+                ImageFormat.WebP => ImageEncoder.EncodeWebP(upright, new WebPEncodeOptions { Quality = options.Quality }),
+                _ => ImageEncoder.EncodePng(upright)
+            };
             return new RenderedImage(bytes, upright.Width, upright.Height, options.Format);
         }
         finally
