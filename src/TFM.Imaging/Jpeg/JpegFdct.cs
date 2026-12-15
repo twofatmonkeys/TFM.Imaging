@@ -1,3 +1,5 @@
+using System.Runtime.Intrinsics;
+
 namespace TFM.Imaging.Jpeg;
 
 /// <summary>
@@ -8,6 +10,9 @@ namespace TFM.Imaging.Jpeg;
 /// </summary>
 internal static class JpegFdct
 {
+    /// <summary>The length of a quantiser table as <see cref="Divisors"/> writes it: three values per coefficient.</summary>
+    public const int DivisorsLength = 3 * 64;
+
     private const int ConstBits = 13;
     private const int Pass1Bits = 2;
 
@@ -30,13 +35,24 @@ internal static class JpegFdct
 
     /// <summary>
     /// Transforms the 8x8 block of samples at the start of <paramref name="samples"/>, whose rows
-    /// are <paramref name="stride"/> apart, into <paramref name="data"/> (natural order). The
-    /// samples are centred on 0 first (sample minus 128). The result is scaled up by 8, which the
-    /// quantiser's divisors (table value times 8) undo.
+    /// are <paramref name="stride"/> apart, and quantises it into <paramref name="output"/>
+    /// (natural order) with a table from <see cref="Divisors"/>. Returns which coefficients are
+    /// not zero: bit i for natural position i. <paramref name="work"/> is 64 values of scratch.
+    /// <paramref name="vectorised"/> runs the column pass and the quantiser four coefficients a
+    /// step; the result is the same either way.
     /// </summary>
-    public static void Forward(ReadOnlySpan<byte> samples, int stride, Span<int> data)
+    public static ulong ForwardQuantise(ReadOnlySpan<byte> samples, int stride, ReadOnlySpan<uint> divisors, Span<int> work, Span<short> output, bool vectorised)
     {
-        // Pass 1: rows. Results are scaled up by 2^Pass1Bits.
+        Rows(samples, stride, work);
+        return vectorised ? ColumnsQuantiseVector(work, divisors, output) : ColumnsQuantiseScalar(work, divisors, output);
+    }
+
+    /// <summary>
+    /// Pass 1 of jpeg_fdct_islow, over the rows. The samples are centred on 0 first (sample
+    /// minus 128); the results are scaled up by 2^Pass1Bits.
+    /// </summary>
+    private static void Rows(ReadOnlySpan<byte> samples, int stride, Span<int> data)
+    {
         for (int r = 0; r < 8; r++)
         {
             var s = samples.Slice(r * stride, 8);
@@ -56,14 +72,27 @@ internal static class JpegFdct
             d[2] = Descale(z1 + tmp13 * Fix0765366865, ConstBits - Pass1Bits);
             d[6] = Descale(z1 + tmp12 * -Fix1847759065, ConstBits - Pass1Bits);
 
-            Odd(tmp4, tmp5, tmp6, tmp7, out int o7, out int o5, out int o3, out int o1);
-            d[7] = Descale(o7, ConstBits - Pass1Bits);
-            d[5] = Descale(o5, ConstBits - Pass1Bits);
-            d[3] = Descale(o3, ConstBits - Pass1Bits);
-            d[1] = Descale(o1, ConstBits - Pass1Bits);
-        }
+            int z2 = tmp5 + tmp6, z3 = tmp4 + tmp6, z4 = tmp5 + tmp7;
+            z1 = tmp4 + tmp7;
+            int z5 = (z3 + z4) * Fix1175875602;
+            z1 *= -Fix0899976223;
+            z2 *= -Fix2562915447;
+            z3 = z3 * -Fix1961570560 + z5;
+            z4 = z4 * -Fix0390180644 + z5;
 
-        // Pass 2: columns. Removes the Pass1Bits scaling, leaving the result scaled by 8.
+            d[7] = Descale(tmp4 * Fix0298631336 + z1 + z3, ConstBits - Pass1Bits);
+            d[5] = Descale(tmp5 * Fix2053119869 + z2 + z4, ConstBits - Pass1Bits);
+            d[3] = Descale(tmp6 * Fix3072711026 + z2 + z3, ConstBits - Pass1Bits);
+            d[1] = Descale(tmp7 * Fix1501321110 + z1 + z4, ConstBits - Pass1Bits);
+        }
+    }
+
+    /// <summary>
+    /// Pass 2 of jpeg_fdct_islow, over the columns, which removes the Pass1Bits scaling and leaves
+    /// the result scaled up by 8, then the quantiser, whose divisors (table value times 8) undo that.
+    /// </summary>
+    private static ulong ColumnsQuantiseScalar(Span<int> data, ReadOnlySpan<uint> divisors, Span<short> output)
+    {
         for (int c = 0; c < 8; c++)
         {
             var d = data.Slice(c, 57);
@@ -81,98 +110,148 @@ internal static class JpegFdct
             d[16] = Descale(z1 + tmp13 * Fix0765366865, ConstBits + Pass1Bits);
             d[48] = Descale(z1 + tmp12 * -Fix1847759065, ConstBits + Pass1Bits);
 
-            Odd(tmp4, tmp5, tmp6, tmp7, out int o7, out int o5, out int o3, out int o1);
-            d[56] = Descale(o7, ConstBits + Pass1Bits);
-            d[40] = Descale(o5, ConstBits + Pass1Bits);
-            d[24] = Descale(o3, ConstBits + Pass1Bits);
-            d[8] = Descale(o1, ConstBits + Pass1Bits);
-        }
-    }
+            int z2 = tmp5 + tmp6, z3 = tmp4 + tmp6, z4 = tmp5 + tmp7;
+            z1 = tmp4 + tmp7;
+            int z5 = (z3 + z4) * Fix1175875602;
+            z1 *= -Fix0899976223;
+            z2 *= -Fix2562915447;
+            z3 = z3 * -Fix1961570560 + z5;
+            z4 = z4 * -Fix0390180644 + z5;
 
-    /// <summary>The odd part of jpeg_fdct_islow: outputs for positions 7, 5, 3 and 1.</summary>
-    private static void Odd(int tmp4, int tmp5, int tmp6, int tmp7, out int o7, out int o5, out int o3, out int o1)
-    {
-        int z1 = tmp4 + tmp7;
-        int z2 = tmp5 + tmp6;
-        int z3 = tmp4 + tmp6;
-        int z4 = tmp5 + tmp7;
-        int z5 = (z3 + z4) * Fix1175875602;
-
-        tmp4 *= Fix0298631336;
-        tmp5 *= Fix2053119869;
-        tmp6 *= Fix3072711026;
-        tmp7 *= Fix1501321110;
-        z1 *= -Fix0899976223;
-        z2 *= -Fix2562915447;
-        z3 *= -Fix1961570560;
-        z4 *= -Fix0390180644;
-
-        z3 += z5;
-        z4 += z5;
-
-        o7 = tmp4 + z1 + z3;
-        o5 = tmp5 + z2 + z4;
-        o3 = tmp6 + z2 + z3;
-        o1 = tmp7 + z1 + z4;
-    }
-
-    /// <summary>
-    /// One quantiser step for one table entry: a reciprocal, a rounding correction and the whole
-    /// shift (libjpeg-turbo's shift plus the 16 bits of the reciprocal).
-    /// </summary>
-    public readonly record struct Divisor(uint Reciprocal, uint Correction, int Shift);
-
-    /// <summary>
-    /// compute_reciprocal for 16-bit DCT elements: dividing by <paramref name="divisor"/> becomes
-    /// (x + correction) * reciprocal >> shift, rounding as libjpeg-turbo rounds.
-    /// </summary>
-    public static Divisor Reciprocal(int divisor)
-    {
-        if (divisor == 1)
-            return new Divisor(1, 0, 0);
-
-        int b = 31 - int.LeadingZeroCount(divisor);
-        int r = 16 + b;
-        uint fq = (uint)((1L << r) / divisor);
-        uint fr = (uint)((1L << r) % divisor);
-        uint c = (uint)divisor / 2;
-        if (fr == 0)
-        {
-            fq >>= 1;
-            r--;
-        }
-        else if (fr <= (uint)divisor / 2)
-        {
-            c++;
-        }
-        else
-        {
-            fq++;
+            d[56] = Descale(tmp4 * Fix0298631336 + z1 + z3, ConstBits + Pass1Bits);
+            d[40] = Descale(tmp5 * Fix2053119869 + z2 + z4, ConstBits + Pass1Bits);
+            d[24] = Descale(tmp6 * Fix3072711026 + z2 + z3, ConstBits + Pass1Bits);
+            d[8] = Descale(tmp7 * Fix1501321110 + z1 + z4, ConstBits + Pass1Bits);
         }
 
-        return new Divisor(fq & 0xFFFF, c & 0xFFFF, r);
-    }
-
-    /// <summary>
-    /// Quantises a transformed block (natural order) into <paramref name="output"/> in zigzag
-    /// order, with <paramref name="divisors"/> in zigzag order too. Returns which coefficients
-    /// are not zero: bit k for zigzag position k.
-    /// </summary>
-    public static ulong Quantise(ReadOnlySpan<int> data, ReadOnlySpan<Divisor> divisors, Span<short> output)
-    {
-        var natural = JpegDecoder.NaturalOrder;
+        var reciprocals = divisors[..64];
+        var corrections = divisors.Slice(64, 64);
+        var scales = divisors.Slice(128, 64);
+        var values = data[..64];
+        output = output[..64];
         ulong nonZero = 0;
-        for (int k = 0; k < 64; k++)
+        for (int i = 0; i < values.Length; i++)
         {
-            int value = data[natural[k]];
-            var d = divisors[k];
+            int value = values[i];
             int sign = value >> 31;
-            // The reciprocal and correction are 16-bit unsigned; the sum and product are 32-bit.
-            uint magnitude = (uint)((value ^ sign) - sign + (int)d.Correction) * d.Reciprocal >> d.Shift;
-            output[k] = (short)(((int)magnitude ^ sign) - sign);
-            nonZero |= (magnitude != 0 ? 1UL : 0UL) << k;
+            // The reciprocal and correction are 16-bit unsigned; each product fits 32 bits.
+            uint magnitude = (((uint)((value ^ sign) - sign) + corrections[i]) * reciprocals[i] >> 16) * scales[i] >> 16;
+            output[i] = (short)(((int)magnitude ^ sign) - sign);
+            nonZero |= (magnitude != 0 ? 1UL : 0UL) << i;
         }
 
         return nonZero;
+    }
+
+    /// <summary><see cref="ColumnsQuantiseScalar"/> with four columns in a vector.</summary>
+    private static ulong ColumnsQuantiseVector(Span<int> data, ReadOnlySpan<uint> divisors, Span<short> output)
+    {
+        for (int c = 0; c < 8; c += 4)
+        {
+            var d0 = Vector128.Create<int>(data.Slice(c, 4));
+            var d1 = Vector128.Create<int>(data.Slice(8 + c, 4));
+            var d2 = Vector128.Create<int>(data.Slice(16 + c, 4));
+            var d3 = Vector128.Create<int>(data.Slice(24 + c, 4));
+            var d4 = Vector128.Create<int>(data.Slice(32 + c, 4));
+            var d5 = Vector128.Create<int>(data.Slice(40 + c, 4));
+            var d6 = Vector128.Create<int>(data.Slice(48 + c, 4));
+            var d7 = Vector128.Create<int>(data.Slice(56 + c, 4));
+
+            var tmp0 = d0 + d7;
+            var tmp7 = d0 - d7;
+            var tmp1 = d1 + d6;
+            var tmp6 = d1 - d6;
+            var tmp2 = d2 + d5;
+            var tmp5 = d2 - d5;
+            var tmp3 = d3 + d4;
+            var tmp4 = d3 - d4;
+
+            var tmp10 = tmp0 + tmp3;
+            var tmp13 = tmp0 - tmp3;
+            var tmp11 = tmp1 + tmp2;
+            var tmp12 = tmp1 - tmp2;
+
+            // The rounding term of each descale, added once on the way.
+            var roundEven = Vector128.Create(1 << (Pass1Bits - 1));
+            var round = Vector128.Create(1 << (ConstBits + Pass1Bits - 1));
+            Quantise((tmp10 + tmp11 + roundEven) >> Pass1Bits, divisors, c, data);
+            Quantise((tmp10 - tmp11 + roundEven) >> Pass1Bits, divisors, 32 + c, data);
+            var z1 = (tmp12 + tmp13) * Fix0541196100 + round;
+            Quantise((z1 + tmp13 * Fix0765366865) >> (ConstBits + Pass1Bits), divisors, 16 + c, data);
+            Quantise((z1 + tmp12 * -Fix1847759065) >> (ConstBits + Pass1Bits), divisors, 48 + c, data);
+
+            var z2 = tmp5 + tmp6;
+            var z3 = tmp4 + tmp6;
+            var z4 = tmp5 + tmp7;
+            z1 = tmp4 + tmp7;
+            var z5 = (z3 + z4) * Fix1175875602 + round;
+            z1 *= -Fix0899976223;
+            z2 *= -Fix2562915447;
+            z3 = z3 * -Fix1961570560 + z5;
+            z4 = z4 * -Fix0390180644 + z5;
+
+            Quantise((tmp4 * Fix0298631336 + z1 + z3) >> (ConstBits + Pass1Bits), divisors, 56 + c, data);
+            Quantise((tmp5 * Fix2053119869 + z2 + z4) >> (ConstBits + Pass1Bits), divisors, 40 + c, data);
+            Quantise((tmp6 * Fix3072711026 + z2 + z3) >> (ConstBits + Pass1Bits), divisors, 24 + c, data);
+            Quantise((tmp7 * Fix1501321110 + z1 + z4) >> (ConstBits + Pass1Bits), divisors, 8 + c, data);
+        }
+
+        ulong nonZero = 0;
+        for (int r = 0; r < 8; r++)
+        {
+            var row = Vector128.Narrow(Vector128.Create<int>(data.Slice(r * 8, 4)), Vector128.Create<int>(data.Slice(r * 8 + 4, 4)));
+            row.CopyTo(output.Slice(r * 8, 8));
+            nonZero |= (ulong)(~Vector128.Equals(row, Vector128<short>.Zero).ExtractMostSignificantBits() & 0xFF) << (r * 8);
+        }
+
+        return nonZero;
+    }
+
+    /// <summary>Quantises the four coefficients from natural position <paramref name="at"/> and puts them back in <paramref name="data"/>.</summary>
+    private static void Quantise(Vector128<int> values, ReadOnlySpan<uint> divisors, int at, Span<int> data)
+    {
+        var sign = values >> 31;
+        var magnitude = ((values ^ sign) - sign).AsUInt32() + Vector128.Create<uint>(divisors.Slice(64 + at, 4));
+        magnitude = (magnitude * Vector128.Create<uint>(divisors.Slice(at, 4))) >> 16;
+        magnitude = (magnitude * Vector128.Create<uint>(divisors.Slice(128 + at, 4))) >> 16;
+        ((magnitude.AsInt32() ^ sign) - sign).CopyTo(data.Slice(at, 4));
+    }
+
+    /// <summary>
+    /// compute_reciprocal for 16-bit DCT elements, for each entry of a quantisation table
+    /// (natural order): dividing by a divisor (the table value times 8, the scaling the DCT
+    /// leaves) becomes ((x + correction) * reciprocal >> 16) * scale >> 16, rounding as
+    /// libjpeg-turbo rounds. <paramref name="divisors"/> takes the 64 reciprocals, then the 64
+    /// corrections, then the 64 scales. A scale is 2^16 over 2^shift for libjpeg-turbo's shift,
+    /// as its SIMD quantisers have it, so that no step shifts each coefficient by its own count.
+    /// </summary>
+    public static void Divisors(ReadOnlySpan<byte> table, Span<uint> divisors)
+    {
+        for (int i = 0; i < 64; i++)
+        {
+            int divisor = table[i] << 3;
+            int b = 31 - int.LeadingZeroCount(divisor);
+            int r = 16 + b;
+            uint fq = (uint)((1L << r) / divisor);
+            uint fr = (uint)((1L << r) % divisor);
+            uint c = (uint)divisor / 2;
+            if (fr == 0)
+            {
+                fq >>= 1;
+                r--;
+            }
+            else if (fr <= (uint)divisor / 2)
+            {
+                c++;
+            }
+            else
+            {
+                fq++;
+            }
+
+            divisors[i] = fq & 0xFFFF;
+            divisors[64 + i] = c & 0xFFFF;
+            divisors[128 + i] = 1u << (32 - r);
+        }
     }
 }

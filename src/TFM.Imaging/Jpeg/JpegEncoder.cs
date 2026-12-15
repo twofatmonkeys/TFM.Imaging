@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.Jpeg;
@@ -71,6 +72,13 @@ internal static class JpegEncoder
         0xF9, 0xFA
     ];
 
+    /// <summary>The zigzag position of each natural position: the inverse of <see cref="JpegDecoder.NaturalOrder"/>.</summary>
+    private static ReadOnlySpan<byte> ZigzagOrder =>
+    [
+        0, 1, 5, 6, 14, 15, 27, 28, 2, 4, 7, 13, 16, 26, 29, 42, 3, 8, 12, 17, 25, 30, 41, 43, 9, 11, 18, 24, 31, 40, 44, 53,
+        10, 19, 23, 32, 39, 45, 52, 54, 20, 22, 33, 38, 46, 51, 55, 60, 21, 34, 37, 47, 50, 56, 59, 61, 35, 36, 48, 49, 57, 58, 62, 63
+    ];
+
     // Code and length per symbol of each standard table, as HuffmanCodes packs them.
     private static readonly uint[] DcLuminanceCodes = HuffmanCodes(DcLuminanceBits, DcLuminanceValues);
     private static readonly uint[] DcChrominanceCodes = HuffmanCodes(DcChrominanceBits, DcChrominanceValues);
@@ -120,9 +128,9 @@ internal static class JpegEncoder
         {
             WriteHeaders(ref writer, components, width, height, luminance, chrominance, grey);
 
-            Span<JpegFdct.Divisor> divisors = stackalloc JpegFdct.Divisor[128];
-            Divisors(luminance, divisors[..64]);
-            Divisors(chrominance, divisors[64..]);
+            Span<uint> divisors = stackalloc uint[2 * JpegFdct.DivisorsLength];
+            JpegFdct.Divisors(luminance, divisors[..JpegFdct.DivisorsLength]);
+            JpegFdct.Divisors(chrominance, divisors[JpegFdct.DivisorsLength..]);
 
             EncodeScan(ref writer, source, components, maxH, maxV, divisors);
 
@@ -142,14 +150,6 @@ internal static class JpegEncoder
         int scale = quality < 50 ? 5000 / quality : 200 - quality * 2;
         for (int i = 0; i < 64; i++)
             table[i] = (byte)Math.Clamp((basic[i] * scale + 50) / 100, 1, 255);
-    }
-
-    /// <summary>The quantiser's divisors for a table (natural order), in zigzag order as <see cref="JpegFdct.Quantise"/> takes them.</summary>
-    private static void Divisors(ReadOnlySpan<byte> table, Span<JpegFdct.Divisor> divisors)
-    {
-        var natural = JpegDecoder.NaturalOrder;
-        for (int k = 0; k < 64; k++)
-            divisors[k] = JpegFdct.Reciprocal(table[natural[k]] << 3);
     }
 
     /// <summary>Per symbol, from canonical code counts: the code in the low 16 bits, its length above them.</summary>
@@ -251,7 +251,7 @@ internal static class JpegEncoder
     /// libjpeg's dummy blocks: no AC, and the DC of the block before them in the MCU (jccoefct.c).
     /// </summary>
     private static void EncodeScan(ref JpegWriter writer, PixelImage source, Component[] components, int maxH, int maxV,
-        ReadOnlySpan<JpegFdct.Divisor> divisors)
+        ReadOnlySpan<uint> divisors)
     {
         int width = source.Width, height = source.Height;
         bool single = components.Length == 1;
@@ -269,7 +269,8 @@ internal static class JpegEncoder
         var halved = buffer.Span[full.Length..];
 
         Span<int> work = stackalloc int[64];
-        Span<short> block = stackalloc short[64]; // zigzag order
+        Span<short> block = stackalloc short[64]; // natural order
+        bool vectorised = Vector128.IsHardwareAccelerated;
         var pixels = source.Span;
         int stride = source.Stride;
 
@@ -315,7 +316,7 @@ internal static class JpegEncoder
                     int lastColWidth = comp.WidthInBlocks % across == 0 ? across : comp.WidthInBlocks % across;
                     int lastRowHeight = comp.HeightInBlocks % down == 0 ? down : comp.HeightInBlocks % down;
                     int previousDc = 0;
-                    var table = divisors.Slice(comp.Table * 64, 64);
+                    var table = divisors.Slice(comp.Table * JpegFdct.DivisorsLength, JpegFdct.DivisorsLength);
                     uint[] dc = comp.Table == 0 ? DcLuminanceCodes : DcChrominanceCodes;
                     uint[] ac = comp.Table == 0 ? AcLuminanceCodes : AcChrominanceCodes;
                     bool half = subsample && c > 0;
@@ -332,8 +333,7 @@ internal static class JpegEncoder
                             if (realRow && h < realBlocks)
                             {
                                 int at = v * 8 * samplesWidth + (mx * across + h) * 8;
-                                JpegFdct.Forward(samples[at..], samplesWidth, work);
-                                nonZero = JpegFdct.Quantise(work, table, block);
+                                nonZero = JpegFdct.ForwardQuantise(samples[at..], samplesWidth, table, work, block, vectorised);
                             }
                             else
                             {
@@ -391,12 +391,20 @@ internal static class JpegEncoder
     }
 
     /// <summary>
-    /// jchuff.c, encode_one_block, over a block in zigzag order. Bit k of <paramref name="nonZero"/>
-    /// is set where coefficient k is not zero, so a run of zeros is one bit scan instead of a
-    /// test per coefficient. Each code goes out with its value bits in one write.
+    /// jchuff.c, encode_one_block, over a block in natural order. Bit i of <paramref name="nonZero"/>
+    /// is set where the coefficient at natural position i is not zero; put in zigzag order, the
+    /// mask makes a run of zeros one bit scan instead of a test per coefficient. Each code goes
+    /// out with its value bits in one write.
     /// </summary>
     private static void EncodeBlock(ref JpegWriter writer, ReadOnlySpan<short> block, ulong nonZero, Component component, uint[] dc, uint[] ac)
     {
+        var zigzag = ZigzagOrder;
+        var natural = JpegDecoder.NaturalOrder;
+        ulong coded = 0;
+        for (ulong bits = nonZero; bits != 0; bits &= bits - 1)
+            coded |= 1UL << zigzag[BitOperations.TrailingZeroCount(bits)];
+        nonZero = coded;
+
         int diff = block[0] - component.LastDc;
         component.LastDc = block[0];
         int size = Category(diff);
@@ -417,7 +425,7 @@ internal static class JpegEncoder
                 run -= 16;
             }
 
-            int value = block[k++];
+            int value = block[natural[k++]];
             size = Category(value);
             entry = ac[run << 4 | size];
             writer.WriteBits((entry & 0xFFFF) << size | (uint)(value + (value >> 31)) & ((1u << size) - 1), (int)(entry >> 16) + size);
