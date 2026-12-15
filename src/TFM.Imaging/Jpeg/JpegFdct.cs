@@ -24,33 +24,39 @@ internal static class JpegFdct
     private const int Fix2562915447 = 20995;
     private const int Fix3072711026 = 25172;
 
-    private static int Descale(long x, int n) => (int)((x + (1L << (n - 1))) >> n);
+    // jfdctint.c works in 32 bits (its JLONG is 32 bits wide in libjpeg-turbo's Windows builds):
+    // with 8-bit samples every result fits, and a sum that wraps on the way still ends right.
+    private static int Descale(int x, int n) => (x + (1 << (n - 1))) >> n;
 
     /// <summary>
-    /// Transforms an 8x8 block of samples already centred on 0 (sample minus 128), in place. The
-    /// result is scaled up by 8, which the quantiser's divisors (table value times 8) undo.
+    /// Transforms the 8x8 block of samples at the start of <paramref name="samples"/>, whose rows
+    /// are <paramref name="stride"/> apart, into <paramref name="data"/> (natural order). The
+    /// samples are centred on 0 first (sample minus 128). The result is scaled up by 8, which the
+    /// quantiser's divisors (table value times 8) undo.
     /// </summary>
-    public static void Forward(Span<int> data)
+    public static void Forward(ReadOnlySpan<byte> samples, int stride, Span<int> data)
     {
         // Pass 1: rows. Results are scaled up by 2^Pass1Bits.
-        for (int r = 0; r < 64; r += 8)
+        for (int r = 0; r < 8; r++)
         {
-            var d = data.Slice(r, 8);
-            long tmp0 = d[0] + d[7], tmp7 = d[0] - d[7];
-            long tmp1 = d[1] + d[6], tmp6 = d[1] - d[6];
-            long tmp2 = d[2] + d[5], tmp5 = d[2] - d[5];
-            long tmp3 = d[3] + d[4], tmp4 = d[3] - d[4];
+            var s = samples.Slice(r * stride, 8);
+            var d = data.Slice(r * 8, 8);
+            // The centring cancels in the differences and takes 256 off each sum.
+            int tmp0 = s[0] + s[7] - 256, tmp7 = s[0] - s[7];
+            int tmp1 = s[1] + s[6] - 256, tmp6 = s[1] - s[6];
+            int tmp2 = s[2] + s[5] - 256, tmp5 = s[2] - s[5];
+            int tmp3 = s[3] + s[4] - 256, tmp4 = s[3] - s[4];
 
-            long tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3;
-            long tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
+            int tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3;
+            int tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
 
-            d[0] = (int)((tmp10 + tmp11) << Pass1Bits);
-            d[4] = (int)((tmp10 - tmp11) << Pass1Bits);
-            long z1 = (tmp12 + tmp13) * Fix0541196100;
+            d[0] = (tmp10 + tmp11) << Pass1Bits;
+            d[4] = (tmp10 - tmp11) << Pass1Bits;
+            int z1 = (tmp12 + tmp13) * Fix0541196100;
             d[2] = Descale(z1 + tmp13 * Fix0765366865, ConstBits - Pass1Bits);
             d[6] = Descale(z1 + tmp12 * -Fix1847759065, ConstBits - Pass1Bits);
 
-            Odd(tmp4, tmp5, tmp6, tmp7, out long o7, out long o5, out long o3, out long o1);
+            Odd(tmp4, tmp5, tmp6, tmp7, out int o7, out int o5, out int o3, out int o1);
             d[7] = Descale(o7, ConstBits - Pass1Bits);
             d[5] = Descale(o5, ConstBits - Pass1Bits);
             d[3] = Descale(o3, ConstBits - Pass1Bits);
@@ -60,36 +66,37 @@ internal static class JpegFdct
         // Pass 2: columns. Removes the Pass1Bits scaling, leaving the result scaled by 8.
         for (int c = 0; c < 8; c++)
         {
-            long tmp0 = data[c] + data[56 + c], tmp7 = data[c] - data[56 + c];
-            long tmp1 = data[8 + c] + data[48 + c], tmp6 = data[8 + c] - data[48 + c];
-            long tmp2 = data[16 + c] + data[40 + c], tmp5 = data[16 + c] - data[40 + c];
-            long tmp3 = data[24 + c] + data[32 + c], tmp4 = data[24 + c] - data[32 + c];
+            var d = data.Slice(c, 57);
+            int tmp0 = d[0] + d[56], tmp7 = d[0] - d[56];
+            int tmp1 = d[8] + d[48], tmp6 = d[8] - d[48];
+            int tmp2 = d[16] + d[40], tmp5 = d[16] - d[40];
+            int tmp3 = d[24] + d[32], tmp4 = d[24] - d[32];
 
-            long tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3;
-            long tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
+            int tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3;
+            int tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
 
-            data[c] = Descale(tmp10 + tmp11, Pass1Bits);
-            data[32 + c] = Descale(tmp10 - tmp11, Pass1Bits);
-            long z1 = (tmp12 + tmp13) * Fix0541196100;
-            data[16 + c] = Descale(z1 + tmp13 * Fix0765366865, ConstBits + Pass1Bits);
-            data[48 + c] = Descale(z1 + tmp12 * -Fix1847759065, ConstBits + Pass1Bits);
+            d[0] = Descale(tmp10 + tmp11, Pass1Bits);
+            d[32] = Descale(tmp10 - tmp11, Pass1Bits);
+            int z1 = (tmp12 + tmp13) * Fix0541196100;
+            d[16] = Descale(z1 + tmp13 * Fix0765366865, ConstBits + Pass1Bits);
+            d[48] = Descale(z1 + tmp12 * -Fix1847759065, ConstBits + Pass1Bits);
 
-            Odd(tmp4, tmp5, tmp6, tmp7, out long o7, out long o5, out long o3, out long o1);
-            data[56 + c] = Descale(o7, ConstBits + Pass1Bits);
-            data[40 + c] = Descale(o5, ConstBits + Pass1Bits);
-            data[24 + c] = Descale(o3, ConstBits + Pass1Bits);
-            data[8 + c] = Descale(o1, ConstBits + Pass1Bits);
+            Odd(tmp4, tmp5, tmp6, tmp7, out int o7, out int o5, out int o3, out int o1);
+            d[56] = Descale(o7, ConstBits + Pass1Bits);
+            d[40] = Descale(o5, ConstBits + Pass1Bits);
+            d[24] = Descale(o3, ConstBits + Pass1Bits);
+            d[8] = Descale(o1, ConstBits + Pass1Bits);
         }
     }
 
     /// <summary>The odd part of jpeg_fdct_islow: outputs for positions 7, 5, 3 and 1.</summary>
-    private static void Odd(long tmp4, long tmp5, long tmp6, long tmp7, out long o7, out long o5, out long o3, out long o1)
+    private static void Odd(int tmp4, int tmp5, int tmp6, int tmp7, out int o7, out int o5, out int o3, out int o1)
     {
-        long z1 = tmp4 + tmp7;
-        long z2 = tmp5 + tmp6;
-        long z3 = tmp4 + tmp6;
-        long z4 = tmp5 + tmp7;
-        long z5 = (z3 + z4) * Fix1175875602;
+        int z1 = tmp4 + tmp7;
+        int z2 = tmp5 + tmp6;
+        int z3 = tmp4 + tmp6;
+        int z4 = tmp5 + tmp7;
+        int z5 = (z3 + z4) * Fix1175875602;
 
         tmp4 *= Fix0298631336;
         tmp5 *= Fix2053119869;

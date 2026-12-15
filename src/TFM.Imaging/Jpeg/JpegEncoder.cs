@@ -332,15 +332,7 @@ internal static class JpegEncoder
                             if (realRow && h < realBlocks)
                             {
                                 int at = v * 8 * samplesWidth + (mx * across + h) * 8;
-                                for (int y = 0; y < 8; y++)
-                                {
-                                    var row = samples.Slice(at + y * samplesWidth, 8);
-                                    var to = work.Slice(y * 8, 8);
-                                    for (int x = 0; x < 8; x++)
-                                        to[x] = row[x] - 128;
-                                }
-
-                                JpegFdct.Forward(work);
+                                JpegFdct.Forward(samples[at..], samplesWidth, work);
                                 nonZero = JpegFdct.Quantise(work, table, block);
                             }
                             else
