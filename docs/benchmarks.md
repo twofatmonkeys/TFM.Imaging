@@ -205,6 +205,21 @@ Raw: [benchmarks/results/decode-jpeg-first-cut.csv](../benchmarks/results/decode
 
 Default decoding (`AllowEncoded = true`) still hands JPEG back undecoded in about 0.3 µs.
 
+## Resize (first cut, untuned)
+
+`ResizeBenchmarks`, decoded RGB to fit a square box, mean ms. SkiaSharp: linear filtering with
+linear mipmaps. TFM.Imaging: the default filter (bicubic, widened with the reduction, so every
+source pixel is averaged). Raw: [benchmarks/results/resize-first-cut.csv](../benchmarks/results/resize-first-cut.csv).
+
+| Case | SkiaSharp | TFM.Imaging | vs SkiaSharp |
+|---|---:|---:|---:|
+| L/photo_rgb.png to 1600 | 470.4 | 164.6 | 0.35x |
+| L/photo_rgb.png to 400 | 38.0 | 132.7 | 3.50x |
+| M/photo_rgb.png to 160 | 6.2 | 12.8 | 2.07x |
+
+The large reduction is where the filters differ most in cost: Skia reads a precomputed mipmap
+level, TFM.Imaging convolves about 31 source pixels per output pixel on each axis.
+
 ## Reproduce
 
 ```powershell

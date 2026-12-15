@@ -1,0 +1,578 @@
+[
+  {
+    "file": "expected/grey_240x160_bicubic_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_grey_240x160.png",
+    "filter": "bicubic",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/grey_240x160_bicubic_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_grey_240x160.png",
+    "filter": "bicubic",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/grey_240x160_bilinear_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_grey_240x160.png",
+    "filter": "bilinear",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/grey_240x160_bilinear_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_grey_240x160.png",
+    "filter": "bilinear",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/grey_240x160_box_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_grey_240x160.png",
+    "filter": "box",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/grey_240x160_box_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_grey_240x160.png",
+    "filter": "box",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/grey_240x160_lanczos3_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_grey_240x160.png",
+    "filter": "lanczos3",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/grey_240x160_lanczos3_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_grey_240x160.png",
+    "filter": "lanczos3",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/grey_64x48_bicubic_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_grey_64x48.png",
+    "filter": "bicubic",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/grey_64x48_bicubic_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_grey_64x48.png",
+    "filter": "bicubic",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/grey_64x48_bicubic_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_grey_64x48.png",
+    "filter": "bicubic",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/grey_64x48_bilinear_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_grey_64x48.png",
+    "filter": "bilinear",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/grey_64x48_bilinear_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_grey_64x48.png",
+    "filter": "bilinear",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/grey_64x48_bilinear_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_grey_64x48.png",
+    "filter": "bilinear",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/grey_64x48_box_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_grey_64x48.png",
+    "filter": "box",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/grey_64x48_box_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_grey_64x48.png",
+    "filter": "box",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/grey_64x48_box_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_grey_64x48.png",
+    "filter": "box",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/grey_64x48_lanczos3_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_grey_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/grey_64x48_lanczos3_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_grey_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/grey_64x48_lanczos3_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_grey_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgb_240x160_bicubic_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgb_240x160.png",
+    "filter": "bicubic",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgb_240x160_bicubic_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgb_240x160.png",
+    "filter": "bicubic",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgb_240x160_bilinear_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgb_240x160.png",
+    "filter": "bilinear",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgb_240x160_bilinear_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgb_240x160.png",
+    "filter": "bilinear",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgb_240x160_box_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgb_240x160.png",
+    "filter": "box",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgb_240x160_box_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgb_240x160.png",
+    "filter": "box",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgb_240x160_lanczos3_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgb_240x160.png",
+    "filter": "lanczos3",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgb_240x160_lanczos3_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgb_240x160.png",
+    "filter": "lanczos3",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgb_64x48_bicubic_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgb_64x48.png",
+    "filter": "bicubic",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgb_64x48_bicubic_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgb_64x48.png",
+    "filter": "bicubic",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgb_64x48_bicubic_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgb_64x48.png",
+    "filter": "bicubic",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgb_64x48_bilinear_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgb_64x48.png",
+    "filter": "bilinear",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgb_64x48_bilinear_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgb_64x48.png",
+    "filter": "bilinear",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgb_64x48_bilinear_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgb_64x48.png",
+    "filter": "bilinear",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgb_64x48_box_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgb_64x48.png",
+    "filter": "box",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgb_64x48_box_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgb_64x48.png",
+    "filter": "box",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgb_64x48_box_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgb_64x48.png",
+    "filter": "box",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgb_64x48_lanczos3_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgb_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgb_64x48_lanczos3_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgb_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgb_64x48_lanczos3_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgb_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgba_240x160_bicubic_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgba_240x160.png",
+    "filter": "bicubic",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgba_240x160_bicubic_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgba_240x160.png",
+    "filter": "bicubic",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgba_240x160_bilinear_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgba_240x160.png",
+    "filter": "bilinear",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgba_240x160_bilinear_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgba_240x160.png",
+    "filter": "bilinear",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgba_240x160_box_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgba_240x160.png",
+    "filter": "box",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgba_240x160_box_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgba_240x160.png",
+    "filter": "box",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgba_240x160_lanczos3_0.013.png",
+    "outcome": "decoded",
+    "width": 3,
+    "height": 2,
+    "source": "source_rgba_240x160.png",
+    "filter": "lanczos3",
+    "ratio": 0.013
+  },
+  {
+    "file": "expected/rgba_240x160_lanczos3_0.1.png",
+    "outcome": "decoded",
+    "width": 24,
+    "height": 16,
+    "source": "source_rgba_240x160.png",
+    "filter": "lanczos3",
+    "ratio": 0.1
+  },
+  {
+    "file": "expected/rgba_64x48_bicubic_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgba_64x48.png",
+    "filter": "bicubic",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgba_64x48_bicubic_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgba_64x48.png",
+    "filter": "bicubic",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgba_64x48_bicubic_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgba_64x48.png",
+    "filter": "bicubic",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgba_64x48_bilinear_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgba_64x48.png",
+    "filter": "bilinear",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgba_64x48_bilinear_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgba_64x48.png",
+    "filter": "bilinear",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgba_64x48_bilinear_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgba_64x48.png",
+    "filter": "bilinear",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgba_64x48_box_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgba_64x48.png",
+    "filter": "box",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgba_64x48_box_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgba_64x48.png",
+    "filter": "box",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgba_64x48_box_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgba_64x48.png",
+    "filter": "box",
+    "ratio": 2.0
+  },
+  {
+    "file": "expected/rgba_64x48_lanczos3_0.5.png",
+    "outcome": "decoded",
+    "width": 32,
+    "height": 24,
+    "source": "source_rgba_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 0.5
+  },
+  {
+    "file": "expected/rgba_64x48_lanczos3_0.9.png",
+    "outcome": "decoded",
+    "width": 58,
+    "height": 43,
+    "source": "source_rgba_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 0.9
+  },
+  {
+    "file": "expected/rgba_64x48_lanczos3_2.0.png",
+    "outcome": "decoded",
+    "width": 128,
+    "height": 96,
+    "source": "source_rgba_64x48.png",
+    "filter": "lanczos3",
+    "ratio": 2.0
+  },
+  {
+    "file": "source_grey_240x160.png",
+    "outcome": "decoded",
+    "width": 240,
+    "height": 160
+  },
+  {
+    "file": "source_grey_64x48.png",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48
+  },
+  {
+    "file": "source_rgb_240x160.png",
+    "outcome": "decoded",
+    "width": 240,
+    "height": 160
+  },
+  {
+    "file": "source_rgb_64x48.png",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48
+  },
+  {
+    "file": "source_rgba_240x160.png",
+    "outcome": "decoded",
+    "width": 240,
+    "height": 160
+  },
+  {
+    "file": "source_rgba_64x48.png",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48
+  }
+]

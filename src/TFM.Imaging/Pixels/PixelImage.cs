@@ -142,6 +142,25 @@ public sealed class PixelImage : IDisposable
     }
 
     /// <summary>
+    /// Resizes as <paramref name="options"/> says: <see cref="FitMode.Exact"/>, <see cref="FitMode.Max"/>,
+    /// <see cref="FitMode.Crop"/> or <see cref="FitMode.Pad"/>. Sizes are rounded to the nearest
+    /// pixel, at least 1. The box is in stored pixels, so orient first to fit what the viewer sees.
+    /// </summary>
+    /// <remarks>
+    /// The filter's support widens with the reduction, so a large reduction averages every source
+    /// pixel rather than sampling a few: no aliasing, and no mipmaps needed. Alpha is premultiplied
+    /// for filtering. The arithmetic follows Pillow's <c>Image.resize</c>.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The box does not suit the fit (see <see cref="ResizeOptions"/>).</exception>
+    public PixelImage Resize(ResizeOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+        _ = Buffer;
+        return Resampler.Apply(this, options);
+    }
+
+    /// <summary>
     /// Copies a rectangle of the stored pixels. The rectangle is in stored coordinates and the
     /// result keeps <see cref="Orientation"/>, so orient first to crop what the viewer sees.
     /// </summary>

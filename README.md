@@ -58,8 +58,31 @@ looked up and CMYK is converted naively (255 minus ink plus black, not colour ma
 | `ConvertTo(layout, background)` | Removing alpha composites onto the background (white by default); colour to grey uses BT.601 weights. |
 | `Flatten(background)` | `ConvertTo(Rgb8, background)`. |
 | `Crop(x, y, width, height)` | In stored coordinates; orient first to crop what the viewer sees. |
+| `Resize(options)` | Below. |
 
 Every operation returns a new image and leaves the source for its owner to dispose.
+
+## Resizing
+
+```csharp
+using PixelImage thumb = upright.Resize(new ResizeOptions { Width = 400, Height = 400 });                       // fit inside, never enlarge
+using PixelImage tile = upright.Resize(new ResizeOptions { Width = 300, Height = 300, Fit = FitMode.Crop });    // fill, trim the overflow
+using PixelImage card = upright.Resize(new ResizeOptions { Width = 300, Height = 200, Fit = FitMode.Pad, Background = RgbColour.White });
+```
+
+| Fit | Result |
+|---|---|
+| `Max` (default) | Fits inside the box, keeping the aspect ratio. A width or height of 0 leaves that side unbounded. Never enlarges unless `AllowUpscale`. |
+| `Crop` | Covers the box and trims the overflow equally from both sides. Always the box size. |
+| `Pad` | Fits inside and centres the image on `Background`, or on transparency when that is null. Always the box size. |
+| `Exact` | Stretches to the box. |
+
+Sizes are rounded to the nearest pixel (ties to even) and are at least 1. Filters: `Auto`
+(bicubic when reducing, bilinear when enlarging), `Box`, `Bilinear`, `Bicubic`, `Lanczos3`. The
+filter widens with the reduction, so a large reduction averages every source pixel instead of
+sampling a few: no aliasing, no mipmaps. The arithmetic follows Pillow's `Image.resize`, within 1
+per sample. Alpha is premultiplied for filtering. Resampling is in encoded sRGB, not linear light,
+as in Pillow and SkiaSharp.
 
 ## Decoding at a smaller size
 
@@ -168,7 +191,9 @@ resolution. `ExifReader.Read` reads a raw EXIF block.
 
 Decoding to samples is faster than SixLabors.ImageSharp 3.1.12 on every PNG, GIF, TIFF, WebP and BMP
 file in the benchmark corpus. JPEG and other pass-through images take microseconds. Decoding JPEG
-samples at full size is currently 2 to 3.3 times slower than ImageSharp; it has not been tuned yet.
+samples at full size is currently 2 to 3.3 times slower than ImageSharp, and large reductions in
+`Resize` up to 3.5 times slower than SkiaSharp's (lower quality) mipmapped resize; neither has been
+tuned yet.
 Reduced-size decoding (`TargetSize`) does a fraction of the work. Figures in
 [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md); harness and corpus in
 [benchmarks/](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/benchmarks/README.md).
@@ -185,7 +210,8 @@ Reduced-size decoding (`TargetSize`) does a fraction of the work. Figures in
 
 MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder ports parts of libwebp (BSD 3-Clause). The JPEG
 decoder ports algorithms from libjpeg as libjpeg-turbo distributes it: this software is based in
-part on the work of the Independent JPEG Group. Both licences, and libwebp's patent grant, are in
+part on the work of the Independent JPEG Group. The resampler follows Pillow's (MIT-CMU). The
+licences, and libwebp's patent grant, are in
 [THIRD-PARTY-NOTICES.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/THIRD-PARTY-NOTICES.txt).
 
 Made by [Two Fat Monkeys](https://twofatmonkeys.com).

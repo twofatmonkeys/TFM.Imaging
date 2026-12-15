@@ -8,6 +8,7 @@ namespace TFM.Imaging.Benchmarks;
 public class ResizeBenchmarks
 {
     private SKBitmap _skiaSource = null!;
+    private PixelImage _tfmSource = null!;
     private int _box;
 
     /// <summary>"SIZE/name.ext to BOX".</summary>
@@ -20,17 +21,31 @@ public class ResizeBenchmarks
     public void Setup()
     {
         string[] parts = Case.Split(" to ");
-        _skiaSource = SkiaBaseline.Decode(Corpus.Load(parts[0]));
+        var data = Corpus.Load(parts[0]);
+        _skiaSource = SkiaBaseline.Decode(data);
+        _tfmSource = ImageDecoder.DecodePixels(data);
         _box = int.Parse(parts[1]);
     }
 
     [GlobalCleanup]
-    public void Cleanup() => _skiaSource.Dispose();
+    public void Cleanup()
+    {
+        _skiaSource.Dispose();
+        _tfmSource.Dispose();
+    }
 
     [Benchmark(Baseline = true)]
     public long Skia()
     {
         using var resized = SkiaBaseline.Resize(_skiaSource, _box);
         return resized.ByteCount;
+    }
+
+    /// <summary>The same fit, with the default filter (bicubic when reducing).</summary>
+    [Benchmark]
+    public long TfmImaging()
+    {
+        using var resized = _tfmSource.Resize(new ResizeOptions { Width = _box, Height = _box });
+        return resized.Pixels.Length;
     }
 }

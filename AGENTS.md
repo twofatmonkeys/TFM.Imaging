@@ -24,7 +24,7 @@ package. Do not split processing into a separate package.
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
 | Crop | Shipped |
-| Resize (quality downscaling, not plain bilinear) and fit to a box with padding | Planned |
+| Resize (quality downscaling, not plain bilinear) and fit to a box: `Exact`, `Max`, `Crop`, `Pad` | Shipped |
 | Encode JPEG, PNG and WebP | Planned |
 
 Update the status column, the architecture notes below, `README.md` and the csproj description in
@@ -57,6 +57,13 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   (one branch per image, row loops) and converts between layouts. Every `PixelImage` operation
   returns a new image. `ImageDecoder.DecodePixels` decodes with `AllowEncoded` off and converts,
   counting the working pixels against `MaxDecodedBytes`.
+- `PixelImage.Resize` (`Transform/Resampler.cs`, options in `Transform/ResizeOptions.cs`): the fit
+  geometry (sizes rounded with `Math.Round`, ties to even, at least 1; `Crop` resamples a centred
+  fractional source rectangle; `Pad` places the result on a background canvas), then Pillow's
+  Resample.c algorithm: filter support widened by the reduction, 22-bit fixed-point weights,
+  horizontal pass over only the rows needed, vertical pass accumulating whole rows, alpha
+  premultiplied as Pillow does. Keep the arithmetic as it is unless the fixtures are regenerated:
+  the tests compare with Pillow within 1 (2 with alpha). `AllowUpscale` affects `Max` only.
 - `DecodedImage` is the domain model, and its layout is the PDF image stream layout on purpose:
   packed rows at the image's **native** colour model (`Grey`, `Rgb`, `Cmyk`, `Indexed`) and bit
   depth (1, 2, 4, 8; 16-bit sources reduced to 8 by taking the high byte), alpha as a separate
@@ -139,6 +146,9 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   Adobe marker, RGB by Adobe transform or component IDs), each checked against its source. Pillow
   inverts every CMYK JPEG; the generator undoes that for files without an Adobe marker. Expected
   samples are stored gzipped so a failing test reports the size of the difference.
+- `tests/fixtures/resize/` (`generate_resize.py`): sources and Pillow's `resize(..., reducing_gap=None)`
+  output for each filter at ratios 0.9, 0.5, 2.0 (64 x 48) and 0.1, 0.013 (240 x 160), grey, RGB
+  and RGBA, all PNG. `ResizeTests` allows 1 per sample, 2 with alpha.
 - Exceptions to "expected from the source": lossy WebP is compared exactly with libwebp's output
   (Pillow's decoder), because the VP8 decoder is a port of libwebp; `tests/fixtures/webp-lossy/`
   holds bare VP8 payloads (`.vp8`) with libwebp's RGB beside them, and `vp8_syntax.py` rewrites
@@ -150,7 +160,8 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 `WebP/` ports parts of libwebp (BSD-3-Clause). `Jpeg/` ports algorithms from the Independent JPEG
 Group's libjpeg as libjpeg-turbo distributes it (IJG licence: the documentation must say the
 software is based in part on the work of the Independent JPEG Group, and IJG authors' names may
-not be used in publicity). Both licences are in `THIRD-PARTY-NOTICES.txt`, which is packed into
+not be used in publicity). `Transform/Resampler.cs` follows Pillow's Resample.c (MIT-CMU). The
+licences are in `THIRD-PARTY-NOTICES.txt`, which is packed into
 the NuGet package; keep it there and name the source files in the header of any file ported from
 them.
 
