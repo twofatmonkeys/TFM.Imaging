@@ -1,6 +1,6 @@
 # TFM.Imaging
 
-Pure managed image decoding for .NET: JPEG, PNG, GIF, TIFF and WebP, with EXIF. Built for PDF
+Pure managed image decoding for .NET: JPEG, PNG, GIF, TIFF, WebP and BMP, with EXIF. Built for PDF
 output and Blazor WebAssembly. No package dependencies, no native code, no `unsafe`.
 
 ## Install
@@ -68,8 +68,11 @@ never decoded.
 | GIF | 87a and 89a; first frame; interlaced; global and local colour tables; transparency. Truncated data decodes with the rest filled. | Later frames. |
 | TIFF | First page; classic and BigTIFF; both byte orders; strips and tiles; chunky and planar; none, LZW, Deflate, PackBits, CCITT modified Huffman, Group 3, Group 4; horizontal predictor; grey (both polarities), RGB, palette, CMYK, YCbCr without subsampling; 1 to 16 bits per sample; associated and unassociated alpha; fill order 2; EXIF. | JPEG compression, floating point and 32-bit samples, floating point predictor, subsampled YCbCr, 16-bit palettes, RGB or CMYK below 8 bits, CIELab. |
 | WebP | Lossy (VP8, bit-exact with libwebp 1.6.0); lossless (VP8L); alpha; extended format; first frame of an animation; EXIF, including resolution. | Later frames. ICC profiles and XMP are skipped. |
+| BMP | Windows core, info and V2 to V5 headers; OS/2 1.x and 2.x headers; 1, 2, 4 and 8-bit palettes; 16, 24 and 32-bit, default or bit-field channel layouts, with alpha; RLE4, RLE8 and OS/2 RLE24; bottom-up and top-down. Truncated data decodes with the rest transparent. | Embedded JPEG and PNG (`BI_JPEG`, `BI_PNG`), OS/2 Huffman 1D, 64 bits per pixel, CMYK. Colour profiles are skipped. |
 
-A still lossless WebP whose last transform is colour indexing comes back `Indexed`.
+A still lossless WebP whose last transform is colour indexing comes back `Indexed`. A 32-bit BMP
+whose alpha bytes are all zero is opaque, and pixels an RLE BMP skips are transparent, as browsers
+show them.
 
 ## Errors and limits
 
@@ -106,7 +109,7 @@ catch (ImagingException ex)
 
 ## Performance
 
-Decoding to samples is faster than SixLabors.ImageSharp 3.1.12 on every PNG, GIF, TIFF and WebP
+Decoding to samples is faster than SixLabors.ImageSharp 3.1.12 on every PNG, GIF, TIFF, WebP and BMP
 file in the benchmark corpus. JPEG and other pass-through images take microseconds. Figures in
 [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md); harness and corpus in
 [benchmarks/](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/benchmarks/README.md).

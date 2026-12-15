@@ -1,0 +1,800 @@
+[
+  {
+    "file": "bi_jpeg.bmp",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "bi_png.bmp",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "bitfields_8_bit.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "bits_per_pixel_64.bmp",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "bits_per_pixel_7.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "cmyk.bmp",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "core_16_bit.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "header_only.bmp",
+    "outcome": "decoded",
+    "width": 6,
+    "height": 2,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "0e80715a59d05bc5ae9bd960805eaaa9de356ae9f2ae590635b4a9dcbac4919c"
+  },
+  {
+    "file": "height_int_min.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "info_header_truncated.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "mask_not_one_run.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "mask_wider_than_pixel.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "masks_overlap.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "masks_truncated.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "negative_width.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "no_palette.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "os2_huffman.bmp",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "os2_unknown_compression.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "pal1.bmp",
+    "outcome": "decoded",
+    "width": 37,
+    "height": 13,
+    "colour": "Indexed",
+    "bitsPerComponent": 1,
+    "paletteSize": 2,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "4af9730a062cbe682dcfd28379bdc81f23a02304be02af302099cef93b935486"
+  },
+  {
+    "file": "pal2.bmp",
+    "outcome": "decoded",
+    "width": 21,
+    "height": 7,
+    "colour": "Indexed",
+    "bitsPerComponent": 2,
+    "paletteSize": 4,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "4afbb2d25b284de647e23ae6e6501064c0dbd7ae64e63e9f45bf12361848a65d"
+  },
+  {
+    "file": "pal4.bmp",
+    "outcome": "decoded",
+    "width": 19,
+    "height": 11,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "0e843e01ede1423bff6c63bf8186dbd4707dd60618806c76fb3fcc85cf0f9f84"
+  },
+  {
+    "file": "pal4_colours_used_too_many.bmp",
+    "outcome": "decoded",
+    "width": 9,
+    "height": 4,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "701171632fefc28dd60d16c59c3c991d79c4838caaa13d68603b6d1fce1cd365"
+  },
+  {
+    "file": "pal4_core.bmp",
+    "outcome": "decoded",
+    "width": 15,
+    "height": 6,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "e267a748268604c30ad1cdeee94d3839c6384902cbc88657d938d5e29fe643ec"
+  },
+  {
+    "file": "pal8.bmp",
+    "outcome": "decoded",
+    "width": 33,
+    "height": 17,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": [
+      28.35,
+      28.35
+    ],
+    "rgbaSha256": "459567f4f29800e23d87b836c1a51e3af6dcb9321437b0c793aef8c52a14a9e5"
+  },
+  {
+    "file": "pal8_core.bmp",
+    "outcome": "decoded",
+    "width": 29,
+    "height": 9,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "63efe144132c8fd1b675d14e8933d7d0336024e5ab62ab7199f146d349f1ede2"
+  },
+  {
+    "file": "pal8_gap_before_pixels.bmp",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 6,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "418123ff73d30a9d15e28dace45e45e3f22e7ccea56b15fbad992b9998d4d3e6"
+  },
+  {
+    "file": "pal8_offset_limits_palette.bmp",
+    "outcome": "decoded",
+    "width": 14,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "8a85393fe5eaf371255278297bebde81d476e09c16fd1d7ad08d2fe17f757597"
+  },
+  {
+    "file": "pal8_os2.bmp",
+    "outcome": "decoded",
+    "width": 26,
+    "height": 10,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": [
+      37.8,
+      37.8
+    ],
+    "rgbaSha256": "e7b7e33a24efb6e5697a13e1093c1bdfe561dc008c9e7c2c8cabaf1305d84dd7"
+  },
+  {
+    "file": "pal8_reserved_byte_set.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a50b26ec599e6936b4da0212e19eac8a7f50a642cf3a0fb3c603171b57d12af7"
+  },
+  {
+    "file": "pal8_short_palette.bmp",
+    "outcome": "decoded",
+    "width": 23,
+    "height": 8,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "711b5ad95489f53453aace45edfad88e564d775109827d07116dfeb34bc7f19b"
+  },
+  {
+    "file": "pal8_top_down.bmp",
+    "outcome": "decoded",
+    "width": 33,
+    "height": 17,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "1b764a7f7c6c6796c46497b25f09379f3a1be2f4072cbf2f986ffca256ba2b93"
+  },
+  {
+    "file": "pal8_truncated.bmp",
+    "outcome": "decoded",
+    "width": 10,
+    "height": 6,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "e4d2332ecc604c9ed33d021a34483add1a02bd186837416b85826b568692c671"
+  },
+  {
+    "file": "palette_truncated.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "pillow_p.bmp",
+    "outcome": "decoded",
+    "width": 31,
+    "height": 14,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": [
+      37.8,
+      37.8
+    ],
+    "rgbaSha256": "65a145a32420d1cf2d01ed771053453c4ff302fb7191f00c992aebea03889df5"
+  },
+  {
+    "file": "pillow_rgb.bmp",
+    "outcome": "decoded",
+    "width": 31,
+    "height": 14,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": [
+      37.8,
+      37.8
+    ],
+    "rgbaSha256": "9e87ea9f097369ef23d4f170814e65fa4120c79324805e241e3ef3acea79fb61"
+  },
+  {
+    "file": "pillow_rgba.bmp",
+    "outcome": "decoded",
+    "width": 31,
+    "height": 14,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": [
+      37.8,
+      37.8
+    ],
+    "rgbaSha256": "8ac45cd304749dfa57683bc8ba00065b5be9c0c8f976c74eed65171da6cb3d2d"
+  },
+  {
+    "file": "pixel_offset_past_end.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "pixel_offset_zero.bmp",
+    "outcome": "decoded",
+    "width": 10,
+    "height": 3,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "70b1788c3a2387b091a2ea405df4e8650461812564c8c495dd4374ceb3f3c839"
+  },
+  {
+    "file": "rgb16_1555_alphabitfields.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 6,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "2ba74d401b444e211300280885c3901de99be85a32e025f61962266102ac28d6"
+  },
+  {
+    "file": "rgb16_444.bmp",
+    "outcome": "decoded",
+    "width": 13,
+    "height": 5,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "77c64a5c8cd04167db4f8ddd5078e5d7190f61b88fd99a627eaacf23d77b29cd"
+  },
+  {
+    "file": "rgb16_4444_alpha_v3.bmp",
+    "outcome": "decoded",
+    "width": 13,
+    "height": 7,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "b351021b13505195566decf828b10d9de48777c61aaa7991dea445cada674406"
+  },
+  {
+    "file": "rgb16_555.bmp",
+    "outcome": "decoded",
+    "width": 15,
+    "height": 7,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "e1e7223f1827e253144bc642bc2252125cba61047441f5279568fc515a0fe34b"
+  },
+  {
+    "file": "rgb16_565.bmp",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 9,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "037509390d9f522b95c7877d4497778902f1d6567cf009c0aa9459cf7f6783f7"
+  },
+  {
+    "file": "rgb16_565_v4.bmp",
+    "outcome": "decoded",
+    "width": 9,
+    "height": 4,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "8f2edbdc8ca210c0809a12a6dfb3298fba6860c42817a75f1c342467758dd4ec"
+  },
+  {
+    "file": "rgb24.bmp",
+    "outcome": "decoded",
+    "width": 23,
+    "height": 11,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": [
+      28.35,
+      28.35
+    ],
+    "rgbaSha256": "0bd521409d0b01dedb11179b7e2f22749ae9fa6a00f6d12707fae1ee23fbc8be"
+  },
+  {
+    "file": "rgb24_core.bmp",
+    "outcome": "decoded",
+    "width": 13,
+    "height": 7,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "09d83c856075806f7631cee24a618fd5994353bc5e83e4e3898c00268dff90d5"
+  },
+  {
+    "file": "rgb24_last_row_unpadded.bmp",
+    "outcome": "decoded",
+    "width": 23,
+    "height": 6,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "f37f8638f463b1d8fa2a3bac86e34f02737c7034f475512b5ff7f6efcaca861f"
+  },
+  {
+    "file": "rgb24_optional_palette.bmp",
+    "outcome": "decoded",
+    "width": 11,
+    "height": 5,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "26ab7e9aa1c6c8ab589e3628d552fd8197741a98491fb600a446687927067bf3"
+  },
+  {
+    "file": "rgb24_os2_16.bmp",
+    "outcome": "decoded",
+    "width": 13,
+    "height": 7,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "4b4fc29efcc42fc3762c1e14bc2debe221cc036a65cbfb115e61397ef03a50a4"
+  },
+  {
+    "file": "rgb24_top_down.bmp",
+    "outcome": "decoded",
+    "width": 23,
+    "height": 11,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a364aa9facca3f2c0484be3d24e24d0792c73cff83e2e337e041fd71a3517eff"
+  },
+  {
+    "file": "rgb24_v5.bmp",
+    "outcome": "decoded",
+    "width": 18,
+    "height": 9,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "cf955a1ad56e300963af707ef66b86df342978c5e3a7c388f4fc13e8b958dfc0"
+  },
+  {
+    "file": "rgb32_101010.bmp",
+    "outcome": "decoded",
+    "width": 10,
+    "height": 5,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a1145ea39d6f38883e074ea15a82db98463e0bbb05ccaef97de832f7fd65a711"
+  },
+  {
+    "file": "rgb32_alpha.bmp",
+    "outcome": "decoded",
+    "width": 14,
+    "height": 6,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "a2e986b60b4a524e30839b159fd91a8fda83d0e7cf4f4a18d13445d859d966f6"
+  },
+  {
+    "file": "rgb32_alpha_all_opaque.bmp",
+    "outcome": "decoded",
+    "width": 14,
+    "height": 6,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a0ec21f68219ecd36823db16aed8ac442a1a9c311a1b5e1e443a59f573350ffb"
+  },
+  {
+    "file": "rgb32_bgr_order.bmp",
+    "outcome": "decoded",
+    "width": 11,
+    "height": 6,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "6fd6a5eb9919ef7cc45e07a90aeab7f8fbc6cf98ddefc69a72d543372254484c"
+  },
+  {
+    "file": "rgb32_bitfields_empty_masks.bmp",
+    "outcome": "decoded",
+    "width": 8,
+    "height": 4,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "40339cdae898432e95b70acdacd2213163814705e65c8c0dfc0fdf58821fd3d3"
+  },
+  {
+    "file": "rgb32_v4_header_masks_ignored.bmp",
+    "outcome": "decoded",
+    "width": 8,
+    "height": 4,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "44fb3fcc7b53252c5c557f4e197372fab805ccf7f917b302a408a23165e68d76"
+  },
+  {
+    "file": "rgb32_v5_alpha_all_zero.bmp",
+    "outcome": "decoded",
+    "width": 9,
+    "height": 4,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "3288852f7d1b07f382b963af9234e8cd448b1bbac886873098aa921aaae0f713"
+  },
+  {
+    "file": "rgb32_v5_argb.bmp",
+    "outcome": "decoded",
+    "width": 16,
+    "height": 8,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "49b1256cada8b7d3904150ddcd14c9e7986be8588d79ab2984d72a516acb7a07"
+  },
+  {
+    "file": "rgb32_zero_alpha.bmp",
+    "outcome": "decoded",
+    "width": 14,
+    "height": 6,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "4b1505c8929e58c93b262438b93c89cb09fbd72d0897c2a81d6e444d44ec0545"
+  },
+  {
+    "file": "rgb32_zero_alpha_truncated.bmp",
+    "outcome": "decoded",
+    "width": 5,
+    "height": 4,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "b06a8f1075c0398e9a37cdb964979186b02b0c13ee7be2170614b376b1c372fc"
+  },
+  {
+    "file": "rle24.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "5dcd96dccbe4464c5da31aaed47379d9d1d2e941af83d08d4d68407c2e71c336"
+  },
+  {
+    "file": "rle24_delta.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Rgb",
+    "bitsPerComponent": 8,
+    "paletteSize": 0,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "4a49cd7541a6fc4d60cf9cb6c046caef4623675fec08274bd8c639b91d08d183"
+  },
+  {
+    "file": "rle4.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "7e9956ef26ccaeac5e937c75a5e28dc7abd2304b3aa592a6a15d45956d85e68e"
+  },
+  {
+    "file": "rle4_delta.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "7129689dad85996710ef2585d51c2ad80ef622fa575555ef6704f8cf4937da8a"
+  },
+  {
+    "file": "rle4_odd_literals.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 4,
+    "paletteSize": 16,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "d9efa5d484690a2e9f7896600b9be05980ff0e7b855eadaeb6da3ad5ac78823f"
+  },
+  {
+    "file": "rle8.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a936f1bd71f3af0b3ca2bed4af4f15e844945dad98b19eb32c4c0a594ebe6ff4"
+  },
+  {
+    "file": "rle8_at_4_bit.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "rle8_delta.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "6192d8b80490a0ab0e9e4b814cc3b4eeae6d55725b69031211eb1a33aa593b74"
+  },
+  {
+    "file": "rle8_delta_off_image.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "00db1c50cef27c56812c419653ab2323db5272a92c8a511a42bcf2b33ee196b9"
+  },
+  {
+    "file": "rle8_early_eob.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "839cdbaebed658e3265dd5129b0d894d39575d6fb61c9d0e0b15d7b6ad1aacd4"
+  },
+  {
+    "file": "rle8_no_eob.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": true,
+    "resolution": null,
+    "rgbaSha256": "50ab36a4e76204e9fc0c2f4a1c3deb78b59d3c23833ffc3dd37cebbe2c5060d4"
+  },
+  {
+    "file": "rle8_no_eol_last_row.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a936f1bd71f3af0b3ca2bed4af4f15e844945dad98b19eb32c4c0a594ebe6ff4"
+  },
+  {
+    "file": "rle8_os2.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a936f1bd71f3af0b3ca2bed4af4f15e844945dad98b19eb32c4c0a594ebe6ff4"
+  },
+  {
+    "file": "rle8_run_past_row_end.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "a8fcf94111ff5beec2a5d8a94e70cec7e15631a189262771020f72768c5aee18"
+  },
+  {
+    "file": "rle8_small_palette.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "f8882d93d12679c07db258d3b5fb555b189a27145e820cc3f87d9d8ffd94a6f5"
+  },
+  {
+    "file": "rle8_top_down.bmp",
+    "outcome": "decoded",
+    "width": 12,
+    "height": 5,
+    "colour": "Indexed",
+    "bitsPerComponent": 8,
+    "paletteSize": 256,
+    "hasAlpha": false,
+    "resolution": null,
+    "rgbaSha256": "0b902e0f8674ce00849ed9d74efd513dab0fdad3bc66140672318066b5abfb9f"
+  },
+  {
+    "file": "unknown_compression.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "windows_huffman.bmp",
+    "outcome": "unsupported"
+  },
+  {
+    "file": "zero_height.bmp",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "zero_width.bmp",
+    "outcome": "corrupt"
+  }
+]

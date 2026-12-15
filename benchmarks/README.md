@@ -6,7 +6,7 @@ a generated corpus. Results: [docs/benchmarks.md](../docs/benchmarks.md) and `re
 ## Run
 
 ```powershell
-# 1. Generate the corpus once (about 30 seconds, about 230 MB, gitignored)
+# 1. Generate the corpus once (about 30 seconds, about 200 MB, gitignored)
 python benchmarks/corpus/generate_corpus.py
 
 # 2. Run everything (about 25 minutes on a quiet machine; the committed results use this job)
@@ -44,6 +44,7 @@ pass-through formats.
 |---|---|
 | `results/decode-before-optimisation.csv` | Decode, before the optimisation pass |
 | `results/decode-after-optimisation.csv` | Decode, after it |
+| `results/decode-bmp.csv` | Decode, BMP, after its rows were vectorised (added later) |
 | `results/cold-start-*.txt` | First decodes in a fresh process, before and after `AggressiveOptimization` (samples, default, net8.0) |
 | `results/scryber-end-to-end-*.md` | Render time and PDF size, ImageSharp and TFM.Imaging builds |
 

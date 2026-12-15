@@ -1,3 +1,4 @@
+using TFM.Imaging.Bmp;
 using TFM.Imaging.Jpeg;
 using TFM.Imaging.Png;
 using TFM.Imaging.WebP;
@@ -14,7 +15,8 @@ public enum ImageFormat
     Png,
     Gif,
     Tiff,
-    WebP
+    WebP,
+    Bmp
 }
 
 /// <summary>
@@ -36,6 +38,8 @@ public static class ImageDecoder
             return ImageFormat.Tiff;
         if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) && data.Slice(8, 4).SequenceEqual("WEBP"u8))
             return ImageFormat.WebP;
+        if (BmpHeader.IsSignature(data))
+            return ImageFormat.Bmp;
         return ImageFormat.Unknown;
     }
 
@@ -61,6 +65,7 @@ public static class ImageDecoder
             ImageFormat.Gif => Gif.GifDecoder.Decode(data, options),
             ImageFormat.WebP => WebPDecoder.Decode(data, options),
             ImageFormat.Tiff => TiffDecoder.Decode(data, options),
+            ImageFormat.Bmp => BmpDecoder.Decode(data, options),
             ImageFormat.Unknown => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format."),
             _ => throw ImagingException.Unsupported(format, $"{format} decoding is not available in this version.")
         };

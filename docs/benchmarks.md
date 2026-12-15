@@ -14,12 +14,18 @@ line art content at 1024x768 (M) and 3000x2000 (L).
 - **ImageSharp**: `Image.Load<Rgba32>`, then the copy into RGB rows and an alpha plane that a PDF
   image stream needs.
 - **Samples**: `ImageDecoder.Decode` with `AllowEncoded = false`, decoding every image.
-  "Before" is the first complete build, before the performance pass.
+  "Before" is the first complete build, before the performance pass; for BMP, added later, the
+  first BMP build, before its 24 and 32-bit rows were vectorised. BMP results are in
+  `decode-bmp.csv`.
 - **Default**: `ImageDecoder.Decode` with default options. JPEG, plain PNG and single-strip CCITT
   are returned undecoded.
 
 | File | ImageSharp | TFM.Imaging samples, before | TFM.Imaging samples | TFM.Imaging default | Samples vs ImageSharp |
 |---|---:|---:|---:|---:|---:|
+| L/lineart_1bit.bmp | 15.3 | 18.8 µs | 21.9 µs | 21.2 µs | 698x faster |
+| L/photo_palette256.bmp | 17.1 | 0.23 | 0.26 | 0.26 | 65.2x faster |
+| L/photo_rgb24.bmp | 7.02 | 4.01 | 1.69 | 1.65 | 4.2x faster |
+| L/photo_rgba32.bmp | 7.00 | 7.98 | 2.77 | 2.73 | 2.5x faster |
 | L/diagram_palette16.gif | 26.0 | 20.4 | 2.22 | 2.27 | 11.7x faster |
 | L/photo_palette256.gif | 53.1 | 32.0 | 10.7 | 10.2 | 5.0x faster |
 | L/photo_baseline.jpg | 31.8 | - | - | 0.1 µs | pass-through only |
@@ -43,6 +49,10 @@ line art content at 1024x768 (M) and 3000x2000 (L).
 | L/photo_lossless_alpha.webp | 170.1 | 155.3 | 84.9 | 85.7 | 2.0x faster |
 | L/photo_lossy_alpha_q80.webp | 84.3 | 133.0 | 53.6 | 54.3 | 1.6x faster |
 | L/photo_lossy_q80.webp | 65.6 | 139.4 | 49.4 | 49.4 | 1.3x faster |
+| M/lineart_1bit.bmp | 1.95 | 4.4 µs | 4.6 µs | 5.2 µs | 420x faster |
+| M/photo_palette256.bmp | 2.16 | 17.8 µs | 16.8 µs | 19.9 µs | 128x faster |
+| M/photo_rgb24.bmp | 0.62 | 0.52 | 0.10 | 0.10 | 6.4x faster |
+| M/photo_rgba32.bmp | 0.65 | 1.00 | 0.21 | 0.22 | 3.0x faster |
 | M/diagram_palette16.gif | 3.87 | 1.40 | 0.54 | 0.54 | 7.2x faster |
 | M/photo_palette256.gif | 8.24 | 4.10 | 1.35 | 1.45 | 6.1x faster |
 | M/photo_baseline.jpg | 3.42 | - | - | 0.1 µs | pass-through only |
@@ -103,6 +113,8 @@ ran image by image in fresh processes, alternating which went first.
 
 - **ImageSharp**: TFM.Scryber.Core 1.26.349.2.
 - **TFM.Imaging**: TFM.Scryber.Core 1.26.349.3.
+
+The BMP files were added to the corpus after this run, so they are not in this table.
 
 | Image | ImageSharp ms | TFM.Imaging ms | Speed | ImageSharp PDF KB | TFM.Imaging PDF KB | Size |
 |---|---:|---:|---:|---:|---:|---:|

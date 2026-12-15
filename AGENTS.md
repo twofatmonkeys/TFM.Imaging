@@ -4,7 +4,7 @@ Repo level notes for anyone, human or agent, working in this repo.
 
 ## What this repo is
 
-`TFM.Imaging`: fast, pure managed image decoding for JPEG, PNG, GIF, TIFF and WebP, with EXIF,
+`TFM.Imaging`: fast, pure managed image decoding for JPEG, PNG, GIF, TIFF, WebP and BMP, with EXIF,
 built for PDF output and Blazor WebAssembly. Its first consumer is TFM.Scryber.Core, which
 replaces SixLabors.ImageSharp with it.
 
@@ -17,9 +17,9 @@ Decoding only: no encoding, resizing or drawing. No package dependencies, no nat
 `unsafe`, so it runs in Blazor WebAssembly.
 
 - `ImageDecoder` (static): `DetectFormat` by signature, `Decode(ReadOnlyMemory<byte>, options)`
-  dispatching to one internal decoder per format folder (`Jpeg/`, `Png/`, `Gif/`, `Tiff/`, `WebP/`).
-  Each decoder is an `internal static class` (`JpegReader`, `PngDecoder`, `GifDecoder`,
-  `TiffDecoder`, `WebPDecoder`) with `DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)`
+  dispatching to one internal decoder per format folder (`Jpeg/`, `Png/`, `Gif/`, `Tiff/`, `WebP/`,
+  `Bmp/`). Each decoder is an `internal static class` (`JpegReader`, `PngDecoder`, `GifDecoder`,
+  `TiffDecoder`, `WebPDecoder`, `BmpDecoder`) with `DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)`
   (`Read` for JPEG, which only reads headers).
 - `DecodedImage` is the domain model, and its layout is the PDF image stream layout on purpose:
   packed rows at the image's **native** colour model (`Grey`, `Rgb`, `Cmyk`, `Indexed`) and bit
@@ -51,8 +51,8 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - Every vector path sits behind a `vectorised` switch (a parameter or an internal overload) that
   production code sets from `Vector128.IsHardwareAccelerated`, so a test can run the vector and
   the scalar form on the same input and both stay covered: `PngFilterTests`, `Vp8LoopFilterTests`,
-  `Vp8YuvTests`, `Vp8LVectorTests`. Test every length around a vector's width, since each path
-  ends in a scalar tail.
+  `Vp8YuvTests`, `Vp8LVectorTests`, `BmpRowsTests`. Test every length around a vector's width,
+  since each path ends in a scalar tail.
 - Write a `Vector128.Shuffle` mask inline at the call. .NET 8 turns the shuffle into one
   instruction only when it sees the constant there; a mask held in a local runs slower than the
   scalar loop it replaces.

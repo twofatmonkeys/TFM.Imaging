@@ -131,6 +131,11 @@ def main():
         save(p, folder, "photo_lossy_q80.webp", "WEBP", quality=80, method=4)
         save(pa, folder, "photo_lossy_alpha_q80.webp", "WEBP", quality=80, method=4)
 
+        save(p, folder, "photo_rgb24.bmp", "BMP")
+        save(pa, folder, "photo_rgba32.bmp", "BMP")
+        save(p256, folder, "photo_palette256.bmp", "BMP")
+        save(la, folder, "lineart_1bit.bmp", "BMP")
+
         save(p, folder, "photo_baseline.jpg", "JPEG", quality=88)
         save(p, folder, "photo_progressive.jpg", "JPEG", quality=88, progressive=True)
         save(p, folder, "photo_exiffirst.jpg", "JPEG", quality=88, exif=camera_exif())

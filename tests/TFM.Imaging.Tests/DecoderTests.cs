@@ -11,6 +11,7 @@ public class DecoderTests
     [InlineData(new byte[] { (byte)'M', (byte)'M', 0, 42 }, ImageFormat.Tiff)]
     [InlineData(new byte[] { (byte)'I', (byte)'I', 43, 0 }, ImageFormat.Tiff)]
     [InlineData(new byte[] { (byte)'R', (byte)'I', (byte)'F', (byte)'F', 0, 0, 0, 0, (byte)'W', (byte)'E', (byte)'B', (byte)'P' }, ImageFormat.WebP)]
+    [InlineData(new byte[] { (byte)'B', (byte)'M', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 0, 0, 0 }, ImageFormat.Bmp)]
     [InlineData(new byte[] { (byte)'R', (byte)'I', (byte)'F', (byte)'F', 0, 0, 0, 0, (byte)'W', (byte)'A', (byte)'V', (byte)'E' }, ImageFormat.Unknown)]
     [InlineData(new byte[] { 0xC2, 0x89, 0x50, 0x4E, 0x47 }, ImageFormat.Unknown)]
     [InlineData(new byte[0], ImageFormat.Unknown)]
