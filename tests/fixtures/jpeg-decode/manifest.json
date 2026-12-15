@@ -1,0 +1,950 @@
+[
+  {
+    "file": "bad_huffman_code.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "baseline_420_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Rgb",
+    "sha256": "3d4e4ddf3a694311af1da0c6422472a8543b2d78779cc11f87d8cb48d577e024",
+    "expected": "expected/baseline_420_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 9,
+        "height": 17,
+        "sha256": "90bef46abecd9a4fe6473c974b2dba01419a15b843cf51277111908c8ac03a15",
+        "expected": "expected/baseline_420_17x33.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 5,
+        "height": 9,
+        "sha256": "a63b2d15f7be8e8e85a3f671cd6048f2ae9d3df6e8e380e385df9930777b955f",
+        "expected": "expected/baseline_420_17x33.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 3,
+        "height": 5,
+        "sha256": "1698976c16287241fe25762c689e375f87f8840f38b484f68c25ac0d0413d4a8",
+        "expected": "expected/baseline_420_17x33.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "baseline_420_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Rgb",
+    "sha256": "2eb6620edf382c53ff5f6ad3662871733ff0f55edad80d498f8dbac402643319",
+    "expected": "expected/baseline_420_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "baseline_420_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "8629f38229ff603bce9e5f1695ad724fb0ff73dbc4584a61f1ac9e7bd6705294",
+    "expected": "expected/baseline_420_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "34fce462a0551c673a06966adf1118ab2eaaa800f8e201b8be04515c1cf228f1",
+        "expected": "expected/baseline_420_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "44f95336023104dfac483caf1aed8a60ecb13b7c84f0b6189d0b9c062879ad50",
+        "expected": "expected/baseline_420_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "53493f9b6b01fd66d6ec21f0d773104431e7573cd163959e5ee31ffb1739a683",
+        "expected": "expected/baseline_420_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "baseline_420_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Rgb",
+    "sha256": "83a9aed41820968b3ffdcf82fd12eeb3f31dec8610e9d1cf16fb3a13f3c39dd1",
+    "expected": "expected/baseline_420_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "baseline_422_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Rgb",
+    "sha256": "97f85d6db0531ad4f5874853997bc610143b57abf4f7111a1635ecc12ac778f0",
+    "expected": "expected/baseline_422_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 9,
+        "height": 17,
+        "sha256": "3e0fd3b95aa616082cf312ed75e2ce137523f199efeb782c8b66711e27235110",
+        "expected": "expected/baseline_422_17x33.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 5,
+        "height": 9,
+        "sha256": "a54531d05ab561b8dc63305e2179610c450bceed83a44ab6f1b412d85d75853f",
+        "expected": "expected/baseline_422_17x33.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 3,
+        "height": 5,
+        "sha256": "aca1cc8e96580088339cf1a83ce0b5ea813deb352ec265d61835b45decfd574d",
+        "expected": "expected/baseline_422_17x33.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "baseline_422_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Rgb",
+    "sha256": "2eb6620edf382c53ff5f6ad3662871733ff0f55edad80d498f8dbac402643319",
+    "expected": "expected/baseline_422_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "baseline_422_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "8724bac0f57b07d95f392b7f54b5bc6c2771bbdda5c46f5b50aaa2b8a6e9c472",
+    "expected": "expected/baseline_422_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "bcb8ed69a9e23def06a318f335bb27fc47c25108ebde51e25e5c6e28ac0a9d4d",
+        "expected": "expected/baseline_422_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "b5c376fc92633df8bfd29c82dd6f6fd6bcd62f718c7e65b41a21bcb938967455",
+        "expected": "expected/baseline_422_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "8b0841d519a7169c56359d28e9366166e5e4cf95e0c9fbe463af260429b65922",
+        "expected": "expected/baseline_422_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "baseline_422_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Rgb",
+    "sha256": "86200c775c71ae937bf83e8a257c3bcf0e09b73073c28e6d996cebc301d2c59f",
+    "expected": "expected/baseline_422_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "baseline_444_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Rgb",
+    "sha256": "9c623110c74834080f9097755a0f7ed6e85c919037cc50da596d34aa00ecdff5",
+    "expected": "expected/baseline_444_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 9,
+        "height": 17,
+        "sha256": "7cc16cb53b3bada1f235ed18a36c8d6a287e859b3a2dac833a0731d1d95fa81c",
+        "expected": "expected/baseline_444_17x33.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 5,
+        "height": 9,
+        "sha256": "99b359b5a5929c4f484bb4a2a04e70a67cd6097ad3abcde9e9c951db5dbb5ccf",
+        "expected": "expected/baseline_444_17x33.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 3,
+        "height": 5,
+        "sha256": "603ad1da504490c498079e3fe7915ebe5e2d9021331f7820fdb4a31e7ea35751",
+        "expected": "expected/baseline_444_17x33.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "baseline_444_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Rgb",
+    "sha256": "2eb6620edf382c53ff5f6ad3662871733ff0f55edad80d498f8dbac402643319",
+    "expected": "expected/baseline_444_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "baseline_444_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "3357de3b0f98f44518c6ca4002af4cb340a411da70534ce37b577ab12f07c5d4",
+    "expected": "expected/baseline_444_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "7c2c4e5f23503c4c297c3d9d436aeac067896153d418d8b17e2e6a6a6490e8ac",
+        "expected": "expected/baseline_444_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "aba31e4000e41e840cc4c9f50c4f7df038da0d81ab263edcabd13e1b97aa6198",
+        "expected": "expected/baseline_444_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "4f7fed8bcf4b7ac1c5f2502762457edfd5b9fe08e93bd2da1c5ea79b150d50fc",
+        "expected": "expected/baseline_444_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "baseline_444_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Rgb",
+    "sha256": "4b97c3de34268af5bf06e7a3cf7a9d61fad5dbb59f3bf30b8c1b07b2f9346a30",
+    "expected": "expected/baseline_444_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "cmyk_adobe.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Cmyk",
+    "sha256": "2a13a08beb254fffc7a4cba54b711f8e468b82801d741864f4bce8d8699c6751",
+    "expected": "expected/cmyk_adobe.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "84687fcff109610bffd05448e618abeb0ed01e18dfeab532df585e7849c34c43",
+        "expected": "expected/cmyk_adobe.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "345a995b349adb8bac67bb639a1c3cb02685b427ca91a03d9d6b6125ecc6116b",
+        "expected": "expected/cmyk_adobe.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "813a7ecb7911e5ddb9cf7eb70eff65fa0048530b52c5921f51a3c1c033e911ab",
+        "expected": "expected/cmyk_adobe.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "cmyk_adobe_progressive.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Cmyk",
+    "sha256": "2a13a08beb254fffc7a4cba54b711f8e468b82801d741864f4bce8d8699c6751",
+    "expected": "expected/cmyk_adobe_progressive.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "cmyk_no_adobe.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Cmyk",
+    "sha256": "aa267c540b519e922988c1a3d227ec51330fc83413f5019d1a8460b5070ac544",
+    "expected": "expected/cmyk_no_adobe.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "edge_colours_444.jpg",
+    "outcome": "decoded",
+    "width": 16,
+    "height": 8,
+    "colour": "Rgb",
+    "sha256": "28ec335c0da8df632ce95346380826dd0c687cf37b6251dd4be8453f8369bb43",
+    "expected": "expected/edge_colours_444.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "grey_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Grey",
+    "sha256": "bef61d5d170056f7171f7cb15cf999c0c4c24784e8cee27b85406a70fa307f99",
+    "expected": "expected/grey_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "grey_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Grey",
+    "sha256": "beead77994cf573341ec17b58bbf7eb34d2711c993c1d976b128b3188dc1829a",
+    "expected": "expected/grey_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "grey_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Grey",
+    "sha256": "014d532f08b5e3eb80b8ffa4bb29fab16ed29f70c5db4ad393eb5069d0c1ea68",
+    "expected": "expected/grey_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "f84d71c889e9fba3687477f79e353d430b3c89070d5d1f78f3f082a9fd78615a",
+        "expected": "expected/grey_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "30d989120383c90bbb7119db8c2353531ded7d880be614cf8ca054de7d8d4688",
+        "expected": "expected/grey_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "bc6b321992f4d8589ca5f12f279a7396103073324cd1496684f7a8d9a9b5c3fa",
+        "expected": "expected/grey_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "grey_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Grey",
+    "sha256": "5ff878cb161fe6e99dda743560c7c1610bd4f2d75ee51ad516162ab528702bd8",
+    "expected": "expected/grey_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "grey_progressive_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Grey",
+    "sha256": "bef61d5d170056f7171f7cb15cf999c0c4c24784e8cee27b85406a70fa307f99",
+    "expected": "expected/grey_progressive_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "grey_progressive_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Grey",
+    "sha256": "beead77994cf573341ec17b58bbf7eb34d2711c993c1d976b128b3188dc1829a",
+    "expected": "expected/grey_progressive_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "grey_progressive_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Grey",
+    "sha256": "014d532f08b5e3eb80b8ffa4bb29fab16ed29f70c5db4ad393eb5069d0c1ea68",
+    "expected": "expected/grey_progressive_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "f84d71c889e9fba3687477f79e353d430b3c89070d5d1f78f3f082a9fd78615a",
+        "expected": "expected/grey_progressive_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "30d989120383c90bbb7119db8c2353531ded7d880be614cf8ca054de7d8d4688",
+        "expected": "expected/grey_progressive_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "bc6b321992f4d8589ca5f12f279a7396103073324cd1496684f7a8d9a9b5c3fa",
+        "expected": "expected/grey_progressive_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "grey_progressive_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Grey",
+    "sha256": "5ff878cb161fe6e99dda743560c7c1610bd4f2d75ee51ad516162ab528702bd8",
+    "expected": "expected/grey_progressive_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "no_huffman_tables.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "no_quant_tables.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "non_interleaved_420.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "b7a62f98ed049fd6c7a4c087ceec30cf298e6e7108211382ce701bd06f4f08b1",
+    "expected": "expected/non_interleaved_420.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "optimised_420.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "d05fcdf7cf2c08fddb608d44207f3ae06bfec81fccc82cea846371a797271c7d",
+    "expected": "expected/optimised_420.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "own_restart_420.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "b7a62f98ed049fd6c7a4c087ceec30cf298e6e7108211382ce701bd06f4f08b1",
+    "expected": "expected/own_restart_420.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "progressive_420_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Rgb",
+    "sha256": "3d4e4ddf3a694311af1da0c6422472a8543b2d78779cc11f87d8cb48d577e024",
+    "expected": "expected/progressive_420_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 9,
+        "height": 17,
+        "sha256": "90bef46abecd9a4fe6473c974b2dba01419a15b843cf51277111908c8ac03a15",
+        "expected": "expected/progressive_420_17x33.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 5,
+        "height": 9,
+        "sha256": "a63b2d15f7be8e8e85a3f671cd6048f2ae9d3df6e8e380e385df9930777b955f",
+        "expected": "expected/progressive_420_17x33.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 3,
+        "height": 5,
+        "sha256": "1698976c16287241fe25762c689e375f87f8840f38b484f68c25ac0d0413d4a8",
+        "expected": "expected/progressive_420_17x33.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "progressive_420_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Rgb",
+    "sha256": "2eb6620edf382c53ff5f6ad3662871733ff0f55edad80d498f8dbac402643319",
+    "expected": "expected/progressive_420_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "progressive_420_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "8629f38229ff603bce9e5f1695ad724fb0ff73dbc4584a61f1ac9e7bd6705294",
+    "expected": "expected/progressive_420_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "34fce462a0551c673a06966adf1118ab2eaaa800f8e201b8be04515c1cf228f1",
+        "expected": "expected/progressive_420_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "44f95336023104dfac483caf1aed8a60ecb13b7c84f0b6189d0b9c062879ad50",
+        "expected": "expected/progressive_420_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "53493f9b6b01fd66d6ec21f0d773104431e7573cd163959e5ee31ffb1739a683",
+        "expected": "expected/progressive_420_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "progressive_420_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Rgb",
+    "sha256": "83a9aed41820968b3ffdcf82fd12eeb3f31dec8610e9d1cf16fb3a13f3c39dd1",
+    "expected": "expected/progressive_420_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "progressive_422_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Rgb",
+    "sha256": "97f85d6db0531ad4f5874853997bc610143b57abf4f7111a1635ecc12ac778f0",
+    "expected": "expected/progressive_422_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 9,
+        "height": 17,
+        "sha256": "3e0fd3b95aa616082cf312ed75e2ce137523f199efeb782c8b66711e27235110",
+        "expected": "expected/progressive_422_17x33.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 5,
+        "height": 9,
+        "sha256": "a54531d05ab561b8dc63305e2179610c450bceed83a44ab6f1b412d85d75853f",
+        "expected": "expected/progressive_422_17x33.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 3,
+        "height": 5,
+        "sha256": "aca1cc8e96580088339cf1a83ce0b5ea813deb352ec265d61835b45decfd574d",
+        "expected": "expected/progressive_422_17x33.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "progressive_422_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Rgb",
+    "sha256": "2eb6620edf382c53ff5f6ad3662871733ff0f55edad80d498f8dbac402643319",
+    "expected": "expected/progressive_422_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "progressive_422_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "8724bac0f57b07d95f392b7f54b5bc6c2771bbdda5c46f5b50aaa2b8a6e9c472",
+    "expected": "expected/progressive_422_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "bcb8ed69a9e23def06a318f335bb27fc47c25108ebde51e25e5c6e28ac0a9d4d",
+        "expected": "expected/progressive_422_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "b5c376fc92633df8bfd29c82dd6f6fd6bcd62f718c7e65b41a21bcb938967455",
+        "expected": "expected/progressive_422_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "8b0841d519a7169c56359d28e9366166e5e4cf95e0c9fbe463af260429b65922",
+        "expected": "expected/progressive_422_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "progressive_422_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Rgb",
+    "sha256": "86200c775c71ae937bf83e8a257c3bcf0e09b73073c28e6d996cebc301d2c59f",
+    "expected": "expected/progressive_422_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "progressive_444_17x33.jpg",
+    "outcome": "decoded",
+    "width": 17,
+    "height": 33,
+    "colour": "Rgb",
+    "sha256": "9c623110c74834080f9097755a0f7ed6e85c919037cc50da596d34aa00ecdff5",
+    "expected": "expected/progressive_444_17x33.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 9,
+        "height": 17,
+        "sha256": "7cc16cb53b3bada1f235ed18a36c8d6a287e859b3a2dac833a0731d1d95fa81c",
+        "expected": "expected/progressive_444_17x33.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 5,
+        "height": 9,
+        "sha256": "99b359b5a5929c4f484bb4a2a04e70a67cd6097ad3abcde9e9c951db5dbb5ccf",
+        "expected": "expected/progressive_444_17x33.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 3,
+        "height": 5,
+        "sha256": "603ad1da504490c498079e3fe7915ebe5e2d9021331f7820fdb4a31e7ea35751",
+        "expected": "expected/progressive_444_17x33.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "progressive_444_1x1.jpg",
+    "outcome": "decoded",
+    "width": 1,
+    "height": 1,
+    "colour": "Rgb",
+    "sha256": "2eb6620edf382c53ff5f6ad3662871733ff0f55edad80d498f8dbac402643319",
+    "expected": "expected/progressive_444_1x1.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "progressive_444_64x48.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "3357de3b0f98f44518c6ca4002af4cb340a411da70534ce37b577ab12f07c5d4",
+    "expected": "expected/progressive_444_64x48.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "7c2c4e5f23503c4c297c3d9d436aeac067896153d418d8b17e2e6a6a6490e8ac",
+        "expected": "expected/progressive_444_64x48.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "aba31e4000e41e840cc4c9f50c4f7df038da0d81ab263edcabd13e1b97aa6198",
+        "expected": "expected/progressive_444_64x48.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "4f7fed8bcf4b7ac1c5f2502762457edfd5b9fe08e93bd2da1c5ea79b150d50fc",
+        "expected": "expected/progressive_444_64x48.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "progressive_444_7x9.jpg",
+    "outcome": "decoded",
+    "width": 7,
+    "height": 9,
+    "colour": "Rgb",
+    "sha256": "4b97c3de34268af5bf06e7a3cf7a9d61fad5dbb59f3bf30b8c1b07b2f9346a30",
+    "expected": "expected/progressive_444_7x9.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "quality_100_444.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "227ab20507a3b97d8106e03a5d21ea538ebe4f905ce3f41e581930ca7c8a8c37",
+    "expected": "expected/quality_100_444.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "quality_5_420.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "c0d639fac3512dce17f93914e468bb9397bcf1ed035833f02887efa6a8de891f",
+    "expected": "expected/quality_5_420.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "restart_every_mcu_420.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "d05fcdf7cf2c08fddb608d44207f3ae06bfec81fccc82cea846371a797271c7d",
+    "expected": "expected/restart_every_mcu_420.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "restart_every_row_422.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "295a93eda9fe557456f068ac0e902557171b184ffba09d41cd5273c903f0559f",
+    "expected": "expected/restart_every_row_422.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "restart_progressive_420.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "d05fcdf7cf2c08fddb608d44207f3ae06bfec81fccc82cea846371a797271c7d",
+    "expected": "expected/restart_progressive_420.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "rgb_adobe_transform_0.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "382c0a1ef06399e2daa8dfec5bba87d4626cca763626004186afa336b3365c68",
+    "expected": "expected/rgb_adobe_transform_0.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "rgb_component_ids.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "382c0a1ef06399e2daa8dfec5bba87d4626cca763626004186afa336b3365c68",
+    "expected": "expected/rgb_component_ids.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "sampling_411.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "1c70d642266e9ed9e8cfc191a86655819c74ae14b90c9c1d7fbeb6d4390a6678",
+    "expected": "expected/sampling_411.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "2ff51181354fa8e3e16650315cb75bb7a52ff74b223145232d09691a7ef18645",
+        "expected": "expected/sampling_411.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "54b55fd392894892e3dff96f1a6d26c3338a9564261ae68bef6f5f051aa815d8",
+        "expected": "expected/sampling_411.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "339991fd707f9711076eabd1dbd91a98a675c551310f833c40d73cb86e51984a",
+        "expected": "expected/sampling_411.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "sampling_420_odd_size.jpg",
+    "outcome": "decoded",
+    "width": 23,
+    "height": 13,
+    "colour": "Rgb",
+    "sha256": "5864cc873d18c27ab1a38210f32f27e6e38878f4b6604f47846bc93da7ebe957",
+    "expected": "expected/sampling_420_odd_size.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "sampling_440.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "9d24bd6d8b2e29a858dcf3eea805bcbd8f2b7603338dc93ff66403e727d6897e",
+    "expected": "expected/sampling_440.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "d0c0976b68cf7860edb1f03b4806ffa99fbbfc86185692c975e0ccbe4a28862f",
+        "expected": "expected/sampling_440.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "b69c747805c31bc1009ee1be25a1a48dcb9b920c33a3a82fca0c996669ffc629",
+        "expected": "expected/sampling_440.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "5435e454b75c8e633d9c8700ce1d7ab4b72b28594056ccf2bbc6a1ad1acc44a1",
+        "expected": "expected/sampling_440.jpg.8.raw.gz"
+      }
+    ]
+  },
+  {
+    "file": "scan_cut_at_eoi.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Rgb",
+    "sha256": "57fd537280e5b742e05d690ba443059c6c25d7667fee2d431624e8ad1e399bd9",
+    "expected": "expected/scan_cut_at_eoi.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options"
+  },
+  {
+    "file": "truncated_progressive.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "truncated_scan.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "wrong_restart_marker.jpg",
+    "outcome": "corrupt"
+  },
+  {
+    "file": "ycck_adobe.jpg",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "colour": "Cmyk",
+    "sha256": "72c6f810c08d87ecdb05d4b1abbeab542845dde0625b98076b585fbae01b9a91",
+    "expected": "expected/ycck_adobe.jpg.raw.gz",
+    "decodedBy": "Pillow 13.0.0, libjpeg-turbo 3.2.0, default options",
+    "reduced": [
+      {
+        "scale": 2,
+        "width": 32,
+        "height": 24,
+        "sha256": "793f6d5b253907432234f6a4bdfdca5b158173f907472c78589b9953e4db5b5a",
+        "expected": "expected/ycck_adobe.jpg.2.raw.gz"
+      },
+      {
+        "scale": 4,
+        "width": 16,
+        "height": 12,
+        "sha256": "08f118ff7531a324c29cb3e2949b1197ec5f3e6f5559bc2d42835136d5381ffb",
+        "expected": "expected/ycck_adobe.jpg.4.raw.gz"
+      },
+      {
+        "scale": 8,
+        "width": 8,
+        "height": 6,
+        "sha256": "07d12c989b8f9f2f9583279b215568ff916666e8e3c57c0d8d789da05f5dd225",
+        "expected": "expected/ycck_adobe.jpg.8.raw.gz"
+      }
+    ]
+  }
+]

@@ -182,6 +182,29 @@ exists in TFM.Imaging, on a different machine from the figures above:
 [benchmarks/results/skia-baseline.md](../benchmarks/results/skia-baseline.md). TFM.Imaging rows are
 added to the same benchmark classes as each capability ships.
 
+## JPEG sample decoding (first cut, untuned)
+
+`DecodeBenchmarks` with `CORPUS_FILTER=.jpg`, same machine and run as each other, mean ms. The
+decoder is scalar and untuned; this is the baseline its tuning is measured from.
+Raw: [benchmarks/results/decode-jpeg-first-cut.csv](../benchmarks/results/decode-jpeg-first-cut.csv).
+
+| File | ImageSharp | SkiaSharp | TFM.Imaging samples | vs ImageSharp | vs SkiaSharp |
+|---|---:|---:|---:|---:|---:|
+| M/photo_baseline.jpg (4:2:0) | 7.6 | 9.9 | 25.1 | 3.28x | 2.54x |
+| M/photo_baseline_444.jpg | 11.2 | 14.2 | 36.1 | 3.22x | 2.55x |
+| M/photo_progressive.jpg | 15.0 | 18.0 | 34.9 | 2.33x | 1.94x |
+| M/photo_grey.jpg | 5.0 | 4.9 | 10.7 | 2.16x | 2.19x |
+| M/photo_cmyk.jpg | 15.1 | 17.5 | 42.9 | 2.85x | 2.45x |
+| L/photo_baseline.jpg (4:2:0) | 63.3 | 72.4 | 196.0 | 3.10x | 2.71x |
+| L/photo_baseline_444.jpg | 92.3 | 105.1 | 284.1 | 3.08x | 2.70x |
+| L/photo_progressive.jpg | 138.6 | 138.8 | 308.8 | 2.23x | 2.23x |
+| L/photo_progressive_444.jpg | 203.8 | 213.1 | 413.6 | 2.03x | 1.94x |
+| L/photo_grey.jpg | 45.7 | 35.7 | 84.8 | 1.86x | 2.38x |
+| L/photo_cmyk.jpg | 134.1 | 131.0 | 347.4 | 2.59x | 2.65x |
+| Phone/phone_orient6.jpg (4032 x 3024) | 142.7 | 145.2 | 412.5 | 2.89x | 2.84x |
+
+Default decoding (`AllowEncoded = true`) still hands JPEG back undecoded in about 0.3 µs.
+
 ## Reproduce
 
 ```powershell

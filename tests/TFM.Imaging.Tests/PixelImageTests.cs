@@ -184,16 +184,6 @@ public class PixelImageTests
     }
 
     [Fact]
-    public void DecodePixels_Jpeg_IsNotYetSupported()
-    {
-        var bytes = Fixtures.Load("orientation", "orientation1.jpg");
-
-        var error = Assert.Throws<ImagingException>(() => ImageDecoder.DecodePixels(bytes));
-
-        Assert.Equal(ImagingErrorKind.Unsupported, error.Kind);
-    }
-
-    [Fact]
     public void DecodePixels_CountsTheWorkingPixelsAgainstTheLimit()
     {
         // 1-bit grey decodes small, but its working pixels take a byte each.

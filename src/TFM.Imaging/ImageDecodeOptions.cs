@@ -1,5 +1,11 @@
 namespace TFM.Imaging;
 
+/// <summary>A size in pixels.</summary>
+public readonly record struct ImageSize(int Width, int Height)
+{
+    public override string ToString() => $"{Width} x {Height}";
+}
+
 /// <summary>
 /// Limits and choices for decoding. The defaults suit untrusted input: an image from a remote URL
 /// or a data URL can claim any size in its header, so the limits are checked against the header
@@ -26,13 +32,22 @@ public sealed record ImageDecodeOptions
     /// <summary>
     /// Whether a decoder may return the image still encoded (<see cref="DecodedImage.Encoded"/>)
     /// when a consumer such as a PDF writer can use that encoding directly. Defaults to
-    /// <see langword="true"/>, which avoids a decompress and recompress round trip. JPEG is always
-    /// returned encoded; this library does not decode JPEG samples.
+    /// <see langword="true"/>, which avoids a decompress and recompress round trip, and returns
+    /// every supported JPEG undecoded. <see langword="false"/> decodes every format to samples.
     /// </summary>
     public bool AllowEncoded { get; init; } = true;
 
     /// <summary>Whether to read EXIF metadata. Defaults to <see langword="true"/>.</summary>
     public bool ReadExif { get; init; } = true;
+
+    /// <summary>
+    /// The size, in stored (not oriented) pixels, the caller will scale the image down to. A
+    /// decoder that can decode smaller cheaply picks the largest reduction that keeps both sides at
+    /// least this large, and <see cref="DecodedImage.Width"/> and <see cref="DecodedImage.Height"/>
+    /// report the size it decoded at. Only JPEG reduces, by 1/2, 1/4 or 1/8 through scaled IDCTs;
+    /// other formats ignore this. <see langword="null"/> (the default) decodes at full size.
+    /// </summary>
+    public ImageSize? TargetSize { get; init; }
 
     internal void Validate()
     {
@@ -40,6 +55,8 @@ public sealed record ImageDecodeOptions
             throw new ArgumentOutOfRangeException(nameof(MaxPixels), MaxPixels, "MaxPixels must be positive.");
         if (MaxDecodedBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(MaxDecodedBytes), MaxDecodedBytes, "MaxDecodedBytes must be positive.");
+        if (TargetSize is { } target && (target.Width < 1 || target.Height < 1))
+            throw new ArgumentOutOfRangeException(nameof(TargetSize), target, "TargetSize must be at least 1 x 1.");
     }
 
     /// <summary>

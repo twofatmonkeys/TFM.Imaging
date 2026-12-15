@@ -76,11 +76,17 @@ public class JpegTests
     }
 
     [Fact]
-    public void AllowEncodedFalse_IsUnsupported_BecauseJpegSamplesAreNeverDecoded()
+    public void AllowEncodedFalse_DecodesTheSamples_KeepingTheHeaderFacts()
     {
         var data = Fixtures.Load(Folder, "baseline_300dpi.jpg");
-        var error = Assert.Throws<ImagingException>(() => ImageDecoder.Decode(data, new ImageDecodeOptions { AllowEncoded = false }));
-        Assert.Equal(ImagingErrorKind.Unsupported, error.Kind);
+        using var encoded = ImageDecoder.Decode(data);
+
+        using var decoded = ImageDecoder.Decode(data, new ImageDecodeOptions { AllowEncoded = false });
+
+        Assert.Null(decoded.Encoded);
+        Assert.Equal(encoded.Width * encoded.Height * 3, decoded.Pixels.Length);
+        Assert.Equal(encoded.Colour, decoded.Colour);
+        Assert.Equal(encoded.Resolution, decoded.Resolution);
     }
 
     [Fact]

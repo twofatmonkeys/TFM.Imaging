@@ -48,6 +48,7 @@ pass-through formats.
 | `results/decode-bmp.csv` | Decode, BMP, after its rows were vectorised (added later) |
 | `results/cold-start-*.txt` | First decodes in a fresh process, before and after `AggressiveOptimization` (samples, default, net8.0) |
 | `results/scryber-end-to-end-*.md` | Render time and PDF size, ImageSharp and TFM.Imaging builds |
+| `results/decode-jpeg-first-cut.csv` | JPEG decode with the first, untuned sample decoder, against ImageSharp and SkiaSharp |
 | `results/skia-baseline.md` | SkiaSharp rows before any TFM.Imaging processing exists: JPEG decode, resize, encode, thumbnail pipelines |
 
 ## What each method measures

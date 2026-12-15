@@ -17,10 +17,10 @@ package. Do not split processing into a separate package.
 
 | Capability | Status |
 |---|---|
-| Decode to native layout (`ImageDecoder`, `DecodedImage`), ICO included | Shipped, except JPEG samples |
+| Decode to native layout (`ImageDecoder`, `DecodedImage`), ICO included | Shipped |
 | Header probe without decoding (`ImageDecoder.Identify`, `ImageInfo`) | Shipped |
 | EXIF reading (`ExifReader`, `ExifData`) | Shipped |
-| JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding | Planned |
+| JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
 | Crop | Shipped |
@@ -63,9 +63,21 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   8-bit plane, a palette for `Indexed`, or a `ColourKey` for single-colour transparency. Never
   expand grey or palette images to RGB, never emit an alpha plane that is all 255.
 - `EncodedImage`: data handed back still encoded when a PDF can embed it as is (whole JPEG files,
-  PNG IDAT zlib streams with PNG predictors, CCITT fax data). `AllowEncoded` turns it off, except
-  for JPEG, whose samples are not decoded yet. When JPEG sample decoding ships, passing JPEG
-  through undecoded must stay the default so the PDF path does not pay for a decode it discards.
+  PNG IDAT zlib streams with PNG predictors, CCITT fax data). `AllowEncoded` (default `true`) is
+  the one switch for every format: `false` decodes JPEG too. Passing JPEG through undecoded must
+  stay the default so the PDF path does not pay for a decode it discards; `JpegReader.Read` walks
+  the headers and hands over to `JpegDecoder` only when `AllowEncoded` is off.
+- JPEG samples (`Jpeg/`): `JpegDecoder` parses tables and scans (sequential scans decode straight
+  to component planes; progressive keeps coefficients, counted in `MaxDecodedBytes`),
+  `JpegHuffman.cs` holds the tables and the bit reader, `JpegIdct.cs` the 8x8, 4x4, 2x2 and 1x1
+  IDCTs, `JpegOutput.cs` upsampling and colour conversion. These follow libjpeg as libjpeg-turbo
+  ships it (accurate integer IDCT, fancy upsampling, its colour tables, its IDCT size choice for
+  scaled decoding and its colour space defaults) so output is identical to libjpeg-turbo's; do not
+  "improve" the arithmetic without regenerating and re-verifying the fixtures. Damaged files
+  differ on purpose: a missing Huffman table, a code not in its table, a wrong restart marker and
+  data ending before EOI are `Corrupt`; data stopping at a marker is zero-filled and the rest of
+  the restart interval left without coefficients, as libjpeg does. `ImageDecodeOptions.TargetSize`
+  picks 1/2, 1/4 or 1/8.
 - `ImagingException` with `ImagingErrorKind` (`Unsupported`, `Corrupt`, `LimitExceeded`) is the
   only exception a decoder may let escape for any input. `ImageDecodeOptions` limits are checked
   from the header, before allocating.
@@ -120,6 +132,13 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   `EXIF`, TIFF tag 274 and JPEG. The expected upright pixels are Pillow's transposes of the known
   source, cross-checked against Pillow's decode. Pillow 13 applies TIFF orientation when it loads,
   so the generator compares TIFF directly and PNG and WebP through `ImageOps.exif_transpose`.
+- `tests/fixtures/jpeg-decode/` (`generate_jpeg_decode.py`): JPEG samples are compared exactly with
+  libjpeg-turbo's (Pillow's decoder, version recorded per entry), at full size and through
+  `draft()` at 1/2, 1/4 and 1/8. Pillow writes the ordinary files; a small baseline writer in the
+  generator writes what Pillow cannot (4:4:0, 4:1:1, one scan per component, YCCK, CMYK without an
+  Adobe marker, RGB by Adobe transform or component IDs), each checked against its source. Pillow
+  inverts every CMYK JPEG; the generator undoes that for files without an Adobe marker. Expected
+  samples are stored gzipped so a failing test reports the size of the difference.
 - Exceptions to "expected from the source": lossy WebP is compared exactly with libwebp's output
   (Pillow's decoder), because the VP8 decoder is a port of libwebp; `tests/fixtures/webp-lossy/`
   holds bare VP8 payloads (`.vp8`) with libwebp's RGB beside them, and `vp8_syntax.py` rewrites
@@ -128,9 +147,12 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 
 ## Third-party code
 
-`WebP/` ports parts of libwebp (BSD-3-Clause). Its licence and patent grant are in
-`THIRD-PARTY-NOTICES.txt`, which is packed into the NuGet package; keep it there and name the
-libwebp source in the header of any file ported from it.
+`WebP/` ports parts of libwebp (BSD-3-Clause). `Jpeg/` ports algorithms from the Independent JPEG
+Group's libjpeg as libjpeg-turbo distributes it (IJG licence: the documentation must say the
+software is based in part on the work of the Independent JPEG Group, and IJG authors' names may
+not be used in publicity). Both licences are in `THIRD-PARTY-NOTICES.txt`, which is packed into
+the NuGet package; keep it there and name the source files in the header of any file ported from
+them.
 
 ## Build and test
 

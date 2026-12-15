@@ -59,8 +59,19 @@ looked up and CMYK is converted naively (255 minus ink plus black, not colour ma
 | `Flatten(background)` | `ConvertTo(Rgb8, background)`. |
 | `Crop(x, y, width, height)` | In stored coordinates; orient first to crop what the viewer sees. |
 
-Every operation returns a new image and leaves the source for its owner to dispose. JPEG samples
-are not decoded yet, so `DecodePixels` on a JPEG throws `Unsupported`.
+Every operation returns a new image and leaves the source for its owner to dispose.
+
+## Decoding at a smaller size
+
+```csharp
+var options = new ImageDecodeOptions { TargetSize = new ImageSize(400, 400) };
+using PixelImage pixels = ImageDecoder.DecodePixels(photo, options);   // a 4032 x 3024 JPEG comes back 1008 x 756
+```
+
+`TargetSize` is the size, in stored pixels, the result will be scaled down to. JPEG then decodes at
+1/2, 1/4 or 1/8 through smaller inverse DCTs, picking the largest reduction that keeps both sides
+at least that big, which is much faster than decoding at full size and discarding most of it.
+Other formats ignore it.
 
 ## The result
 
@@ -95,14 +106,14 @@ These come back in `Encoded` rather than decoded, with no decompression:
 | PNG, not interlaced, 8 bits or fewer, grey, RGB or palette, no alpha channel | `PngDeflate` | `FlateDecode`, `/Predictor 15` |
 | TIFF CCITT Group 3 or 4 in one strip or tile | `Ccitt` | `CCITTFaxDecode`, parameters in `Encoded.Ccitt` |
 
-Set `ImageDecodeOptions.AllowEncoded = false` to decode PNG and TIFF instead. JPEG samples are
-never decoded.
+Set `ImageDecodeOptions.AllowEncoded = false` to decode every format instead, JPEG included.
+`DecodePixels` always decodes.
 
 ## Formats
 
 | Format | Supported | Not supported |
 |---|---|---|
-| JPEG | Baseline, extended sequential and progressive Huffman (SOF0, SOF1, SOF2); 8-bit; 1, 3 or 4 components; JFIF density; EXIF. Headers only. | Arithmetic coding, lossless, hierarchical, 12-bit, height in a DNL segment. |
+| JPEG | Baseline, extended sequential and progressive Huffman (SOF0, SOF1, SOF2); 8-bit; grey, YCbCr, RGB, CMYK and YCCK; any sampling factors 1 to 4 in whole ratios; restart intervals; reduced-size decoding at 1/2, 1/4, 1/8; JFIF density; EXIF. Samples identical to libjpeg-turbo's default decode (accurate integer IDCT, fancy upsampling). | Arithmetic coding, lossless, hierarchical, 12-bit, height in a DNL segment. Missing Huffman tables (Motion JPEG frames) and data ending before the end of image marker are corrupt. |
 | PNG | Every colour type and bit depth; Adam7; all filters; `PLTE`, `tRNS`, `pHYs`, `eXIf`. | Unknown critical chunks. CRCs are not checked. |
 | GIF | 87a and 89a; first frame; interlaced; global and local colour tables; transparency. Truncated data decodes with the rest filled. | Later frames. |
 | TIFF | First page; classic and BigTIFF; both byte orders; strips and tiles; chunky and planar; none, LZW, Deflate, PackBits, CCITT modified Huffman, Group 3, Group 4; horizontal predictor; grey (both polarities), RGB, palette, CMYK, YCbCr without subsampling; 1 to 16 bits per sample; associated and unassociated alpha; fill order 2; EXIF. | JPEG compression, floating point and 32-bit samples, floating point predictor, subsampled YCbCr, 16-bit palettes, RGB or CMYK below 8 bits, CIELab. |
@@ -156,7 +167,9 @@ resolution. `ExifReader.Read` reads a raw EXIF block.
 ## Performance
 
 Decoding to samples is faster than SixLabors.ImageSharp 3.1.12 on every PNG, GIF, TIFF, WebP and BMP
-file in the benchmark corpus. JPEG and other pass-through images take microseconds. Figures in
+file in the benchmark corpus. JPEG and other pass-through images take microseconds. Decoding JPEG
+samples at full size is currently 2 to 3.3 times slower than ImageSharp; it has not been tuned yet.
+Reduced-size decoding (`TargetSize`) does a fraction of the work. Figures in
 [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md); harness and corpus in
 [benchmarks/](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/benchmarks/README.md).
 
@@ -170,7 +183,9 @@ file in the benchmark corpus. JPEG and other pass-through images take microsecon
 
 ## Licence
 
-MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder ports parts of libwebp (BSD 3-Clause); its
-licence and patent grant are in [THIRD-PARTY-NOTICES.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/THIRD-PARTY-NOTICES.txt).
+MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder ports parts of libwebp (BSD 3-Clause). The JPEG
+decoder ports algorithms from libjpeg as libjpeg-turbo distributes it: this software is based in
+part on the work of the Independent JPEG Group. Both licences, and libwebp's patent grant, are in
+[THIRD-PARTY-NOTICES.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/THIRD-PARTY-NOTICES.txt).
 
 Made by [Two Fat Monkeys](https://twofatmonkeys.com).

@@ -22,10 +22,17 @@ internal static class JpegReader
     private const byte App1 = 0xE1;
     private const byte App14 = 0xEE;
 
+    /// <summary>
+    /// Returns the file undecoded when the options allow, which costs only this header walk, and
+    /// otherwise decodes its samples with <see cref="JpegDecoder"/>.
+    /// </summary>
     public static DecodedImage Read(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
         var header = ReadHeader(data, options.ReadExif);
-        return Build(data, options, header);
+        options.EnsureWithinLimits(ImageFormat.Jpeg, header.Width, header.Height, header.Components * 8);
+        return options.AllowEncoded
+            ? Build(data, header)
+            : JpegDecoder.Decode(data, options, ResolutionOf(header), header.Exif);
     }
 
     public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlyMemory<byte> data)
@@ -158,14 +165,9 @@ internal static class JpegReader
         return new Resolution(x, y, unit);
     }
 
-    private static DecodedImage Build(ReadOnlyMemory<byte> data, ImageDecodeOptions options, in JpegHeader header)
+    private static DecodedImage Build(ReadOnlyMemory<byte> data, in JpegHeader header)
     {
-        var (width, height, components, adobe, jfifResolution, exif) = header;
-        if (!options.AllowEncoded)
-            throw ImagingException.Unsupported(ImageFormat.Jpeg, "JPEG samples are not decoded by this library; allow encoded output to read JPEG images.");
-
-        options.EnsureWithinLimits(ImageFormat.Jpeg, width, height, components * 8);
-
+        var (width, height, components, adobe, _, exif) = header;
         var colour = components switch
         {
             1 => ColourModel.Grey,
@@ -177,14 +179,16 @@ internal static class JpegReader
         // them with an APP14 Adobe segment. Without that segment the samples are not inverted.
         bool inverted = components == 4 && adobe;
 
-        var resolution = jfifResolution.IsKnown ? jfifResolution
-            : exif is not null && exif.TryGetResolution(out var fromExif) ? fromExif
-            : jfifResolution;
-
         var encoded = new EncodedImage(EncodedImageKind.Jpeg, data, inverted);
         return new DecodedImage(ImageFormat.Jpeg, width, height, colour, 8, pixels: null,
-            encoded: encoded, resolution: resolution, exif: exif);
+            encoded: encoded, resolution: ResolutionOf(header), exif: exif);
     }
+
+    /// <summary>The JFIF density when it gives a real unit, else the EXIF resolution, else the JFIF aspect ratio.</summary>
+    private static Resolution ResolutionOf(in JpegHeader header) =>
+        header.JfifResolution.IsKnown ? header.JfifResolution
+        : header.Exif is not null && header.Exif.TryGetResolution(out var fromExif) ? fromExif
+        : header.JfifResolution;
 
     private static string DescribeFrame(byte marker) => marker switch
     {
