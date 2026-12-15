@@ -538,6 +538,11 @@ internal ref struct Vp8LDecoder
             }
 
             var cache = cacheArray.AsSpan(0, cacheSize);
+
+            // The loop works on a copy of the bit reader. Every call on it is inlined, so its
+            // bit buffer and count live in registers rather than being loaded from and stored
+            // to this decoder around each symbol, which is the chain every symbol waits on.
+            var br = _br;
             int pos = 0, col = 0, row = 0, lastCached = 0;
             ref readonly var group = ref groups[0];
 
@@ -553,7 +558,7 @@ internal ref struct Vp8LDecoder
                 }
                 else
                 {
-                    int code = ReadSymbol(tables, group.Green);
+                    int code = ReadSymbol(ref br, tables, group.Green);
                     if (code < LiteralCodes)
                     {
                         if (group.IsTrivialLiteral)
@@ -562,16 +567,16 @@ internal ref struct Vp8LDecoder
                         }
                         else
                         {
-                            uint red = (uint)ReadSymbol(tables, group.Red);
-                            uint blue = (uint)ReadSymbol(tables, group.Blue);
-                            uint alpha = (uint)ReadSymbol(tables, group.Alpha);
+                            uint red = (uint)ReadSymbol(ref br, tables, group.Red);
+                            uint blue = (uint)ReadSymbol(ref br, tables, group.Blue);
+                            uint alpha = (uint)ReadSymbol(ref br, tables, group.Alpha);
                             pixel = alpha << 24 | red << 16 | (uint)code << 8 | blue;
                         }
                     }
                     else if (code < LiteralCodes + LengthCodes)
                     {
-                        int length = ReadPrefixValue(code - LiteralCodes);
-                        int distance = DistanceFor(width, ReadPrefixValue(ReadSymbol(tables, group.Distance)));
+                        int length = ReadPrefixValue(ref br, code - LiteralCodes);
+                        int distance = DistanceFor(width, ReadPrefixValue(ref br, ReadSymbol(ref br, tables, group.Distance)));
                         if (distance > pos || length > total - pos)
                             throw Corrupt("A backward reference reaches outside the image.");
 
@@ -584,7 +589,7 @@ internal ref struct Vp8LDecoder
                             row++;
                         }
 
-                        if (_br.IsOverrun)
+                        if (br.IsOverrun)
                             throw Truncated();
                         if (pos < total && (col & mask) != 0)
                             group = ref groups[GroupIndex(meta, metaBits, metaWidth, col, row)];
@@ -612,7 +617,7 @@ internal ref struct Vp8LDecoder
                 {
                     col = 0;
                     row++;
-                    if (_br.IsOverrun)
+                    if (br.IsOverrun)
                         throw Truncated();
                     if (cacheSize > 0)
                     {
@@ -622,8 +627,9 @@ internal ref struct Vp8LDecoder
                 }
             }
 
-            if (_br.IsOverrun)
+            if (br.IsOverrun)
                 throw Truncated();
+            _br = br;
         }
         finally
         {
@@ -638,32 +644,32 @@ internal ref struct Vp8LDecoder
 
     /// <summary>Decodes one symbol: one root table lookup, and a second level lookup for long codes.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int ReadSymbol(ReadOnlySpan<HuffmanCode> tables, int tree)
+    private static int ReadSymbol(ref Vp8LBitReader br, ReadOnlySpan<HuffmanCode> tables, int tree)
     {
-        _br.Ensure(Vp8LHuffman.MaxCodeLength);
-        int index = tree + (int)(_br.Peek() & 0xFF);
+        br.Ensure(Vp8LHuffman.MaxCodeLength);
+        int index = tree + (int)(br.Peek() & 0xFF);
         var code = tables[index];
         int extra = code.Bits - Vp8LHuffman.RootBits;
         if (extra > 0)
         {
-            _br.Skip(Vp8LHuffman.RootBits);
-            index += code.Value + (int)(_br.Peek() & ((1u << extra) - 1));
+            br.Skip(Vp8LHuffman.RootBits);
+            index += code.Value + (int)(br.Peek() & ((1u << extra) - 1));
             code = tables[index];
         }
 
-        _br.Skip(code.Bits);
+        br.Skip(code.Bits);
         return code.Value;
     }
 
     /// <summary>Turns a length or distance prefix symbol and its extra bits into a value from 1.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int ReadPrefixValue(int symbol)
+    private static int ReadPrefixValue(ref Vp8LBitReader br, int symbol)
     {
         if (symbol < 4)
             return symbol + 1;
         int extraBits = (symbol - 2) >> 1;
         int offset = (2 + (symbol & 1)) << extraBits;
-        return offset + (int)_br.ReadBits(extraBits) + 1;
+        return offset + (int)br.ReadBits(extraBits) + 1;
     }
 
     /// <summary>Maps a distance code to a distance in pixels: the first 120 are 2D neighbourhood offsets.</summary>
