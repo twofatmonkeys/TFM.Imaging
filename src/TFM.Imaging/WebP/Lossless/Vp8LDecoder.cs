@@ -37,7 +37,7 @@ internal ref struct Vp8LDecoder
     /// The 120 short distance codes of the spec's (xi, yi) table, one byte each: yi (rows up) in
     /// the high nibble, 8 - xi in the low nibble, where xi counts columns to the left.
     /// </summary>
-    private static ReadOnlySpan<byte> DistanceMap =>
+    internal static ReadOnlySpan<byte> DistanceMap =>
     [
         0x18, 0x07, 0x17, 0x19, 0x28, 0x06, 0x27, 0x29, 0x16, 0x1a,
         0x26, 0x2a, 0x38, 0x05, 0x37, 0x39, 0x15, 0x1b, 0x36, 0x3a,

@@ -37,6 +37,8 @@ public class EncodeBenchmarks
     {
         "Jpeg q85" => ImageEncoder.EncodeJpeg(_tfmSource, new JpegEncodeOptions { Quality = 85 }).Length,
         "Png" => ImageEncoder.EncodePng(_tfmSource).Length,
+        // Quality 75 as SkiaBaseline.EncodeWebPLossless asks libwebp for.
+        "WebP lossless" => ImageEncoder.EncodeWebP(_tfmSource, new WebPEncodeOptions { Lossless = true, Quality = 75 }).Length,
         _ => -1,
     };
 

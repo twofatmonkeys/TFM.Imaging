@@ -103,7 +103,15 @@ The WebP decoder (src/TFM.Imaging/WebP) is a C# port of parts of libwebp 1.6.0
 tree_dec.c, quant_dec.c, frame_dec.c, io_dec.c, src/dsp/dec.c, upsampling.c, yuv.h,
 src/utils/bit_reader_*), and the structure of the lossless decoder, its Huffman tables and
 transforms, and the alpha unfilters (src/dec/vp8l_dec.c, src/utils/huffman_utils.c,
-src/dsp/lossless.c, src/dsp/filters.c). Each ported file says so in its header.
+src/dsp/lossless.c, src/dsp/filters.c). The lossless WebP encoder (src/TFM.Imaging/WebP/Lossless:
+Vp8LEncoder.cs, Vp8LBackwardRefs.cs, Vp8LBackwardRefsCost.cs, Vp8LHistogram.cs,
+Vp8LHistogramImage.cs, Vp8LPredictorEncoder.cs, Vp8LEntropy.cs, Vp8LHuffmanEncoder.cs,
+Vp8LBitWriter.cs) is a C# port of libwebp's lossless encoder at its method 4: src/enc/vp8l_enc.c,
+backward_references_enc.c, backward_references_cost_enc.c, histogram_enc.c, predictor_enc.c, the
+parts of src/dsp/lossless_enc.c they use (including its logarithm tables), src/utils/palette.c,
+huffman_encode_utils.c, color_cache_utils.h and the VP8L part of bit_writer_utils.c. The original C
+files are not included; the port is restructured around spans and pooled buffers, and leaves out
+the branches that only other effort levels use. Each ported file says so in its header.
 
 libwebp's licence (COPYING):
 

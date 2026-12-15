@@ -344,10 +344,10 @@ internal static class Vp8LTransforms
 
     /// <summary>The per channel floor of the mean.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint Average2(uint a, uint b) => (((a ^ b) & 0xFEFEFEFE) >> 1) + (a & b);
+    internal static uint Average2(uint a, uint b) => (((a ^ b) & 0xFEFEFEFE) >> 1) + (a & b);
 
     /// <summary>Picks top or left, whichever is nearer to left + top - top-left in Manhattan distance; a tie picks top.</summary>
-    private static uint Select(uint top, uint left, uint topLeft)
+    internal static uint Select(uint top, uint left, uint topLeft)
     {
         int topMinusLeft =
             Sub3((int)(top >> 24), (int)(left >> 24), (int)(topLeft >> 24)) +
@@ -360,13 +360,13 @@ internal static class Vp8LTransforms
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Sub3(int a, int b, int c) => Math.Abs(b - c) - Math.Abs(a - c);
 
-    private static uint ClampAddSubtractFull(uint a, uint b, uint c) =>
+    internal static uint ClampAddSubtractFull(uint a, uint b, uint c) =>
         ((uint)Clamp((int)(a >> 24) + (int)(b >> 24) - (int)(c >> 24)) << 24) |
         ((uint)Clamp((int)((a >> 16) & 0xFF) + (int)((b >> 16) & 0xFF) - (int)((c >> 16) & 0xFF)) << 16) |
         ((uint)Clamp((int)((a >> 8) & 0xFF) + (int)((b >> 8) & 0xFF) - (int)((c >> 8) & 0xFF)) << 8) |
         (uint)Clamp((int)(a & 0xFF) + (int)(b & 0xFF) - (int)(c & 0xFF));
 
-    private static uint ClampAddSubtractHalf(uint average, uint c) =>
+    internal static uint ClampAddSubtractHalf(uint average, uint c) =>
         ((uint)Half((int)(average >> 24), (int)(c >> 24)) << 24) |
         ((uint)Half((int)(average >> 16) & 0xFF, (int)(c >> 16) & 0xFF) << 16) |
         ((uint)Half((int)(average >> 8) & 0xFF, (int)(c >> 8) & 0xFF) << 8) |

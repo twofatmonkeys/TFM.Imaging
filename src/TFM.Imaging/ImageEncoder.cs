@@ -1,5 +1,6 @@
 using TFM.Imaging.Jpeg;
 using TFM.Imaging.Png;
+using TFM.Imaging.WebP;
 
 namespace TFM.Imaging;
 
@@ -63,6 +64,29 @@ public sealed record PngEncodeOptions
     }
 }
 
+/// <summary>Choices for <see cref="ImageEncoder.EncodeWebP(PixelImage, WebPEncodeOptions?)"/>.</summary>
+public sealed record WebPEncodeOptions
+{
+    /// <summary>
+    /// 1 to 100, as libwebp, Pillow and SkiaSharp take it. Lossless, it trades time for size:
+    /// higher searches harder for a smaller file, and every value keeps the pixels exactly.
+    /// Defaults to 80.
+    /// </summary>
+    public int Quality { get; init; } = 80;
+
+    /// <summary>
+    /// Whether to encode losslessly (VP8L): the pixels, alpha included, come back exactly.
+    /// Defaults to <see langword="false"/>; lossy WebP is not available yet, so set this.
+    /// </summary>
+    public bool Lossless { get; init; }
+
+    internal void Validate()
+    {
+        if (Quality is < 1 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(Quality), Quality, "WebP quality is 1 to 100.");
+    }
+}
+
 /// <summary>
 /// Encodes working pixels to a file format. Pure managed code, safe to call concurrently. No
 /// metadata is ever written: no EXIF, GPS, XMP or colour profile, so nothing about where or with
@@ -101,15 +125,38 @@ public static class ImageEncoder
     }
 
     /// <summary>
-    /// Encodes in a format chosen at run time, with defaults apart from <paramref name="quality"/>
-    /// (1 to 100), which lossy formats use and PNG ignores.
+    /// WebP in the simple format, a single VP8L chunk when <see cref="WebPEncodeOptions.Lossless"/>
+    /// is set: grey, RGB or RGBA kept exactly, the colour of fully transparent pixels included.
+    /// The encoder follows libwebp's lossless encoder at its default effort (method 4).
     /// </summary>
-    /// <exception cref="ImagingException"><see cref="ImagingErrorKind.Unsupported"/> for a format this library does not encode.</exception>
+    /// <exception cref="ImagingException">
+    /// <see cref="ImagingErrorKind.LimitExceeded"/> for a side over 16,383 pixels;
+    /// <see cref="ImagingErrorKind.Unsupported"/> when <see cref="WebPEncodeOptions.Lossless"/> is
+    /// not set, as lossy WebP encoding is not available yet.
+    /// </exception>
+    public static byte[] EncodeWebP(PixelImage image, WebPEncodeOptions? options = null) =>
+        ToArray(image, stream => EncodeWebP(image, stream, options));
+
+    /// <inheritdoc cref="EncodeWebP(PixelImage, WebPEncodeOptions?)"/>
+    public static void EncodeWebP(PixelImage image, Stream destination, WebPEncodeOptions? options = null)
+    {
+        Check(image, destination);
+        options ??= new WebPEncodeOptions();
+        options.Validate();
+        WebPEncoder.Encode(image, options, destination);
+    }
+
+    /// <summary>
+    /// Encodes in a format chosen at run time, with defaults apart from <paramref name="quality"/>
+    /// (1 to 100), which lossy formats use and PNG ignores. WebP is lossy WebP.
+    /// </summary>
+    /// <exception cref="ImagingException"><see cref="ImagingErrorKind.Unsupported"/> for a format this library does not encode, which for now includes lossy WebP.</exception>
     public static byte[] Encode(PixelImage image, ImageFormat format, int quality) => format switch
     {
         ImageFormat.Jpeg => EncodeJpeg(image, new JpegEncodeOptions { Quality = quality }),
         ImageFormat.Png => EncodePng(image),
-        _ => throw ImagingException.Unsupported(format, $"{format} encoding is not available; JPEG and PNG are.")
+        ImageFormat.WebP => EncodeWebP(image, new WebPEncodeOptions { Quality = quality }),
+        _ => throw ImagingException.Unsupported(format, $"{format} encoding is not available; JPEG, PNG and lossless WebP are.")
     };
 
     private static void Check(PixelImage image, Stream destination)
