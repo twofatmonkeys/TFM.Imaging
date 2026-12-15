@@ -1,7 +1,8 @@
 # Benchmarks
 
-Measures TFM.Imaging against SixLabors.ImageSharp 3.1.12 (the version TFM.Scryber.Core shipped) on
-a generated corpus. Results: [docs/benchmarks.md](../docs/benchmarks.md) and `results/`.
+Measures TFM.Imaging against SixLabors.ImageSharp 3.1.12 (the version TFM.Scryber.Core shipped) and
+SkiaSharp 3.119.2 (the version server-side image pipelines use) on a generated corpus. Results:
+[docs/benchmarks.md](../docs/benchmarks.md) and `results/`.
 
 ## Run
 
@@ -47,18 +48,36 @@ pass-through formats.
 | `results/decode-bmp.csv` | Decode, BMP, after its rows were vectorised (added later) |
 | `results/cold-start-*.txt` | First decodes in a fresh process, before and after `AggressiveOptimization` (samples, default, net8.0) |
 | `results/scryber-end-to-end-*.md` | Render time and PDF size, ImageSharp and TFM.Imaging builds |
+| `results/skia-baseline.md` | SkiaSharp rows before any TFM.Imaging processing exists: JPEG decode, resize, encode, thumbnail pipelines |
 
 ## What each method measures
+
+`DecodeBenchmarks` runs every corpus file:
 
 | Method | Work |
 |---|---|
 | `ImageSharp` | `Image.Load<Rgba32>`, then the copy into RGB24 rows and an alpha plane that TFM.Scryber.Core's ImageSharp classes do before writing a PDF image stream. The baseline. |
 | `ImageSharpIdentify` | `Image.Identify`: header only. The fair comparison for JPEG, whose samples TFM.Imaging never decodes. |
+| `Skia` | `SKCodec.Create` and `SKBitmap.Decode`, to SkiaSharp's native 32-bit layout. -1 (a few microseconds) for TIFF, which SkiaSharp has no codec for. |
 | `TfmImaging` | `ImageDecoder.Decode` with default options: PDF-ready samples, or the data still encoded where a PDF can embed it as is (JPEG, most PNGs, single-strip CCITT). |
 | `TfmImagingSamples` | The same with `AllowEncoded = false`, forcing a full decode, to show the decoders themselves. JPEG reports an error here by design. |
+
+The processing classes have a `Skia` baseline row doing what server-side pipelines do with
+SkiaSharp today (`SkiaBaseline.cs`: linear filtering with linear mipmaps, fit inside a box without
+enlarging). TFM.Imaging rows are added as each capability ships.
+
+| Class | Cases |
+|---|---|
+| `ResizeBenchmarks` | Decoded pixels to fit 1600, 400 and 160 pixel boxes |
+| `EncodeBenchmarks` | Decoded M and L photos to JPEG q85, PNG, WebP q80, lossless WebP |
+| `ThumbnailBenchmarks` | Bytes to bytes: JPEG to a 400 JPEG thumbnail; the 12 megapixel phone photo rotated upright to a 600 JPEG; PNG to a 1280 WebP rendition; PNG with alpha flattened onto white as JPEG |
+
+The corpus `Phone/phone_orient6.jpg` is 4032x3024 with EXIF orientation 6, as phones store a
+portrait photo.
 
 ImageSharp allocates pixel memory from its own pool outside the managed heap, so BenchmarkDotNet's
 "Allocated" column understates it; compare allocation only between TFM.Imaging runs.
 
 Neither project is in the solution: they run by hand, not in CI, and `TFM.Imaging.Benchmarks`
-references ImageSharp 3.1.12, whose NuGet vulnerability advisories CI treats as errors.
+references ImageSharp 3.1.12, whose NuGet vulnerability advisories CI treats as errors. For the same
+reason, build it without `ContinuousIntegrationBuild=true`; the advisories are its only warnings.

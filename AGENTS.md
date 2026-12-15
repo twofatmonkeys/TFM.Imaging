@@ -4,17 +4,37 @@ Repo level notes for anyone, human or agent, working in this repo.
 
 ## What this repo is
 
-`TFM.Imaging`: fast, pure managed image decoding for JPEG, PNG, GIF, TIFF, WebP and BMP, with EXIF,
-built for PDF output and Blazor WebAssembly. Its first consumer is TFM.Scryber.Core, which
-replaces SixLabors.ImageSharp with it.
+`TFM.Imaging`: fast, pure managed image decoding and processing for JPEG, PNG, GIF, TIFF, WebP and
+BMP, with EXIF, built for PDF output, server-side image pipelines and Blazor WebAssembly. Its first
+consumer is TFM.Scryber.Core, which replaces SixLabors.ImageSharp with it. The widened scope
+replaces SkiaSharp in the TFM server projects so they need no native image library and no
+fontconfig or freetype in their containers.
+
+## Scope
+
+Everything a consumer needs to turn an uploaded image into a stored or served one lives in this one
+package. Do not split processing into a separate package.
+
+| Capability | Status |
+|---|---|
+| Decode to native layout (`ImageDecoder`, `DecodedImage`) | Shipped, except JPEG samples |
+| EXIF reading (`ExifReader`, `ExifData`) | Shipped |
+| JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding | Planned |
+| Conversion to working RGB/RGBA8, flattening alpha onto a background | Planned |
+| EXIF orientation: read the tag and apply all eight orientations to pixels | Planned |
+| Resize (quality downscaling, not plain bilinear), crop, and fit to a box with padding | Planned |
+| Encode JPEG, PNG and WebP | Planned |
+
+Update the status column, the architecture notes below, `README.md` and the csproj description in
+the same commit that ships a capability. Until then the README describes only what is shipped.
 
 Created from the TFM NuGet package scaffold. The layout, the MSBuild property split, the version
 schema and the workflows are the shared TFM standard and are documented in `docs/`.
 
 ## Architecture
 
-Decoding only: no encoding, resizing or drawing. No package dependencies, no native code, no
-`unsafe`, so it runs in Blazor WebAssembly.
+Decoding, conversion, orientation, resizing and encoding (see Scope). No package dependencies, no
+native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keeps the same rules.
 
 - `ImageDecoder` (static): `DetectFormat` by signature, `Decode(ReadOnlyMemory<byte>, options)`
   dispatching to one internal decoder per format folder (`Jpeg/`, `Png/`, `Gif/`, `Tiff/`, `WebP/`,
@@ -28,7 +48,8 @@ Decoding only: no encoding, resizing or drawing. No package dependencies, no nat
   expand grey or palette images to RGB, never emit an alpha plane that is all 255.
 - `EncodedImage`: data handed back still encoded when a PDF can embed it as is (whole JPEG files,
   PNG IDAT zlib streams with PNG predictors, CCITT fax data). `AllowEncoded` turns it off, except
-  for JPEG, whose samples this library never decodes.
+  for JPEG, whose samples are not decoded yet. When JPEG sample decoding ships, passing JPEG
+  through undecoded must stay the default so the PDF path does not pay for a decode it discards.
 - `ImagingException` with `ImagingErrorKind` (`Unsupported`, `Corrupt`, `LimitExceeded`) is the
   only exception a decoder may let escape for any input. `ImageDecodeOptions` limits are checked
   from the header, before allocating.

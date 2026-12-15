@@ -174,6 +174,14 @@ The BMP files were added to the corpus after this run, so they are not in this t
   (`M/diagram_rgb.png`).
 - Large decoded images spend most of their time in Scryber compressing the samples.
 
+## SkiaSharp baseline (processing)
+
+TFM.Imaging is widening to replace SkiaSharp 3.119.2 in server-side image pipelines: JPEG sample
+decoding, resizing and encoding. The SkiaSharp rows for that work were measured before any of it
+exists in TFM.Imaging, on a different machine from the figures above:
+[benchmarks/results/skia-baseline.md](../benchmarks/results/skia-baseline.md). TFM.Imaging rows are
+added to the same benchmark classes as each capability ships.
+
 ## Reproduce
 
 ```powershell

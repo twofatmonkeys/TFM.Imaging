@@ -1,6 +1,7 @@
 using BenchmarkDotNet.Attributes;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 
 namespace TFM.Imaging.Benchmarks;
 
@@ -61,6 +62,21 @@ public class DecodeBenchmarks
 
     [Benchmark]
     public long ImageSharpIdentify() => Image.Identify(_data).Width;
+
+    /// <summary>
+    /// SkiaSharp decoding to its native 32-bit layout, as server-side pipelines do before resizing.
+    /// -1 for a format SkiaSharp does not decode (TIFF).
+    /// </summary>
+    [Benchmark]
+    public long Skia()
+    {
+        // SKBitmap.Decode throws rather than returning null for a format it has no codec for.
+        using var codec = SKCodec.Create(SKData.CreateCopy(_data));
+        if (codec is null)
+            return -1;
+        using var bitmap = SKBitmap.Decode(codec);
+        return bitmap.ByteCount;
+    }
 
     [Benchmark]
     public long TfmImaging()

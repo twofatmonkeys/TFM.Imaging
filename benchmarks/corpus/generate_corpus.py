@@ -139,7 +139,21 @@ def main():
         save(p, folder, "photo_baseline.jpg", "JPEG", quality=88)
         save(p, folder, "photo_progressive.jpg", "JPEG", quality=88, progressive=True)
         save(p, folder, "photo_exiffirst.jpg", "JPEG", quality=88, exif=camera_exif())
+        save(p, folder, "photo_baseline_444.jpg", "JPEG", quality=88, subsampling=0)
+        save(p, folder, "photo_progressive_444.jpg", "JPEG", quality=88, subsampling=0, progressive=True)
+        save(p.convert("L"), folder, "photo_grey.jpg", "JPEG", quality=88)
+        save(p.convert("CMYK"), folder, "photo_cmyk.jpg", "JPEG", quality=88)
         print(size, "done:", len(os.listdir(folder)), "files")
+
+    # A 12 megapixel phone photo held sideways, as phones store portrait shots: the pixels are
+    # landscape and EXIF orientation 6 says to rotate them 90 degrees clockwise for display.
+    folder = os.path.join(HERE, "out", "Phone")
+    os.makedirs(folder, exist_ok=True)
+    exif = Image.Exif()
+    exif[0x010F] = "Acme"
+    exif[0x0112] = 6
+    save(photo(4032, 3024), folder, "phone_orient6.jpg", "JPEG", quality=88, exif=exif.tobytes())
+    print("Phone done:", len(os.listdir(folder)), "files")
 
 
 if __name__ == "__main__":
