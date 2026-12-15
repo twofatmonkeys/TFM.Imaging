@@ -76,6 +76,30 @@ public class Vp8LVectorTests
         }
     }
 
+    [Fact]
+    public void CrossColour_VectorMatchesScalar_ForEveryTileAndRowWidth()
+    {
+        var random = new Random(33);
+        for (int bits = 2; bits <= 5; bits++)
+        {
+            for (int width = 1; width <= 70; width++)
+            {
+                const int Height = 5;
+                var pixels = RandomPixels(random, width * Height);
+                int tilesPerRow = Vp8LTransforms.SubSampleSize(width, bits);
+                var multipliers = RandomPixels(random, tilesPerRow * Vp8LTransforms.SubSampleSize(Height, bits));
+
+                var expected = (uint[])pixels.Clone();
+                Vp8LTransforms.CrossColour(expected, width, Height, bits, multipliers, vectorised: false);
+                var actual = (uint[])pixels.Clone();
+                Vp8LTransforms.CrossColour(actual, width, Height, bits, multipliers, vectorised: true);
+
+                Assert.True(expected.AsSpan().SequenceEqual(actual), $"tile bits {bits}, width {width}");
+                Assert.False(expected.AsSpan().SequenceEqual(pixels));
+            }
+        }
+    }
+
     private static uint[] RandomPixels(Random random, int count)
     {
         var pixels = new uint[count];

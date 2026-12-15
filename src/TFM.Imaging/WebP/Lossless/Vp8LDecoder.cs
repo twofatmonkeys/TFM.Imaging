@@ -196,7 +196,7 @@ internal ref struct Vp8LDecoder
                         Vp8LTransforms.Predictor(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));
                         break;
                     case Vp8LTransformType.CrossColour:
-                        Vp8LTransforms.CrossColour(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));
+                        Vp8LTransforms.CrossColour(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength), Vector128.IsHardwareAccelerated);
                         break;
                     case Vp8LTransformType.ColourIndexing:
                         Vp8LTransforms.ColourIndexing(span, t.Width, height, t.Bits, t.Data.AsSpan(0, t.DataLength));

@@ -79,7 +79,7 @@ internal static class Vp8LTransforms
         }
     }
 
-    public static void CrossColour(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> multipliers)
+    public static void CrossColour(Span<uint> pixels, int width, int height, int bits, ReadOnlySpan<uint> multipliers, bool vectorised)
     {
         int tilesPerRow = SubSampleSize(width, bits);
         int tileWidth = 1 << bits;
@@ -94,7 +94,8 @@ internal static class Vp8LTransforms
                 int greenToBlue = (sbyte)(m >> 8);
                 int redToBlue = (sbyte)(m >> 16);
                 var run = row.Slice(x, Math.Min(tileWidth, width - x));
-                for (int i = 0; i < run.Length; i++)
+                int i = vectorised ? CrossColourRun(run, greenToRed, greenToBlue, redToBlue) : 0;
+                for (; i < run.Length; i++)
                 {
                     uint argb = run[i];
                     int green = (sbyte)(argb >> 8);
@@ -107,6 +108,48 @@ internal static class Vp8LTransforms
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The pixels of one tile, a vector at a time, with the arithmetic of the scalar loop in
+    /// 32-bit lanes. Returns how many pixels it handled, leaving a tail shorter than a vector.
+    /// </summary>
+    private static int CrossColourRun(Span<uint> run, int greenToRed, int greenToBlue, int redToBlue)
+    {
+        ref uint first = ref MemoryMarshal.GetReference(run);
+        int i = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            var toRed = Vector256.Create(greenToRed);
+            var toBlue = Vector256.Create(greenToBlue);
+            var redToBlues = Vector256.Create(redToBlue);
+            var low = Vector256.Create(0xFF);
+            for (int last = run.Length - Vector256<uint>.Count; i <= last; i += Vector256<uint>.Count)
+            {
+                var argb = Vector256.LoadUnsafe(ref first, (nuint)i).AsInt32();
+                var green = (argb << 16) >> 24;
+                var red = ((argb >> 16) + ((toRed * green) >> 5)) & low;
+                var blue = argb + ((toBlue * green) >> 5) + ((redToBlues * ((red << 24) >> 24)) >> 5);
+                ((argb & Vector256.Create(unchecked((int)0xFF00FF00))) | (red << 16) | (blue & low)).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+            }
+        }
+
+        {
+            var toRed = Vector128.Create(greenToRed);
+            var toBlue = Vector128.Create(greenToBlue);
+            var redToBlues = Vector128.Create(redToBlue);
+            var low = Vector128.Create(0xFF);
+            for (int last = run.Length - Vector128<uint>.Count; i <= last; i += Vector128<uint>.Count)
+            {
+                var argb = Vector128.LoadUnsafe(ref first, (nuint)i).AsInt32();
+                var green = (argb << 16) >> 24;
+                var red = ((argb >> 16) + ((toRed * green) >> 5)) & low;
+                var blue = argb + ((toBlue * green) >> 5) + ((redToBlues * ((red << 24) >> 24)) >> 5);
+                ((argb & Vector128.Create(unchecked((int)0xFF00FF00))) | (red << 16) | (blue & low)).AsUInt32().StoreUnsafe(ref first, (nuint)i);
+            }
+        }
+
+        return i;
     }
 
     /// <summary>
