@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -70,7 +71,7 @@ internal static class PngFilter
                 if (first)
                     UnfilterSub(filtered, current, bpp, pixelSteps);
                 else
-                    UnfilterPaeth(filtered, previous, current, bpp, pixelSteps);
+                    UnfilterPaeth(filtered, previous, current, bpp, vectorised && bpp <= 8);
                 break;
             default:
                 throw ImagingException.Corrupt(ImageFormat.Png, $"A PNG row uses filter type {filter}; only 0 to 4 exist.");
@@ -180,17 +181,21 @@ internal static class PngFilter
             {
                 var b = Vector128.WidenLower(Vector128.LoadUnsafe(ref above, (nuint)i)).AsInt16();
                 var raw = Vector128.WidenLower(Vector128.LoadUnsafe(ref source, (nuint)i)).AsInt16();
+                // Everything that does not involve a is computed off the chain that links one
+                // pixel to the next, including the result for each of the three predictions, so
+                // that chain is only: two differences, two comparisons and a select.
                 var da = b - c;
-                var db = a - c;
                 var pa = Vector128.Abs(da);
+                var viaB = (raw + b) & low;
+                var viaC = (raw + c) & low;
+                var db = a - c;
                 var pb = Vector128.Abs(db);
                 var pc = Vector128.Abs(da + db);
-                var smallest = Vector128.Min(pc, Vector128.Min(pa, pb));
 
-                // Ties go to a, then b, then c, as in the scalar predictor.
-                var predicted = Vector128.ConditionalSelect(Vector128.Equals(smallest, pa), a,
-                    Vector128.ConditionalSelect(Vector128.Equals(smallest, pb), b, c));
-                a = (raw + predicted) & low;
+                // The scalar predictor takes a when pa <= pb and pa <= pc, else b when pb <= pc.
+                var notA = Vector128.GreaterThan(pa, pb) | Vector128.GreaterThan(pa, pc);
+                var viaBOrC = Vector128.ConditionalSelect(Vector128.GreaterThan(pb, pc), viaC, viaB);
+                a = Vector128.ConditionalSelect(notA, viaBOrC, (raw + a) & low);
                 c = b;
                 Vector128.Narrow(a, a).AsByte().StoreUnsafe(ref target, (nuint)i);
             }
@@ -204,16 +209,42 @@ internal static class PngFilter
                 current[i] = (byte)(filtered[i] + previous[i]);
         }
 
-        for (; i < filtered.Length; i++)
+        if (bpp == 1 && i < filtered.Length)
         {
-            int a = current[i - bpp];
-            int b = previous[i];
-            int c = previous[i - bpp];
-            int pa = Math.Abs(b - c);
-            int pb = Math.Abs(a - c);
-            int pc = Math.Abs(a + b - c - c);
-            int predicted = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-            current[i] = (byte)(filtered[i] + predicted);
+            // One byte per pixel: the left and upper left bytes stay in registers, so the only
+            // chain from one byte to the next is the predictor itself.
+            int a = current[i - 1];
+            int c = previous[i - 1];
+            for (; i < filtered.Length; i++)
+            {
+                int b = previous[i];
+                a = (byte)(filtered[i] + PaethPredictor(a, b, c));
+                current[i] = (byte)a;
+                c = b;
+            }
+            return;
         }
+
+        for (; i < filtered.Length; i++)
+            current[i] = (byte)(filtered[i] + PaethPredictor(current[i - bpp], previous[i], previous[i - bpp]));
+    }
+
+    /// <summary>
+    /// The Paeth predictor without branches: which of a, b and c is nearest to a + b - c depends
+    /// on the image, so a branch on it mispredicts on most photographs. Ties go to a, then b.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int PaethPredictor(int a, int b, int c)
+    {
+        int da = b - c;
+        int db = a - c;
+        int dc = da + db;
+        int pa = (da ^ (da >> 31)) - (da >> 31);
+        int pb = (db ^ (db >> 31)) - (db >> 31);
+        int pc = (dc ^ (dc >> 31)) - (dc >> 31);
+
+        // b unless pc < pb, then that unless pa is larger than either of the others.
+        int bOrC = c + (da & ~((pc - pb) >> 31));
+        return a + ((bOrC - a) & (((pb - pa) | (pc - pa)) >> 31));
     }
 }
