@@ -370,10 +370,9 @@ optimised; the first ten take 245 ms against 359 ms in total.
 
 ### Findings outside the bars
 
-- **Lossless WebP is 3.7 to 5.1 times SkiaSharp's time.** TFM.Imaging writes what libwebp writes at
-  method 4; SkiaSharp is believed to encode at a lower effort (not checked). Closing the gap needs
-  a lower effort mode, which would write different (likely larger) files. No consumer renders
-  lossless WebP by default.
+- **Lossless WebP was 3.7 to 5.1 times SkiaSharp's time.** TFM.Imaging wrote what libwebp writes
+  at method 4, SkiaSharp encodes at method 0. Closed since by encoding at SkiaSharp's effort by
+  default (next section).
 - **Progressive JPEG decoding is 2 to 6% behind ImageSharp** on three of the four progressive rows,
   while 8 to 15% ahead of SkiaSharp. Baseline, grey and CMYK files are ahead of both.
 - **Progressive JPEG decoding allocates 19 KB** beside the pooled buffers, above the 10 KB goal.
@@ -382,6 +381,30 @@ optimised; the first ten take 245 ms against 359 ms in total.
 - **Cold start is large next to steady state** (table above): a first thumbnail costs 7 to 13
   times a warm one. A host that serves its first images after each start should warm up with one
   render at start-up, or publish ReadyToRun.
+
+## WebP at SkiaSharp's effort
+
+SkiaSharp 3.119 encodes lossy WebP at libwebp's method 3 and lossless at method 0 (read from
+Skia's `SkWebpEncoderImpl.cpp`). TFM.Imaging now does the same by default, byte for byte what
+libwebp writes at those methods (lossy frames of opaque images; every lossless file), with
+method 4 behind `WebPEncodeOptions.HigherEffort` and `RenderOptions.WebPHigherEffort`. Same
+`--job short` run, encode and thumbnail classes only, at `bbcf346`, ms. Raw:
+[webp-effort](../benchmarks/results/webp-effort/).
+
+| Case | TFM.Imaging | Skia | Ratio | Phase 6 ratio (method 4) |
+|---|---:|---:|---:|---:|
+| M/photo_rgb.png WebP lossless | 88.63 | 98.32 | 0.90 | 5.14 |
+| L/photo_rgb.png WebP lossless | 1,296.41 | 1,462.55 | 0.89 | 3.73 |
+| M/photo_rgb.png WebP q80 | 231.14 | 163.55 | 1.41 | 1.40 |
+| L/photo_rgb.png WebP q80 | 1,727.62 | 1,249.61 | 1.38 | 1.41 |
+| L/photo_rgb.png to 1280 WebP q75 | 596.26 | 668.46 | 0.89 | 0.91 |
+
+- Lossless at method 0 writes files about 21% larger than method 4 on the corpus photos, and up to
+  76% larger on grey photos and diagrams.
+- Lossy gains no time: libwebp's methods 3 and 4 run the same loop and differ only in how texture
+  is weighed, so the files are within a percent of each other. The remaining 1.4x is tuning.
+- An alpha plane can take longer at method 3 than at method 4 (M/photo_rgba.png lossy q80, 347 ms
+  against 287 ms, measured by alternation outside this run), for a smaller ALPH chunk.
 
 ## Reproduce
 
