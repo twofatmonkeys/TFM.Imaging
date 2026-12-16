@@ -36,11 +36,12 @@ internal sealed class Vp8LHistogram
 {
     public const int LiteralIndex = 0, RedIndex = 1, BlueIndex = 2, AlphaIndex = 3, DistanceIndex = 4;
 
-    private const int RedOffset = 0;
-    private const int BlueOffset = 256;
-    private const int AlphaOffset = 512;
-    private const int DistanceOffset = 768;
-    private const int LiteralOffset = DistanceOffset + Vp8LEntropy.DistanceCodes;
+    // Where each population starts in a histogram's block, for code that counts into blocks directly.
+    public const int RedOffset = 0;
+    public const int BlueOffset = 256;
+    public const int AlphaOffset = 512;
+    public const int DistanceOffset = 768;
+    public const int LiteralOffset = DistanceOffset + Vp8LEntropy.DistanceCodes;
 
     private readonly uint[] _data;
     private readonly int _offset;

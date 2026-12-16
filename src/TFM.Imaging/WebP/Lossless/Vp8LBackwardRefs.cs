@@ -564,13 +564,16 @@ internal sealed class Vp8LBackwardRefs : IDisposable
         if (quality <= 25 || maxBits == 0)
             return 0;
 
-        var histos = new Vp8LOwnedHistogram[maxBits + 1];
+        // One histogram per cache size, 0 to maxBits, in equal blocks of one array.
+        int block = Vp8LHistogram.BlockSize(maxBits);
+        uint[] histoArray = ArrayPool<uint>.Shared.Rent((maxBits + 1) * block);
         uint[] caches = ArrayPool<uint>.Shared.Rent(2 << maxBits);
         try
         {
             caches.AsSpan(0, 2 << maxBits).Clear();
-            for (int i = 0; i <= maxBits; i++)
-                histos[i] = new Vp8LOwnedHistogram(i);
+            var histos = histoArray.AsSpan(0, (maxBits + 1) * block);
+            histos.Clear();
+            const int cacheCodes = Vp8LHistogram.LiteralOffset + Vp8LEntropy.LiteralCodes + Vp8LEntropy.LengthCodes;
 
             // The cache of i bits sits at offset 2^i, so all fit in 2^(max + 1).
             int pos = 0;
@@ -581,26 +584,29 @@ internal sealed class Vp8LBackwardRefs : IDisposable
                     uint pix = argb[pos++];
                     int a = (int)(pix >> 24), r = (int)((pix >> 16) & 0xFF), g = (int)((pix >> 8) & 0xFF), b = (int)(pix & 0xFF);
                     int key = HashPix(pix, 32 - maxBits);
-                    var h0 = histos[0].Histogram;
-                    h0.Blue[b]++;
-                    h0.Literal[g]++;
-                    h0.Red[r]++;
-                    h0.Alpha[a]++;
-                    for (int i = maxBits; i >= 1; i--, key >>= 1)
+                    histos[Vp8LHistogram.BlueOffset + b]++;
+                    histos[Vp8LHistogram.LiteralOffset + g]++;
+                    histos[Vp8LHistogram.RedOffset + r]++;
+                    histos[Vp8LHistogram.AlphaOffset + a]++;
+
+                    // A histogram with a cache counts the literal's four channels unless the
+                    // cache holds it, which on most images it seldom does. So the channels are
+                    // counted once, above, and each cache that holds the pixel takes them off
+                    // again; the first histogram's counts are added to the others at the end.
+                    for (int i = maxBits, at = maxBits * block; i >= 1; i--, key >>= 1, at -= block)
                     {
-                        var h = histos[i].Histogram;
                         ref uint slot = ref caches[(1 << i) + key];
                         if (slot == pix)
                         {
-                            h.Literal[Vp8LEntropy.LiteralCodes + Vp8LEntropy.LengthCodes + key]++;
+                            histos[at + cacheCodes + key]++;
+                            histos[at + Vp8LHistogram.BlueOffset + b]--;
+                            histos[at + Vp8LHistogram.LiteralOffset + g]--;
+                            histos[at + Vp8LHistogram.RedOffset + r]--;
+                            histos[at + Vp8LHistogram.AlphaOffset + a]--;
                         }
                         else
                         {
                             slot = pix;
-                            h.Blue[b]++;
-                            h.Literal[g]++;
-                            h.Red[r]++;
-                            h.Alpha[a]++;
                         }
                     }
                 }
@@ -611,7 +617,7 @@ internal sealed class Vp8LBackwardRefs : IDisposable
                     int len = v.Length;
                     Vp8LEntropy.PrefixEncodeBits(len, out int code, out _);
                     for (int i = 0; i <= maxBits; i++)
-                        histos[i].Histogram.Literal[Vp8LEntropy.LiteralCodes + code]++;
+                        histos[i * block + Vp8LHistogram.LiteralOffset + Vp8LEntropy.LiteralCodes + code]++;
 
                     uint previous = argb[pos] ^ 0xFFFFFFFFu;
                     do
@@ -631,11 +637,19 @@ internal sealed class Vp8LBackwardRefs : IDisposable
                 }
             }
 
+            // The literals every histogram shares: red, blue and alpha, which start the block, and green.
+            for (int i = 1; i <= maxBits; i++)
+            {
+                AddCounts(histos[..Vp8LHistogram.DistanceOffset], histos.Slice(i * block, Vp8LHistogram.DistanceOffset));
+                AddCounts(histos.Slice(Vp8LHistogram.LiteralOffset, Vp8LEntropy.LiteralCodes),
+                    histos.Slice(i * block + Vp8LHistogram.LiteralOffset, Vp8LEntropy.LiteralCodes));
+            }
+
             int best = 0;
             ulong entropyMin = ulong.MaxValue;
             for (int i = 0; i <= maxBits; i++)
             {
-                ulong entropy = histos[i].Histogram.EstimateBits();
+                ulong entropy = new Vp8LHistogram(histoArray, i * block, i).EstimateBits();
                 if (i == 0 || entropy < entropyMin)
                 {
                     entropyMin = entropy;
@@ -647,10 +661,15 @@ internal sealed class Vp8LBackwardRefs : IDisposable
         }
         finally
         {
-            foreach (var h in histos)
-                h?.Dispose();
+            ArrayPool<uint>.Shared.Return(histoArray);
             ArrayPool<uint>.Shared.Return(caches);
         }
+    }
+
+    private static void AddCounts(ReadOnlySpan<uint> from, Span<uint> to)
+    {
+        for (int i = 0; i < to.Length; i++)
+            to[i] += from[i];
     }
 
     /// <summary>Rewrites literals that the colour cache holds as cache indices.</summary>
