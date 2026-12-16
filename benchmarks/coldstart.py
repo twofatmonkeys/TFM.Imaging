@@ -1,12 +1,13 @@
-"""Compares cold-start decode time of two TFM.Imaging builds, in fresh processes.
+"""Compares cold-start time of two TFM.Imaging builds, in fresh processes.
 
-    python coldstart.py <reps> <default|samples> <build A dll> <build B dll> <corpus file>...
+    python coldstart.py <reps> <default|samples|thumbnail|rendition> <build A dll> <build B dll> <corpus file>...
 
 Each build is a built TFM.Imaging.ColdStart.dll (build the tool once per TFM.Imaging version to
 compare). Corpus files are paths relative to benchmarks/corpus/out, for example M/photo_rgb.png.
-For each file, the builds run alternately <reps> times; each run decodes the file 12 times in a
-fresh process. Printed per build: first decode, first 3, all 12, and the median of decodes 3 to
-12, each the median over the runs with the minimum in brackets.
+default and samples decode; thumbnail renders to a 400 JPEG and rendition to a 1280 WebP.
+For each file, the builds run alternately <reps> times; each run does the operation 12 times in a
+fresh process. Printed per build: first run, first 3, all 12, and the median of runs 3 to 12,
+each the median over the processes with the minimum in brackets.
 """
 import os
 import statistics

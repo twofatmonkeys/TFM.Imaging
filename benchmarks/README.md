@@ -23,13 +23,18 @@ read a change against the `ImageSharp` row of the same run: a laptop drifts betw
 
 ## Cold start
 
-`TFM.Imaging.ColdStart` decodes one file 12 times in a fresh process; `coldstart.py` runs two builds
-of it alternately and reports the first decode, the first 3, all 12 and the median of decodes 3 to
-12. Build the tool once per TFM.Imaging version being compared, then:
+`TFM.Imaging.ColdStart` runs one operation on one file 12 times in a fresh process: `default` or
+`samples` decode, `thumbnail` renders to fit 400x400 as JPEG q85, `rendition` to fit 1280x1280 as
+WebP q75. `coldstart.py` runs two builds of it alternately and reports the first run, the first 3,
+all 12 and the median of runs 3 to 12. Build the tool once per TFM.Imaging version being compared,
+then:
 
 ```powershell
 python benchmarks/coldstart.py 5 samples <build A>\TFM.Imaging.ColdStart.dll <build B>\TFM.Imaging.ColdStart.dll M/photo_lossy_q80.webp L/photo_rgba.png
+python benchmarks/coldstart.py 5 thumbnail <build A>\TFM.Imaging.ColdStart.dll <build B>\TFM.Imaging.ColdStart.dll Phone/phone_orient6.jpg L/photo_baseline.jpg
 ```
+
+Passing the same build twice gives a single build's figures, as the final report's cold-start table does.
 
 ## End to end
 
