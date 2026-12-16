@@ -8,6 +8,30 @@ namespace TFM.Imaging.Tests;
 /// </summary>
 public class Vp8LPredictorEncoderTests
 {
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void BlueSearch_ThatWalksFarFromZero_StillEncodes(int seed)
+    {
+        // The blue cross-colour search remembers the pairs it has costed in a map 64 either side
+        // of zero. On tiles like these (noise under an alpha ramp, at method 4) the best
+        // multiplier moves further out than that within a round, which used to index past the map.
+        using var image = new PixelImage(48, 40, PixelLayout.Rgba8);
+        new Random(seed).NextBytes(image.Pixels.Span);
+        for (int y = 0; y < 40; y++)
+        {
+            for (int x = 0; x < 48; x++)
+                image.Pixels.Span[4 * (y * 48 + x) + 3] = (byte)(y * 255 / 39);
+        }
+
+        foreach (int quality in new[] { 75, 100 })
+        {
+            var encoded = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Lossless = true, Quality = quality, HigherEffort = true });
+            using var decoded = ImageDecoder.DecodePixels(encoded);
+            Assert.Equal(image.Pixels.ToArray(), decoded.Pixels.ToArray());
+        }
+    }
+
     [Fact]
     public void CollectRed_VectorMatchesScalar_AtEveryWidth()
     {

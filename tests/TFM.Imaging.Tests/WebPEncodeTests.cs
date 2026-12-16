@@ -10,10 +10,9 @@ namespace TFM.Imaging.Tests;
 /// generate_webp_lossless_refs.py at method 0 (the default) and method 4
 /// (<see cref="WebPEncodeOptions.HigherEffort"/>), the container, the limits, the options, and the
 /// headerless alpha stream used for ALPH chunks, which is libwebp's at methods 3 and 4.
-/// Lossy: the container around the VP8 frame (whose own tests are Vp8EncoderTests), and alpha
-/// carried losslessly in an ALPH chunk. A lossy file of an image with alpha is valid and verified
-/// by Pillow (verify_encoded.py), not libwebp-exact: its alpha stream is libwebp's for the plane
-/// unfiltered, but libwebp may filter the plane first and weighs chroma by alpha.
+/// Lossy: the container around the VP8 frame, and alpha carried losslessly in an ALPH chunk. That
+/// a lossy file, with or without alpha, is what libwebp writes is Vp8EncoderTests' to check; the
+/// alpha chunk's parts are in WebPAlphaEncodeTests.
 /// </summary>
 public class WebPEncodeTests
 {
@@ -497,23 +496,41 @@ public class WebPEncodeTests
     [InlineData(true, 4)]
     public void Lossy_WithAlpha_CodesThePlaneAtTheLossyMethod(bool higherEffort, int method)
     {
-        // libwebp's alpha effort is its method: the ALPH chunk holds the plane's stream at
+        // libwebp's alpha effort is its method: the ALPH chunk holds the plane as coded at
         // method 3 (quality 24) by default and at method 4 (quality 32) with HigherEffort.
         using var image = ImageDecoder.DecodePixels(Fixtures.Load(Folder, "source_rgba_alpha_ramp_96x64.png"));
         var plane = new byte[image.Width * image.Height];
         for (int i = 0; i < plane.Length; i++)
             plane[i] = image.Pixels.Span[4 * i + 3];
-        using var stream = new MemoryStream();
-        int length = Vp8LEncoder.EncodeAlphaStream(plane, image.Width, image.Height, method, stream);
+        using var chunk = WebPAlpha.Encode(plane, image.Width, image.Height, method);
 
         var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 80, HigherEffort = higherEffort });
 
-        // RIFF (12), VP8X (8 + 10), then the ALPH chunk: its header (8), the byte saying
-        // lossless and unfiltered, and the stream.
+        // RIFF (12), VP8X (8 + 10), then the ALPH chunk: its header (8) and its payload.
         Assert.Equal("ALPH", System.Text.Encoding.ASCII.GetString(file, 30, 4));
-        Assert.Equal(1 + length, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(34)));
-        Assert.Equal(1, file[38]);
-        Assert.True(file.AsSpan(39, length).SequenceEqual(stream.ToArray()));
+        Assert.Equal(chunk.Written.Length, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(34)));
+        Assert.True(file.AsSpan(38, chunk.Written.Length).SequenceEqual(chunk.Written));
+    }
+
+    [Fact]
+    public void Lossy_ColourUnderFullTransparency_IsNotKept()
+    {
+        // As libwebp without its exact option: what alpha 0 hides is flattened, each row of 8x8
+        // blocks to the colour at its top left corner. Two fully transparent images that agree
+        // in those corners (the 2x2 pixels one chroma sample covers) make the same file.
+        using var first = new PixelImage(32, 32, PixelLayout.Rgba8);
+        using var second = new PixelImage(32, 32, PixelLayout.Rgba8);
+        new Random(4).NextBytes(first.Pixels.Span);
+        new Random(5).NextBytes(second.Pixels.Span);
+        for (int i = 0; i < 32 * 32; i++)
+        {
+            if (i % 32 < 2 && i / 32 % 8 < 2)
+                first.Pixels.Span.Slice(4 * i, 4).CopyTo(second.Pixels.Span[(4 * i)..]);
+            first.Pixels.Span[4 * i + 3] = second.Pixels.Span[4 * i + 3] = 0;
+        }
+
+        Assert.NotEqual(first.Pixels.ToArray(), second.Pixels.ToArray());
+        Assert.Equal(ImageEncoder.EncodeWebP(first), ImageEncoder.EncodeWebP(second));
     }
 
     [Fact]
