@@ -13,7 +13,8 @@ line art content at 1024x768 (M) and 3000x2000 (L).
 
 The `photo` files are a noise texture, not photographs, and a real photograph can behave
 differently (PNG in particular). Runs from December 2026 on also include real photographs, the
-`real_` rows; every table on this page predates them. See
+`real_` rows; every table on this page predates them apart from
+[Real photographs](#real-photographs). See
 [benchmarks/README.md](../benchmarks/README.md#corpus).
 
 - **ImageSharp**: `Image.Load<Rgba32>`, then the copy into RGB rows and an alpha plane that a PDF
@@ -442,6 +443,49 @@ The last three are test fixtures (`tests/fixtures/webp-lossy-encode`, `webp-loss
 - Edges next to transparency are better in every case here. Over partly transparent pixels
   alone, counted without regard to how transparent they are, the 97 x 61 disc lost 0.25 dB
   while its file shrank by 13% to 17%; the other cases gained.
+
+## Real photographs
+
+The generated `photo_` files are noise, which a camera's picture is not. Four CC0
+photographs ([PHOTO-SOURCES.md](../benchmarks/corpus/PHOTO-SOURCES.md)) were added to every class.
+Full `--job short` run of all 436 rows at `ad3a00d` (62 minutes), ms, TFM.Imaging against the Skia
+row of the same run. JPEG decode is the sample decode (`TfmImagingSamples`). Raw:
+[real-photos](../benchmarks/results/real-photos/).
+
+| Case | TFM.Imaging | Skia | Ratio | Same case on `photo_` |
+|---|---:|---:|---:|---:|
+| Decode M/real_lake.jpg | 6.88 | 9.94 | 0.69 | |
+| Decode L/real_lake.jpg | 52.96 | 71.64 | 0.74 | |
+| Decode L/real_foliage.jpg | 71.84 | 92.70 | 0.77 | |
+| Decode L/real_foliage_progressive.jpg | 197.69 | 205.29 | 0.96 | |
+| Decode M/real_lake_progressive.jpg | 15.50 | 18.26 | 0.85 | |
+| Decode Phone/real_lake_orient6.jpg | 103.77 | 139.70 | 0.74 | |
+| Decode L/real_foliage.png | 163.71 | 152.83 | 1.07 | |
+| Decode L/real_lake.png | 143.18 | 119.91 | 1.19 | |
+| Resize L/real_bridge.png to 1600 | 86.96 | 466.71 | 0.19 | 0.17 |
+| Resize L/real_foliage.png to 400 | 37.18 | 36.03 | 1.03 | 1.03 |
+| Encode L/real_lake.png JPEG q85 | 48.25 | 169.61 | 0.28 | 0.29 |
+| Encode L/real_foliage.png JPEG q85 | 67.86 | 221.66 | 0.31 | 0.29 |
+| Encode L/real_lake.png PNG | 1,173.97 | 2,173.36 | 0.54 | 0.47 |
+| Encode L/real_foliage.png PNG | 1,087.42 | 1,461.44 | 0.74 | 0.47 |
+| Encode L/real_lake.png WebP lossless | 2,514.21 | 2,766.50 | 0.91 | 0.95 |
+| Encode L/real_foliage.png WebP lossless | 1,043.66 | 1,089.57 | 0.96 | 0.95 |
+| Encode L/real_lake.png WebP q80 | 1,698.67 | 1,254.72 | 1.35 | 1.38 |
+| Encode L/real_foliage.png WebP q80 | 2,670.62 | 1,798.60 | 1.48 | 1.38 |
+| Thumbnail L/real_bridge.jpg to 400 JPEG | 47.67 | 116.96 | 0.41 | 0.35 |
+| Thumbnail Phone/real_lake_orient6.jpg to 600 JPEG | 89.80 | 557.19 | 0.16 | 0.14 |
+| Thumbnail L/real_room.png to 1280 WebP q75 | 544.42 | 634.30 | 0.86 | 0.89 |
+
+- The `photo_` results hold on real photographs: every ratio is within a few points of the
+  generated case except PNG encode, still faster than Skia but less so (0.54x and 0.74x against
+  0.47x): Skia's own time varies more between the two photographs than ours.
+- Lossy WebP stays the one encode slower than Skia, 1.35x to 1.48x; the foliage, with the most fine
+  detail, is the slowest.
+- Full-size PNG decode is 0.82x to 1.19x Skia on the photographs (M/real_foliage.png 19.67 against
+  23.84 ms, M/real_lake.png 20.09 against 18.90), better than the 1.20x to 1.40x on the `photo_`
+  files of this run.
+- The generated rows of this run agree with the `webp-effort` run within ShortRun noise (largest
+  difference: L lossless WebP 6% slower, a path no commit since touched).
 
 ## Reproduce
 

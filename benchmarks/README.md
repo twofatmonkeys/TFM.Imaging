@@ -11,8 +11,7 @@ holds four real photographs. Results: [docs/benchmarks.md](../docs/benchmarks.md
 #    the real photographs (25 MB) into benchmarks/corpus/cache, gitignored too.
 python benchmarks/corpus/generate_corpus.py
 
-# 2. Run everything (about 25 minutes on a quiet machine before the real photographs added about
-#    a quarter more rows; the committed results use this job)
+# 2. Run everything (about an hour on a quiet machine, 436 rows; the committed results use this job)
 dotnet run -c Release --project benchmarks/TFM.Imaging.Benchmarks -- --filter '*' --job short
 
 # One file, or one size, with CORPUS_FILTER (a substring of "SIZE/name.ext")
@@ -105,6 +104,7 @@ pass-through formats.
 | `results/phase6-before/` | Every class, full `--job short` run before the phase 6 performance pass (`cbbd88b`) |
 | `results/phase6-after/` | The same run after it (`5a1f101`), plus `cold-start.txt` (JIT and ReadyToRun) |
 | `results/webp-effort/` | Encode and thumbnail classes after WebP moved to SkiaSharp's effort by default (`bbcf346`) |
+| `results/real-photos/` | Every class, full `--job short` run with the real photographs, after lossy WebP with transparency matched libwebp (`ad3a00d`) |
 | `results/skia-baseline.md` | SkiaSharp rows before any TFM.Imaging processing exists: JPEG decode, resize, encode, thumbnail pipelines |
 
 ## What each method measures
