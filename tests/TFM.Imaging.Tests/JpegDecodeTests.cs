@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using TFM.Imaging.Jpeg;
 
 namespace TFM.Imaging.Tests;
 
@@ -178,6 +179,34 @@ public class JpegDecodeTests
         {
             for (int c = 0; c < 3; c++)
                 Assert.Equal(255 - Math.Min(255, cmyk[4 * p + c] + cmyk[4 * p + 3]), rgb[3 * p + c]);
+        }
+    }
+
+    /// <summary>
+    /// The map of non-zero coefficients that a progressive refinement scan walks: a bit for each
+    /// zigzag position, the same from the vector and the scalar form.
+    /// </summary>
+    [Fact]
+    public void NonZero_VectorMatchesScalar_AndMarksZigzagPositions()
+    {
+        var random = new Random(9);
+        var block = new short[64];
+        for (int round = 0; round < 5000; round++)
+        {
+            Array.Clear(block);
+            int filled = round % 66;
+            for (int i = 0; i < filled; i++)
+                block[random.Next(64)] = (short)(round % 3 == 0 ? short.MinValue : random.Next(-3, 4));
+
+            ulong expected = 0;
+            for (int k = 0; k < 64; k++)
+            {
+                if (block[JpegDecoder.NaturalOrder[k]] != 0)
+                    expected |= 1UL << k;
+            }
+
+            Assert.Equal(expected, JpegDecoder.NonZero(block, vectorised: false));
+            Assert.Equal(expected, JpegDecoder.NonZero(block, vectorised: true));
         }
     }
 }

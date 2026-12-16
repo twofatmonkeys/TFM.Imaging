@@ -165,7 +165,7 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   the scalar form on the same input and both stay covered: `PngFilterTests`, `Vp8LoopFilterTests`,
   `Vp8YuvTests`, `Vp8LVectorTests`, `Vp8LPredictorEncoderTests`, `Vp8EncoderDspTests`, `BmpRowsTests`,
   `JpegFdctTests`,
-  `JpegEncoderRowsTests`, `JpegIdctTests`, `JpegOutputTests`, `ResamplerTests`. Test
+  `JpegEncoderRowsTests`, `JpegIdctTests`, `JpegOutputTests`, `JpegDecodeTests` (the non-zero map), `ResamplerTests`. Test
   every length around a vector's width, since each path ends in a scalar tail.
 - A loop that runs for a whole image inside one call (a resampling pass, a scan) is compiled in
   full only after about thirty calls; until then it runs code compiled partway through a call.
