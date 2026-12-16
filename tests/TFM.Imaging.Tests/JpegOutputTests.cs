@@ -129,6 +129,29 @@ public class JpegOutputTests
         return buffer;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Interleave_VectorMatchesScalar_AtEveryWidth(bool invert)
+    {
+        var random = new Random(90);
+        for (int width = 1; width <= 70; width++)
+        {
+            byte[] c0 = Samples(random, width, width), c1 = Samples(random, width, 0), c2 = Samples(random, width, 0), c3 = Samples(random, width, width);
+            byte[] expected = Guarded(4 * width), actual = Guarded(4 * width);
+            JpegOutput.Interleave(c0, c1, c2, c3, expected.AsSpan(0, 4 * width), width, invert, vectorised: false);
+            JpegOutput.Interleave(c0, c1, c2, c3, actual.AsSpan(0, 4 * width), width, invert, vectorised: true);
+            Assert.True(expected.AsSpan().SequenceEqual(actual), $"width {width}");
+
+            // The scalar form is the plain definition.
+            for (int x = 0; x < width; x++)
+            {
+                Assert.Equal(invert ? 255 - c0[x] : c0[x], expected[4 * x]);
+                Assert.Equal(invert ? 255 - c3[x] : c3[x], expected[4 * x + 3]);
+            }
+        }
+    }
+
     /// <summary>Random samples; some rounds use only values near 0 and 255, where the conversion clips.</summary>
     private static byte[] Samples(Random random, int count, int round)
     {

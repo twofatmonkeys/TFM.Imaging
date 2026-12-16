@@ -90,7 +90,7 @@ internal static class JpegOutput
                         var r1 = Row(components[1], methods[1], hExpand[1], vExpand[1], y, b, vectorised);
                         var r2 = Row(components[2], methods[2], hExpand[2], vExpand[2], y, c2, vectorised);
                         var r3 = Row(components[3], methods[3], hExpand[3], vExpand[3], y, d, vectorised);
-                        FourComponents(r0, r1, r2, r3, target, width, space);
+                        FourComponents(r0, r1, r2, r3, target, width, space, vectorised);
                         break;
                     }
                 }
@@ -312,6 +312,46 @@ internal static class JpegOutput
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector128<byte> Pairs(Vector128<ushort> first, Vector128<ushort> second) => (first | second << 8).AsByte();
 
+    /// <summary>
+    /// Four planes to four-byte pixels, each sample taken from 255 when <paramref name="invert"/>
+    /// is set. With <paramref name="vectorised"/>, eight or four pixels a step, a pixel put
+    /// together in a 32-bit lane.
+    /// </summary>
+    internal static void Interleave(ReadOnlySpan<byte> c0, ReadOnlySpan<byte> c1, ReadOnlySpan<byte> c2, ReadOnlySpan<byte> c3,
+        Span<byte> target, int width, bool invert, bool vectorised)
+    {
+        int x = 0;
+        if (vectorised)
+        {
+            if (Vector256.IsHardwareAccelerated)
+            {
+                var flip = invert ? Vector256<int>.AllBitsSet : Vector256<int>.Zero;
+                for (; x + 8 <= width; x += 8)
+                {
+                    var pixels = Widen8(c0, x) | Widen8(c1, x) << 8 | Widen8(c2, x) << 16 | Widen8(c3, x) << 24;
+                    (pixels ^ flip).AsByte().CopyTo(target.Slice(4 * x, 32));
+                }
+            }
+
+            var flip4 = invert ? Vector128<int>.AllBitsSet : Vector128<int>.Zero;
+            for (; x + 4 <= width; x += 4)
+            {
+                var pixels = Widen4(c0, x) | Widen4(c1, x) << 8 | Widen4(c2, x) << 16 | Widen4(c3, x) << 24;
+                (pixels ^ flip4).AsByte().CopyTo(target.Slice(4 * x, 16));
+            }
+        }
+
+        // Taking a byte from 255 is flipping its bits.
+        int mask = invert ? 255 : 0;
+        for (int o = 4 * x; x < width; x++, o += 4)
+        {
+            target[o] = (byte)(c0[x] ^ mask);
+            target[o + 1] = (byte)(c1[x] ^ mask);
+            target[o + 2] = (byte)(c2[x] ^ mask);
+            target[o + 3] = (byte)(c3[x] ^ mask);
+        }
+    }
+
     private static void Interleave(ReadOnlySpan<byte> r, ReadOnlySpan<byte> g, ReadOnlySpan<byte> b, Span<byte> target, int width)
     {
         for (int x = 0, o = 0; x < width; x++, o += 3)
@@ -402,7 +442,7 @@ internal static class JpegOutput
     /// which leaves C, M and Y as the converted R, G and B, and K inverted.
     /// </summary>
     private static void FourComponents(ReadOnlySpan<byte> c0, ReadOnlySpan<byte> c1, ReadOnlySpan<byte> c2, ReadOnlySpan<byte> c3,
-        Span<byte> target, int width, JpegColourSpace space)
+        Span<byte> target, int width, JpegColourSpace space, bool vectorised)
     {
         switch (space)
         {
@@ -412,22 +452,10 @@ internal static class JpegOutput
                     target[4 * x + 3] = (byte)(255 - c3[x]);
                 break;
             case JpegColourSpace.InvertedCmyk:
-                for (int x = 0, o = 0; x < width; x++, o += 4)
-                {
-                    target[o] = (byte)(255 - c0[x]);
-                    target[o + 1] = (byte)(255 - c1[x]);
-                    target[o + 2] = (byte)(255 - c2[x]);
-                    target[o + 3] = (byte)(255 - c3[x]);
-                }
+                Interleave(c0, c1, c2, c3, target, width, invert: true, vectorised);
                 break;
             default:
-                for (int x = 0, o = 0; x < width; x++, o += 4)
-                {
-                    target[o] = c0[x];
-                    target[o + 1] = c1[x];
-                    target[o + 2] = c2[x];
-                    target[o + 3] = c3[x];
-                }
+                Interleave(c0, c1, c2, c3, target, width, invert: false, vectorised);
                 break;
         }
     }
