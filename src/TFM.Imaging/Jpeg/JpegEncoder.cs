@@ -72,13 +72,6 @@ internal static class JpegEncoder
         0xF9, 0xFA
     ];
 
-    /// <summary>The zigzag position of each natural position: the inverse of <see cref="JpegDecoder.NaturalOrder"/>.</summary>
-    private static ReadOnlySpan<byte> ZigzagOrder =>
-    [
-        0, 1, 5, 6, 14, 15, 27, 28, 2, 4, 7, 13, 16, 26, 29, 42, 3, 8, 12, 17, 25, 30, 41, 43, 9, 11, 18, 24, 31, 40, 44, 53,
-        10, 19, 23, 32, 39, 45, 52, 54, 20, 22, 33, 38, 46, 51, 55, 60, 21, 34, 37, 47, 50, 56, 59, 61, 35, 36, 48, 49, 57, 58, 62, 63
-    ];
-
     // Code and length per symbol of each standard table, as HuffmanCodes packs them.
     private static readonly uint[] DcLuminanceCodes = HuffmanCodes(DcLuminanceBits, DcLuminanceValues);
     private static readonly uint[] DcChrominanceCodes = HuffmanCodes(DcChrominanceBits, DcChrominanceValues);
@@ -269,7 +262,7 @@ internal static class JpegEncoder
         var halved = buffer.Span[full.Length..];
 
         Span<int> work = stackalloc int[64];
-        Span<short> block = stackalloc short[64]; // natural order
+        Span<short> block = stackalloc short[64]; // in JpegFdct's layout
         bool vectorised = Vector128.IsHardwareAccelerated;
         var pixels = source.Span;
         int stride = source.Stride;
@@ -458,15 +451,15 @@ internal static class JpegEncoder
     }
 
     /// <summary>
-    /// jchuff.c, encode_one_block, over a block in natural order. Bit i of <paramref name="nonZero"/>
-    /// is set where the coefficient at natural position i is not zero; put in zigzag order, the
+    /// jchuff.c, encode_one_block, over a block in <see cref="JpegFdct"/>'s layout. Bit i of <paramref name="nonZero"/>
+    /// is set where the coefficient at place i of the block is not zero; put in zigzag order, the
     /// mask makes a run of zeros one bit scan instead of a test per coefficient. Each code goes
     /// out with its value bits in one write.
     /// </summary>
     private static void EncodeBlock(ref JpegWriter writer, ReadOnlySpan<short> block, ulong nonZero, Component component, uint[] dc, uint[] ac)
     {
-        var zigzag = ZigzagOrder;
-        var natural = JpegDecoder.NaturalOrder;
+        var zigzag = JpegFdct.LayoutToZigzag;
+        var places = JpegFdct.ZigzagToLayout;
         ulong coded = 0;
         for (ulong bits = nonZero; bits != 0; bits &= bits - 1)
             coded |= 1UL << zigzag[BitOperations.TrailingZeroCount(bits)];
@@ -492,7 +485,7 @@ internal static class JpegEncoder
                 run -= 16;
             }
 
-            int value = block[natural[k++]];
+            int value = block[places[k++]];
             size = Category(value);
             entry = ac[run << 4 | size];
             writer.WriteBits((entry & 0xFFFF) << size | (uint)(value + (value >> 31)) & ((1u << size) - 1), (int)(entry >> 16) + size);

@@ -3,8 +3,8 @@ using TFM.Imaging.Jpeg;
 namespace TFM.Imaging.Tests;
 
 /// <summary>
-/// The vector form of the forward DCT's column pass and of the quantiser must give the scalar
-/// form's coefficients (libjpeg-turbo's) for every block and table.
+/// The vector form of the forward DCT and of the quantiser must give the scalar form's
+/// coefficients (libjpeg-turbo's) for every block and table.
 /// </summary>
 public class JpegFdctTests
 {
@@ -72,6 +72,22 @@ public class JpegFdctTests
                 Assert.Equal(quantised != 0 ? 1UL : 0UL, nonZero);
                 Assert.True(output.AsSpan(1).IndexOfAnyExcept((short)0) < 0, $"level {level}");
             }
+        }
+    }
+
+    /// <summary>
+    /// The block layout keeps the rows and holds each row's columns as 0, 4, 2, 6, 1, 3, 5, 7; the
+    /// two tables that tell the Huffman coder so must agree with that and with each other.
+    /// </summary>
+    [Fact]
+    public void LayoutTables_FollowTheZigzagOrder()
+    {
+        int[] columns = [0, 4, 2, 6, 1, 3, 5, 7];
+        for (int k = 0; k < 64; k++)
+        {
+            int place = JpegFdct.ZigzagToLayout[k];
+            Assert.Equal(JpegDecoder.NaturalOrder[k], place / 8 * 8 + columns[place % 8]);
+            Assert.Equal(k, JpegFdct.LayoutToZigzag[place]);
         }
     }
 

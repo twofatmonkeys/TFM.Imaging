@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.Jpeg;
@@ -7,6 +8,13 @@ namespace TFM.Imaging.Jpeg;
 /// (jfdctint.c, jpeg_fdct_islow) and quantisation by reciprocal multiplication (jcdctmgr.c,
 /// compute_reciprocal and quantize, with 16-bit DCT elements as in libjpeg-turbo's SIMD builds),
 /// so the quantised coefficients match libjpeg-turbo's exactly.
+/// <para>
+/// A block is kept in the order the row pass leaves it in, here called the block's layout: rows
+/// as they are, and in each row the columns 0, 4, 2, 6, 1, 3, 5, 7, which is the even half of the
+/// transform then the odd half, each a vector of four. The column pass and the quantiser treat
+/// every column alike, so only the quantiser's table and the reader of the block need to know the
+/// order: <see cref="Divisors"/>, <see cref="ZigzagToLayout"/> and <see cref="LayoutToZigzag"/>.
+/// </para>
 /// </summary>
 internal static class JpegFdct
 {
@@ -29,29 +37,49 @@ internal static class JpegFdct
     private const int Fix2562915447 = 20995;
     private const int Fix3072711026 = 25172;
 
+    /// <summary>Where the coefficient at each zigzag position is in a block: <see cref="JpegDecoder.NaturalOrder"/> in the block's layout.</summary>
+    public static ReadOnlySpan<byte> ZigzagToLayout =>
+    [
+        0, 4, 8, 16, 12, 2, 5, 10, 20, 24, 32, 28, 18, 13, 1, 6, 9, 21, 26, 36, 40, 48, 44, 34, 29, 17, 14, 3, 7, 11, 22, 25,
+        37, 42, 52, 56, 60, 50, 45, 33, 30, 19, 15, 23, 27, 38, 41, 53, 58, 61, 49, 46, 35, 31, 39, 43, 54, 57, 62, 51, 47, 55, 59, 63
+    ];
+
+    /// <summary>The zigzag position of the coefficient at each place in a block: the inverse of <see cref="ZigzagToLayout"/>.</summary>
+    public static ReadOnlySpan<byte> LayoutToZigzag =>
+    [
+        0, 14, 5, 27, 1, 6, 15, 28, 2, 16, 7, 29, 4, 13, 26, 42, 3, 25, 12, 41, 8, 17, 30, 43, 9, 31, 18, 44, 11, 24, 40, 53,
+        10, 39, 23, 52, 19, 32, 45, 54, 20, 46, 33, 55, 22, 38, 51, 60, 21, 50, 37, 59, 34, 47, 56, 61, 35, 57, 48, 62, 36, 49, 58, 63
+    ];
+
     // jfdctint.c works in 32 bits (its JLONG is 32 bits wide in libjpeg-turbo's Windows builds):
     // with 8-bit samples every result fits, and a sum that wraps on the way still ends right.
     private static int Descale(int x, int n) => (x + (1 << (n - 1))) >> n;
 
     /// <summary>
     /// Transforms the 8x8 block of samples at the start of <paramref name="samples"/>, whose rows
-    /// are <paramref name="stride"/> apart, and quantises it into <paramref name="output"/>
-    /// (natural order) with a table from <see cref="Divisors"/>. Returns which coefficients are
-    /// not zero: bit i for natural position i. <paramref name="work"/> is 64 values of scratch.
-    /// <paramref name="vectorised"/> runs the column pass and the quantiser four coefficients a
+    /// are <paramref name="stride"/> apart, and quantises it into <paramref name="output"/> (in
+    /// the block's layout) with a table from <see cref="Divisors"/>. Returns which coefficients
+    /// are not zero: bit i for place i of the block. <paramref name="work"/> is 64 values of
+    /// scratch. <paramref name="vectorised"/> runs both passes and the quantiser four values a
     /// step; the result is the same either way.
     /// </summary>
     public static ulong ForwardQuantise(ReadOnlySpan<byte> samples, int stride, ReadOnlySpan<uint> divisors, Span<int> work, Span<short> output, bool vectorised)
     {
-        Rows(samples, stride, work);
-        return vectorised ? ColumnsQuantiseVector(work, divisors, output) : ColumnsQuantiseScalar(work, divisors, output);
+        if (vectorised)
+        {
+            RowsVector(samples, stride, work);
+            return ColumnsQuantiseVector(work, divisors, output);
+        }
+
+        RowsScalar(samples, stride, work);
+        return ColumnsQuantiseScalar(work, divisors, output);
     }
 
     /// <summary>
     /// Pass 1 of jpeg_fdct_islow, over the rows. The samples are centred on 0 first (sample
-    /// minus 128); the results are scaled up by 2^Pass1Bits.
+    /// minus 128); the results are scaled up by 2^Pass1Bits and stored in the block's layout.
     /// </summary>
-    private static void Rows(ReadOnlySpan<byte> samples, int stride, Span<int> data)
+    private static void RowsScalar(ReadOnlySpan<byte> samples, int stride, Span<int> data)
     {
         for (int r = 0; r < 8; r++)
         {
@@ -66,11 +94,12 @@ internal static class JpegFdct
             int tmp10 = tmp0 + tmp3, tmp13 = tmp0 - tmp3;
             int tmp11 = tmp1 + tmp2, tmp12 = tmp1 - tmp2;
 
+            // Columns 0, 4, 2 and 6.
             d[0] = (tmp10 + tmp11) << Pass1Bits;
-            d[4] = (tmp10 - tmp11) << Pass1Bits;
+            d[1] = (tmp10 - tmp11) << Pass1Bits;
             int z1 = (tmp12 + tmp13) * Fix0541196100;
             d[2] = Descale(z1 + tmp13 * Fix0765366865, ConstBits - Pass1Bits);
-            d[6] = Descale(z1 + tmp12 * -Fix1847759065, ConstBits - Pass1Bits);
+            d[3] = Descale(z1 + tmp12 * -Fix1847759065, ConstBits - Pass1Bits);
 
             int z2 = tmp5 + tmp6, z3 = tmp4 + tmp6, z4 = tmp5 + tmp7;
             z1 = tmp4 + tmp7;
@@ -80,10 +109,53 @@ internal static class JpegFdct
             z3 = z3 * -Fix1961570560 + z5;
             z4 = z4 * -Fix0390180644 + z5;
 
+            // Columns 1, 3, 5 and 7.
+            d[4] = Descale(tmp7 * Fix1501321110 + z1 + z4, ConstBits - Pass1Bits);
+            d[5] = Descale(tmp6 * Fix3072711026 + z2 + z3, ConstBits - Pass1Bits);
+            d[6] = Descale(tmp5 * Fix2053119869 + z2 + z4, ConstBits - Pass1Bits);
             d[7] = Descale(tmp4 * Fix0298631336 + z1 + z3, ConstBits - Pass1Bits);
-            d[5] = Descale(tmp5 * Fix2053119869 + z2 + z4, ConstBits - Pass1Bits);
-            d[3] = Descale(tmp6 * Fix3072711026 + z2 + z3, ConstBits - Pass1Bits);
-            d[1] = Descale(tmp7 * Fix1501321110 + z1 + z4, ConstBits - Pass1Bits);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="RowsScalar"/> with a row's even half in one vector and its odd half in another.
+    /// Each output is written as the sum of products it comes to when the shared terms of
+    /// jpeg_fdct_islow (z1 to z5) are multiplied out; in 32-bit arithmetic that is the same number.
+    /// </summary>
+    private static void RowsVector(ReadOnlySpan<byte> samples, int stride, Span<int> data)
+    {
+        const int round = 1 << (ConstBits - Pass1Bits - 1);
+        for (int r = 0; r < 8; r++)
+        {
+            var row = Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(samples.Slice(r * stride, 8))).AsByte();
+            var left = Vector128.Shuffle(row, Vector128.Create((byte)0, 0x80, 0x80, 0x80, 1, 0x80, 0x80, 0x80, 2, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80)).AsInt32();
+            var right = Vector128.Shuffle(row, Vector128.Create((byte)7, 0x80, 0x80, 0x80, 6, 0x80, 0x80, 0x80, 5, 0x80, 0x80, 0x80, 4, 0x80, 0x80, 0x80)).AsInt32();
+
+            // tmp0 to tmp3, less the centring, and tmp7 down to tmp4.
+            var sums = left + right - Vector128.Create(256);
+            var differences = left - right;
+
+            // tmp10, tmp11, tmp13, tmp12.
+            var negateUpper = Vector128.Create(0, 0, -1, -1);
+            var even = Vector128.Shuffle(sums, Vector128.Create(0, 1, 0, 1))
+                + ((Vector128.Shuffle(sums, Vector128.Create(3, 2, 3, 2)) ^ negateUpper) - negateUpper);
+
+            // Columns 0, 4, 2 and 6. The first two are a shift left by Pass1Bits, as a multiply
+            // by 2^ConstBits that the descale takes back.
+            ((even * Vector128.Create(1 << ConstBits, -(1 << ConstBits), Fix0541196100 + Fix0765366865, Fix0541196100 - Fix1847759065)
+                + Vector128.Shuffle(even, Vector128.Create(1, 0, 3, 2)) * Vector128.Create(1 << ConstBits, 1 << ConstBits, Fix0541196100, Fix0541196100)
+                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).CopyTo(data.Slice(r * 8, 4));
+
+            // Columns 1, 3, 5 and 7, each from tmp7, tmp6, tmp5 and tmp4.
+            ((Vector128.Shuffle(differences, Vector128.Create(0, 0, 0, 0)) * Vector128.Create(
+                    Fix1501321110 - Fix0899976223 - Fix0390180644 + Fix1175875602, Fix1175875602, Fix1175875602 - Fix0390180644, Fix1175875602 - Fix0899976223)
+                + Vector128.Shuffle(differences, Vector128.Create(1, 1, 1, 1)) * Vector128.Create(
+                    Fix1175875602, Fix3072711026 - Fix2562915447 - Fix1961570560 + Fix1175875602, Fix1175875602 - Fix2562915447, Fix1175875602 - Fix1961570560)
+                + Vector128.Shuffle(differences, Vector128.Create(2, 2, 2, 2)) * Vector128.Create(
+                    Fix1175875602 - Fix0390180644, Fix1175875602 - Fix2562915447, Fix2053119869 - Fix2562915447 - Fix0390180644 + Fix1175875602, Fix1175875602)
+                + Vector128.Shuffle(differences, Vector128.Create(3, 3, 3, 3)) * Vector128.Create(
+                    Fix1175875602 - Fix0899976223, Fix1175875602 - Fix1961570560, Fix1175875602, Fix0298631336 - Fix0899976223 - Fix1961570560 + Fix1175875602)
+                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).CopyTo(data.Slice(r * 8 + 4, 4));
         }
     }
 
@@ -207,7 +279,7 @@ internal static class JpegFdct
         return nonZero;
     }
 
-    /// <summary>Quantises the four coefficients from natural position <paramref name="at"/> and puts them back in <paramref name="data"/>.</summary>
+    /// <summary>Quantises the four coefficients from place <paramref name="at"/> of the block and puts them back in <paramref name="data"/>.</summary>
     private static void Quantise(Vector128<int> values, ReadOnlySpan<uint> divisors, int at, Span<int> data)
     {
         var sign = values >> 31;
@@ -222,14 +294,17 @@ internal static class JpegFdct
     /// (natural order): dividing by a divisor (the table value times 8, the scaling the DCT
     /// leaves) becomes ((x + correction) * reciprocal >> 16) * scale >> 16, rounding as
     /// libjpeg-turbo rounds. <paramref name="divisors"/> takes the 64 reciprocals, then the 64
-    /// corrections, then the 64 scales. A scale is 2^16 over 2^shift for libjpeg-turbo's shift,
-    /// as its SIMD quantisers have it, so that no step shifts each coefficient by its own count.
+    /// corrections, then the 64 scales, each in the block's layout. A scale is 2^16 over 2^shift
+    /// for libjpeg-turbo's shift, as its SIMD quantisers have it, so that no step shifts each
+    /// coefficient by its own count.
     /// </summary>
     public static void Divisors(ReadOnlySpan<byte> table, Span<uint> divisors)
     {
-        for (int i = 0; i < 64; i++)
+        var natural = JpegDecoder.NaturalOrder;
+        var layout = ZigzagToLayout;
+        for (int k = 0; k < 64; k++)
         {
-            int divisor = table[i] << 3;
+            int divisor = table[natural[k]] << 3;
             int b = 31 - int.LeadingZeroCount(divisor);
             int r = 16 + b;
             uint fq = (uint)((1L << r) / divisor);
@@ -249,9 +324,10 @@ internal static class JpegFdct
                 fq++;
             }
 
-            divisors[i] = fq & 0xFFFF;
-            divisors[64 + i] = c & 0xFFFF;
-            divisors[128 + i] = 1u << (32 - r);
+            int at = layout[k];
+            divisors[at] = fq & 0xFFFF;
+            divisors[64 + at] = c & 0xFFFF;
+            divisors[128 + at] = 1u << (32 - r);
         }
     }
 }
