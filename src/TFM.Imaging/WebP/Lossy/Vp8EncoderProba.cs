@@ -4,7 +4,10 @@
 // Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossy;
 
@@ -148,8 +151,21 @@ internal sealed class Vp8EncoderProba : IDisposable
     }
 
     /// <summary>The last non-zero position of a block, or -1 (SetResidualCoeffs_C).</summary>
-    public static int LastNonZero(ReadOnlySpan<short> coeffs)
+    public static int LastNonZero(ReadOnlySpan<short> coeffs) => LastNonZero(coeffs, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static int LastNonZero(ReadOnlySpan<short> coeffs, bool vectorised)
     {
+        if (vectorised)
+        {
+            // Two compares give a bit per level; the highest bit set is the answer, and none is -1.
+            // Looked for one level at a time, where the loop ends is anybody's guess.
+            ref short first = ref MemoryMarshal.GetReference(coeffs[..16]);
+            uint zeros = Vector128.Equals(Vector128.LoadUnsafe(ref first), Vector128<short>.Zero).ExtractMostSignificantBits()
+                | Vector128.Equals(Vector128.LoadUnsafe(ref first, 8), Vector128<short>.Zero).ExtractMostSignificantBits() << 8;
+            return 31 - BitOperations.LeadingZeroCount(~zeros & 0xFFFF);
+        }
+
         for (int n = 15; n >= 0; n--)
         {
             if (coeffs[n] != 0)

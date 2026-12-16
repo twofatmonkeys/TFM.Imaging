@@ -315,6 +315,28 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>The vector search for a block's last level must answer as the scalar one, an empty block included.</summary>
+    [Fact]
+    public void LastNonZero_VectorMatchesScalar()
+    {
+        var random = new Random(120);
+        var levels = new short[16];
+        Assert.Equal(-1, Vp8EncoderProba.LastNonZero(levels, vectorised: true));
+        for (int last = 0; last < 16; last++)
+        {
+            for (int round = 0; round < 200; round++)
+            {
+                Array.Clear(levels);
+                for (int i = 0; i < last; i++)
+                    levels[i] = random.Next(3) == 0 ? (short)random.Next(-2047, 2048) : (short)0;
+                levels[last] = round % 2 == 0 ? (short)1 : (short)-2047;
+
+                Assert.Equal(last, Vp8EncoderProba.LastNonZero(levels, vectorised: false));
+                Assert.Equal(last, Vp8EncoderProba.LastNonZero(levels, vectorised: true));
+            }
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {
