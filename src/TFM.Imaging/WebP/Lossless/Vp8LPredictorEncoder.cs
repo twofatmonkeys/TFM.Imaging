@@ -7,6 +7,8 @@
 
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossless;
 
@@ -455,16 +457,8 @@ internal static class Vp8LPredictorEncoder
         int greenToRed, ReadOnlySpan<uint> accumulated, Span<uint> histo)
     {
         histo.Clear();
-        sbyte g2r = (sbyte)greenToRed;
         for (int y = 0; y < tileHeight; y++)
-        {
-            var row = tile.Slice(y * stride, tileWidth);
-            foreach (uint argb in row)
-            {
-                int newRed = (int)(argb >> 16) - ColourTransformDelta(g2r, (sbyte)(argb >> 8));
-                histo[newRed & 0xFF]++;
-            }
-        }
+            CollectRed(tile.Slice(y * stride, tileWidth), (sbyte)greenToRed, histo, Vector128.IsHardwareAccelerated);
 
         long cost = CrossColourCost(accumulated, histo);
         const long bonus = 3L << Vp8LEntropy.PrecisionBits;
@@ -475,6 +469,82 @@ internal static class Vp8LPredictorEncoder
         if (greenToRed == 0)
             cost -= bonus;
         return cost;
+    }
+
+    /// <summary>
+    /// Counts into <paramref name="histo"/> (256 counts) the red each pixel of <paramref name="row"/>
+    /// would keep with the multiplier <paramref name="greenToRed"/>: libwebp's
+    /// VP8LCollectColorRedTransforms for one row. <paramref name="vectorised"/> works the values
+    /// out four pixels a step; the counting stays a pixel at a time.
+    /// </summary>
+    internal static void CollectRed(ReadOnlySpan<uint> row, sbyte greenToRed, Span<uint> histo, bool vectorised)
+    {
+        histo = histo[..256];
+        int x = 0;
+        if (vectorised)
+        {
+            ref uint source = ref MemoryMarshal.GetReference(row);
+            var multiplier = Vector128.Create((short)greenToRed);
+            for (; x <= row.Length - Vector128<uint>.Count; x += Vector128<uint>.Count)
+            {
+                var pixels = Vector128.LoadUnsafe(ref source, (nuint)x);
+
+                // Green, sign extended, in the low 16 bits of each pixel's lane: the product fits
+                // 16 bits, and only the low byte of the difference is kept.
+                var green = ((pixels.AsInt32() << 16) >> 24).AsInt16();
+                var red = (pixels >> 16).AsInt16() - ((green * multiplier) >> 5);
+                uint four = Vector128.Shuffle(red.AsByte(), Vector128.Create((byte)0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80)).AsUInt32().ToScalar();
+                histo[(int)(four & 0xFF)]++;
+                histo[(int)(four >> 8 & 0xFF)]++;
+                histo[(int)(four >> 16 & 0xFF)]++;
+                histo[(int)(four >> 24)]++;
+            }
+        }
+
+        for (; x < row.Length; x++)
+        {
+            uint argb = row[x];
+            int newRed = (int)(argb >> 16) - ColourTransformDelta(greenToRed, (sbyte)(argb >> 8));
+            histo[newRed & 0xFF]++;
+        }
+    }
+
+    /// <summary>
+    /// As <see cref="CollectRed"/>, for the blue each pixel would keep with the multipliers
+    /// <paramref name="greenToBlue"/> and <paramref name="redToBlue"/>: libwebp's
+    /// VP8LCollectColorBlueTransforms for one row.
+    /// </summary>
+    internal static void CollectBlue(ReadOnlySpan<uint> row, sbyte greenToBlue, sbyte redToBlue, Span<uint> histo, bool vectorised)
+    {
+        histo = histo[..256];
+        int x = 0;
+        if (vectorised)
+        {
+            ref uint source = ref MemoryMarshal.GetReference(row);
+            var greenMultiplier = Vector128.Create((short)greenToBlue);
+            var redMultiplier = Vector128.Create((short)redToBlue);
+            for (; x <= row.Length - Vector128<uint>.Count; x += Vector128<uint>.Count)
+            {
+                var pixels = Vector128.LoadUnsafe(ref source, (nuint)x);
+                var green = ((pixels.AsInt32() << 16) >> 24).AsInt16();
+                var red = ((pixels.AsInt32() << 8) >> 24).AsInt16();
+                var blue = pixels.AsInt16() - ((green * greenMultiplier) >> 5) - ((red * redMultiplier) >> 5);
+                uint four = Vector128.Shuffle(blue.AsByte(), Vector128.Create((byte)0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80)).AsUInt32().ToScalar();
+                histo[(int)(four & 0xFF)]++;
+                histo[(int)(four >> 8 & 0xFF)]++;
+                histo[(int)(four >> 16 & 0xFF)]++;
+                histo[(int)(four >> 24)]++;
+            }
+        }
+
+        for (; x < row.Length; x++)
+        {
+            uint argb = row[x];
+            int newBlue = (int)(argb & 0xFF);
+            newBlue -= ColourTransformDelta(greenToBlue, (sbyte)(argb >> 8));
+            newBlue -= ColourTransformDelta(redToBlue, (sbyte)(argb >> 16));
+            histo[newBlue & 0xFF]++;
+        }
     }
 
     private static byte BestGreenToRed(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
@@ -506,19 +576,8 @@ internal static class Vp8LPredictorEncoder
         int greenToBlue, int redToBlue, ReadOnlySpan<uint> accumulated, Span<uint> histo)
     {
         histo.Clear();
-        sbyte g2b = (sbyte)greenToBlue;
-        sbyte r2b = (sbyte)redToBlue;
         for (int y = 0; y < tileHeight; y++)
-        {
-            var row = tile.Slice(y * stride, tileWidth);
-            foreach (uint argb in row)
-            {
-                int newBlue = (int)(argb & 0xFF);
-                newBlue -= ColourTransformDelta(g2b, (sbyte)(argb >> 8));
-                newBlue -= ColourTransformDelta(r2b, (sbyte)(argb >> 16));
-                histo[newBlue & 0xFF]++;
-            }
-        }
+            CollectBlue(tile.Slice(y * stride, tileWidth), (sbyte)greenToBlue, (sbyte)redToBlue, histo, Vector128.IsHardwareAccelerated);
 
         long cost = CrossColourCost(accumulated, histo);
         const long bonus = 3L << Vp8LEntropy.PrecisionBits;

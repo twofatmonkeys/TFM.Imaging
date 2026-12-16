@@ -1,0 +1,110 @@
+using TFM.Imaging.WebP.Lossless;
+
+namespace TFM.Imaging.Tests;
+
+/// <summary>
+/// The vector forms of the lossless encoder's per-row helpers must count and compute what the
+/// scalar forms (libwebp's) do, for every row length, since rows mix vector steps with a scalar tail.
+/// </summary>
+public class Vp8LPredictorEncoderTests
+{
+    [Fact]
+    public void CollectRed_VectorMatchesScalar_AtEveryWidth()
+    {
+        var random = new Random(21);
+        for (int round = 0; round < 40; round++)
+        {
+            sbyte greenToRed = Multiplier(random, round);
+            for (int width = 1; width <= 40; width++)
+            {
+                var row = Pixels(random, width, round);
+                var expected = new uint[256];
+                Vp8LPredictorEncoder.CollectRed(row, greenToRed, expected, vectorised: false);
+                var actual = new uint[256];
+                Vp8LPredictorEncoder.CollectRed(row, greenToRed, actual, vectorised: true);
+
+                Assert.True(expected.AsSpan().SequenceEqual(actual), $"width {width}, multiplier {greenToRed}, round {round}");
+                Assert.Equal(width, expected.Sum(c => c));
+            }
+        }
+    }
+
+    [Fact]
+    public void CollectBlue_VectorMatchesScalar_AtEveryWidth()
+    {
+        var random = new Random(22);
+        for (int round = 0; round < 40; round++)
+        {
+            sbyte greenToBlue = Multiplier(random, round);
+            sbyte redToBlue = Multiplier(random, round + 1);
+            for (int width = 1; width <= 40; width++)
+            {
+                var row = Pixels(random, width, round);
+                var expected = new uint[256];
+                Vp8LPredictorEncoder.CollectBlue(row, greenToBlue, redToBlue, expected, vectorised: false);
+                var actual = new uint[256];
+                Vp8LPredictorEncoder.CollectBlue(row, greenToBlue, redToBlue, actual, vectorised: true);
+
+                Assert.True(expected.AsSpan().SequenceEqual(actual), $"width {width}, multipliers {greenToBlue} and {redToBlue}, round {round}");
+                Assert.Equal(width, expected.Sum(c => c));
+            }
+        }
+    }
+
+    /// <summary>With no multiplier the channel is counted as it is; with one of 32 (1.0) green comes off it whole.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Collect_AppliesTheMultiplierAsThreePointFiveFixedPoint(bool vectorised)
+    {
+        // Red 200, green 16, blue 7 with alpha 255; then green -16 (240) for the sign.
+        uint[] row = [0xFFC81007, 0xFFC81007, 0xFFC8F007, 0xFFC81007, 0xFFC81007];
+
+        var red = new uint[256];
+        Vp8LPredictorEncoder.CollectRed(row, 0, red, vectorised);
+        Assert.Equal(5u, red[200]);
+
+        red = new uint[256];
+        Vp8LPredictorEncoder.CollectRed(row, 32, red, vectorised);
+        Assert.Equal(4u, red[200 - 16]);
+        Assert.Equal(1u, red[200 + 16]);
+
+        var blue = new uint[256];
+        Vp8LPredictorEncoder.CollectBlue(row, 32, 0, blue, vectorised);
+        Assert.Equal(4u, blue[(7 - 16) & 0xFF]);
+        Assert.Equal(1u, blue[7 + 16]);
+
+        // Red 200 is -56 as a signed byte: -56 * 16 >> 5 is -28.
+        blue = new uint[256];
+        Vp8LPredictorEncoder.CollectBlue(row, 0, 16, blue, vectorised);
+        Assert.Equal(5u, blue[7 + 28]);
+    }
+
+    private static sbyte Multiplier(Random random, int round) => (round % 4) switch
+    {
+        0 => sbyte.MinValue,
+        1 => sbyte.MaxValue,
+        _ => (sbyte)random.Next(-128, 128)
+    };
+
+    /// <summary>Random pixels; some rounds use only the ends of each channel, where the products are largest.</summary>
+    private static uint[] Pixels(Random random, int count, int round)
+    {
+        var pixels = new uint[count];
+        for (int i = 0; i < count; i++)
+        {
+            uint p = (uint)random.NextInt64(0, 1L << 32);
+            if (round % 3 == 2)
+            {
+                // Each channel 0, 1, 254 or 255.
+                uint ends = 0;
+                for (int shift = 0; shift < 32; shift += 8)
+                    ends |= ((p >> shift & 0x80) != 0 ? 0xFEu : 0u | (p >> shift & 1)) << shift | (p >> shift & 1) << shift;
+                p = ends;
+            }
+            pixels[i] = p;
+        }
+
+        return pixels;
+    }
+}
