@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
+
 namespace TFM.Imaging.Jpeg;
 
 /// <summary>
@@ -70,6 +73,7 @@ internal sealed class JpegHuffmanTable
     }
 
     /// <summary>Decodes one symbol.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Decode(ref JpegBitReader bits)
     {
         bits.Ensure(16);
@@ -80,6 +84,12 @@ internal sealed class JpegHuffmanTable
             return entry & 0xFF;
         }
 
+        return DecodeLong(ref bits);
+    }
+
+    /// <summary>A code longer than the lookahead, by the largest code of each length.</summary>
+    private int DecodeLong(ref JpegBitReader bits)
+    {
         for (int length = LookaheadBits + 1; length <= 16; length++)
         {
             int code = bits.Peek(length);
@@ -127,10 +137,29 @@ internal ref struct JpegBitReader
     /// </summary>
     public readonly bool Insufficient => _zerosAtMarker > _count;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Ensure(int bits)
     {
-        if (_count >= bits)
-            return;
+        if (_count < bits)
+            Refill();
+    }
+
+    private void Refill()
+    {
+        // Eight bytes at once when none of them is 0xFF, which is nearly always: the same bytes
+        // the loop below would take one at a time.
+        int bytes = (64 - _count) >> 3;
+        if (!_atMarker && bytes > 0 && _position <= _data.Length - 8)
+        {
+            ulong next = BinaryPrimitives.ReadUInt64BigEndian(_data[_position..]);
+            if (((~next - 0x0101010101010101) & next & 0x8080808080808080) == 0)
+            {
+                _buffer = bytes == 8 ? next : _buffer << (8 * bytes) | next >> (64 - 8 * bytes);
+                _position += bytes;
+                _count += 8 * bytes;
+                return;
+            }
+        }
 
         while (_count <= 56)
         {
@@ -200,16 +229,21 @@ internal ref struct JpegBitReader
     }
 
     /// <summary>Reads <paramref name="size"/> bits as a signed magnitude (the JPEG EXTEND procedure).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int Receive(int size)
     {
         if (size == 0)
             return 0;
         if (size > 16)
-            throw ImagingException.Corrupt(ImageFormat.Jpeg, $"A JPEG coefficient claims {size} bits; at most 16 are possible.");
+            ThrowTooManyBits(size);
 
+        // A value whose top bit is clear is negative: the sign mask adds 1 - 2^size to it.
         int value = Bits(size);
-        return value < 1 << (size - 1) ? value - (1 << size) + 1 : value;
+        return value + (((value >> (size - 1)) - 1) & (1 - (1 << size)));
     }
+
+    private static void ThrowTooManyBits(int size) =>
+        throw ImagingException.Corrupt(ImageFormat.Jpeg, $"A JPEG coefficient claims {size} bits; at most 16 are possible.");
 
     /// <summary>Throws when bits beyond the end of the file have been consumed.</summary>
     public readonly void CheckNotPastEnd()

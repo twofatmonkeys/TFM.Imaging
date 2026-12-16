@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Numerics;
+using System.Runtime.Intrinsics;
 using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.Jpeg;
@@ -38,6 +40,15 @@ internal sealed class JpegDecoder
         35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55,
         62, 63,
         63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63
+    ];
+
+    /// <summary>Natural position to zigzag position: the inverse of <see cref="NaturalOrder"/>.</summary>
+    private static ReadOnlySpan<byte> ZigzagOrder =>
+    [
+        0, 1, 5, 6, 14, 15, 27, 28, 2, 4, 7, 13, 16, 26, 29, 42,
+        3, 8, 12, 17, 25, 30, 41, 43, 9, 11, 18, 24, 31, 40, 44, 53,
+        10, 19, 23, 32, 39, 45, 52, 54, 20, 22, 33, 38, 46, 51, 55, 60,
+        21, 34, 37, 47, 50, 56, 59, 61, 35, 36, 48, 49, 57, 58, 62, 63
     ];
 
     private readonly ReadOnlyMemory<byte> _data;
@@ -488,6 +499,13 @@ internal sealed class JpegDecoder
         int m1 = -1 << al;
         int k = ss;
 
+        // The band's coefficients that are already non-zero, a bit for each zigzag position.
+        // Those take a correction bit and the rest are counted as zeros, so the walks below step
+        // from one set bit to the next instead of looking at every coefficient. A coefficient
+        // this scan places is always behind the position the walk goes on from, so the bits
+        // need no update.
+        ulong known = NonZero(block, Vector128.IsHardwareAccelerated) & (~0UL << ss) & (~0UL >> (63 - se));
+
         if (_eobRun == 0)
         {
             for (; k <= se; k++)
@@ -512,18 +530,23 @@ internal sealed class JpegDecoder
                 // zero coefficients, to reach where the new one goes.
                 do
                 {
-                    int at = natural[k];
-                    if (block[at] != 0)
+                    // The zeros from here to the next non-zero coefficient, or to the band's end.
+                    ulong rest = known >> k;
+                    int zeros = rest != 0 ? BitOperations.TrailingZeroCount(rest) : se - k + 1;
+                    if (r < zeros)
                     {
-                        if (bits.Bit() && (block[at] & p1) == 0)
-                            block[at] = (short)(block[at] >= 0 ? block[at] + p1 : block[at] + m1);
-                    }
-                    else
-                    {
-                        if (--r < 0)
-                            break;
+                        k += r;
+                        break;
                     }
 
+                    k += zeros;
+                    r -= zeros;
+                    if (k > se)
+                        break;
+
+                    int at = natural[k];
+                    if (bits.Bit() && (block[at] & p1) == 0)
+                        block[at] = (short)(block[at] >= 0 ? block[at] + p1 : block[at] + m1);
                     k++;
                 }
                 while (k <= se);
@@ -535,16 +558,50 @@ internal sealed class JpegDecoder
 
         if (_eobRun > 0)
         {
-            // The rest of the band is in an end-of-band run: only correction bits remain.
-            for (; k <= se; k++)
+            // The rest of the band is in an end-of-band run: only correction bits remain, one
+            // for each coefficient already non-zero.
+            for (ulong rest = k <= se ? known >> k : 0; rest != 0; rest &= rest - 1)
             {
-                int at = natural[k];
-                if (block[at] != 0 && bits.Bit() && (block[at] & p1) == 0)
+                int at = natural[k + BitOperations.TrailingZeroCount(rest)];
+                if (bits.Bit() && (block[at] & p1) == 0)
                     block[at] = (short)(block[at] >= 0 ? block[at] + p1 : block[at] + m1);
             }
 
             _eobRun--;
         }
+    }
+
+    /// <summary>
+    /// Which of a block's 64 coefficients are non-zero: bit k is the coefficient at zigzag
+    /// position k. <paramref name="vectorised"/> is for tests; production passes
+    /// <see cref="Vector128.IsHardwareAccelerated"/>.
+    /// </summary>
+    internal static ulong NonZero(ReadOnlySpan<short> block, bool vectorised)
+    {
+        // By natural position first, eight coefficients a step.
+        ulong present = 0;
+        if (vectorised)
+        {
+            for (int i = 0; i < 64; i += 8)
+            {
+                uint zero = Vector128.Equals(Vector128.Create<short>(block.Slice(i, 8)), Vector128<short>.Zero).ExtractMostSignificantBits();
+                present |= (ulong)(zero ^ 0xFF) << i;
+            }
+        }
+        else
+        {
+            for (int i = 0; i < 64; i++)
+            {
+                if (block[i] != 0)
+                    present |= 1UL << i;
+            }
+        }
+
+        var zigzag = ZigzagOrder;
+        ulong mask = 0;
+        for (; present != 0; present &= present - 1)
+            mask |= 1UL << zigzag[BitOperations.TrailingZeroCount(present)];
+        return mask;
     }
 
     private static ImagingException Corrupt(string message) => ImagingException.Corrupt(ImageFormat.Jpeg, message);
