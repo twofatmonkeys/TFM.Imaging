@@ -1,3 +1,7 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+
 namespace TFM.Imaging.Jpeg;
 
 /// <summary>
@@ -68,8 +72,19 @@ internal static class JpegIdct
     private static byte Limit(int x) => RangeLimit[x & 1023];
 
     /// <summary>The accurate 8x8 IDCT into an 8x8 block of <paramref name="output"/> rows <paramref name="stride"/> apart.</summary>
-    public static void Idct8x8(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride)
+    public static void Idct8x8(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride) =>
+        Idct8x8(coef, quant, output, stride, Vector256.IsHardwareAccelerated);
+
+    /// <summary>
+    /// As above, with the vector path switched off when <paramref name="vectorised"/> is false,
+    /// for tests. The vector path takes the blocks whose arithmetic fits 32 bits, which is every
+    /// block of a sound file, and leaves the rest to the scalar code.
+    /// </summary>
+    internal static void Idct8x8(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride, bool vectorised)
     {
+        if (vectorised && Idct8x8Vector(coef, quant, output, stride))
+            return;
+
         Span<int> ws = stackalloc int[64];
 
         // Pass 1: columns from the coefficients into the work array, scaled up by 2^Pass1Bits.
@@ -158,6 +173,197 @@ internal static class JpegIdct
             o[3] = Limit(Descale(tmp13 + tmp0, shift));
             o[4] = Limit(Descale(tmp13 - tmp0, shift));
         }
+    }
+
+    /// <summary>The largest dequantised coefficient the vector IDCT takes: its column pass then fits 32 bits.</summary>
+    private const int VectorLimit = 1 << 14;
+
+    /// <summary>
+    /// The 8x8 IDCT with a row of the block in each Vector256 of 32-bit lanes. Returns false,
+    /// having written nothing, when a dequantised coefficient is too large for 32-bit arithmetic
+    /// to match the scalar code's 64 bits.
+    /// </summary>
+    /// <remarks>
+    /// The column pass is lane arithmetic on the eight rows. With every coefficient within
+    /// <see cref="VectorLimit"/> none of its sums leaves 32 bits (the largest is under 104,000
+    /// times a coefficient), so its results are the scalar code's. The row pass needs only bits
+    /// 18 to 27 of each sum, for the 10-bit index of libjpeg's range limit table, and those are
+    /// the same in 32-bit arithmetic that wraps. The table itself is the index taken as a signed
+    /// 10-bit number plus 128, held to a byte.
+    /// </remarks>
+    private static bool Idct8x8Vector(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride)
+    {
+        // The slices check the lengths once; the loads and stores below go unchecked.
+        ref short c = ref MemoryMarshal.GetReference(coef[..64]);
+        ref ushort q = ref MemoryMarshal.GetReference(quant[..64]);
+        output = output[..(7 * stride + 8)];
+
+        var c0 = Vector128.LoadUnsafe(ref c);
+        var c1 = Vector128.LoadUnsafe(ref c, 8);
+        var c2 = Vector128.LoadUnsafe(ref c, 16);
+        var c3 = Vector128.LoadUnsafe(ref c, 24);
+        var c4 = Vector128.LoadUnsafe(ref c, 32);
+        var c5 = Vector128.LoadUnsafe(ref c, 40);
+        var c6 = Vector128.LoadUnsafe(ref c, 48);
+        var c7 = Vector128.LoadUnsafe(ref c, 56);
+
+        // Only a DC term, as in every flat part of a picture: one value for the whole block.
+        var ac = c1 | c2 | c3 | c4 | c5 | c6 | c7 | c0.WithElement(0, (short)0);
+        if (ac == Vector128<short>.Zero)
+        {
+            int dc = coef[0] * quant[0] << Pass1Bits;
+            ulong eight = Limit(Descale(dc, Pass1Bits + 3)) * 0x0101010101010101ul;
+            for (int r = 0; r < 8; r++)
+                MemoryMarshal.Write(output.Slice(r * stride, 8), eight);
+            return true;
+        }
+
+        var v0 = Dequantise(c0, ref q, 0);
+        var v1 = Dequantise(c1, ref q, 8);
+        var v2 = Dequantise(c2, ref q, 16);
+        var v3 = Dequantise(c3, ref q, 24);
+        var v4 = Dequantise(c4, ref q, 32);
+        var v5 = Dequantise(c5, ref q, 40);
+        var v6 = Dequantise(c6, ref q, 48);
+        var v7 = Dequantise(c7, ref q, 56);
+
+        var limit = Vector256.Create(VectorLimit);
+        var range = Vector256.Create((uint)(2 * VectorLimit));
+        var outside = Vector256.GreaterThan((v0 + limit).AsUInt32(), range) | Vector256.GreaterThan((v1 + limit).AsUInt32(), range)
+            | Vector256.GreaterThan((v2 + limit).AsUInt32(), range) | Vector256.GreaterThan((v3 + limit).AsUInt32(), range)
+            | Vector256.GreaterThan((v4 + limit).AsUInt32(), range) | Vector256.GreaterThan((v5 + limit).AsUInt32(), range)
+            | Vector256.GreaterThan((v6 + limit).AsUInt32(), range) | Vector256.GreaterThan((v7 + limit).AsUInt32(), range);
+        if (outside != Vector256<uint>.Zero)
+            return false;
+
+        // Pass 1: the columns, a lane each.
+        Pass(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ConstBits - Pass1Bits);
+
+        // Turn the rows of the work array into its columns, so that pass 2 is lane arithmetic too.
+        Transpose(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7);
+        Pass(ref v0, ref v1, ref v2, ref v3, ref v4, ref v5, ref v6, ref v7, ConstBits + Pass1Bits + 3);
+
+        // Each vector is now a column of samples with a lane per row: four columns pack into the
+        // four bytes of a 32-bit lane, and the two halves of a row into 64 bits.
+        var left = Sample(v0) | Sample(v1) << 8 | Sample(v2) << 16 | Sample(v3) << 24;
+        var right = Sample(v4) | Sample(v5) << 8 | Sample(v6) << 16 | Sample(v7) << 24;
+        var top = Vector256.WidenLower(left.AsUInt32()) | Vector256.WidenLower(right.AsUInt32()) << 32;
+        var bottom = Vector256.WidenUpper(left.AsUInt32()) | Vector256.WidenUpper(right.AsUInt32()) << 32;
+        MemoryMarshal.Write(output, top.GetElement(0));
+        MemoryMarshal.Write(output[stride..], top.GetElement(1));
+        MemoryMarshal.Write(output[(2 * stride)..], top.GetElement(2));
+        MemoryMarshal.Write(output[(3 * stride)..], top.GetElement(3));
+        MemoryMarshal.Write(output[(4 * stride)..], bottom.GetElement(0));
+        MemoryMarshal.Write(output[(5 * stride)..], bottom.GetElement(1));
+        MemoryMarshal.Write(output[(6 * stride)..], bottom.GetElement(2));
+        MemoryMarshal.Write(output[(7 * stride)..], bottom.GetElement(3));
+        return true;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<int> Dequantise(Vector128<short> row, ref ushort quant, nuint at) =>
+        Vector256.WidenLower(row.ToVector256Unsafe()) * Vector256.WidenLower(Vector128.LoadUnsafe(ref quant, at).ToVector256Unsafe()).AsInt32();
+
+    /// <summary>libjpeg's range limit of a descaled sample: its low 10 bits as a signed number, plus 128, held to a byte.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<int> Sample(Vector256<int> v) =>
+        Vector256.Min(Vector256.Max(((v << 22) >> 22) + Vector256.Create(128), Vector256<int>.Zero), Vector256.Create(255));
+
+    /// <summary>
+    /// One pass of jpeg_idct_islow over eight vectors, inputs 0 to 7 in and outputs 0 to 7 out,
+    /// descaled by <paramref name="shift"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Pass(ref Vector256<int> v0, ref Vector256<int> v1, ref Vector256<int> v2, ref Vector256<int> v3,
+        ref Vector256<int> v4, ref Vector256<int> v5, ref Vector256<int> v6, ref Vector256<int> v7, int shift)
+    {
+        var z1 = (v2 + v6) * Fix0541196100;
+        var tmp2 = z1 + v6 * -Fix1847759065;
+        var tmp3 = z1 + v2 * Fix0765366865;
+
+        // The rounding of the descale goes in with the even part, which every output takes once.
+        var tmp0 = ((v0 + v4) << ConstBits) + Vector256.Create(1 << (shift - 1));
+        var tmp1 = ((v0 - v4) << ConstBits) + Vector256.Create(1 << (shift - 1));
+
+        var tmp10 = tmp0 + tmp3;
+        var tmp13 = tmp0 - tmp3;
+        var tmp11 = tmp1 + tmp2;
+        var tmp12 = tmp1 - tmp2;
+
+        // The odd part: inputs 7, 5, 3 and 1.
+        var o0 = v7;
+        var o1 = v5;
+        var o2 = v3;
+        var o3 = v1;
+        z1 = o0 + o3;
+        var z2 = o1 + o2;
+        var z3 = o0 + o2;
+        var z4 = o1 + o3;
+        var z5 = (z3 + z4) * Fix1175875602;
+        z1 *= -Fix0899976223;
+        z2 *= -Fix2562915447;
+        z3 = z3 * -Fix1961570560 + z5;
+        z4 = z4 * -Fix0390180644 + z5;
+        o0 = o0 * Fix0298631336 + z1 + z3;
+        o1 = o1 * Fix2053119869 + z2 + z4;
+        o2 = o2 * Fix3072711026 + z2 + z3;
+        o3 = o3 * Fix1501321110 + z1 + z4;
+
+        v0 = (tmp10 + o3) >> shift;
+        v7 = (tmp10 - o3) >> shift;
+        v1 = (tmp11 + o2) >> shift;
+        v6 = (tmp11 - o2) >> shift;
+        v2 = (tmp12 + o1) >> shift;
+        v5 = (tmp12 - o1) >> shift;
+        v3 = (tmp13 + o0) >> shift;
+        v4 = (tmp13 - o0) >> shift;
+    }
+
+    /// <summary>
+    /// Turns eight vectors of eight into the eight vectors of their lanes, with masks, shifts and
+    /// single-vector shuffles: the vector API has no two-source shuffle.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Transpose(ref Vector256<int> v0, ref Vector256<int> v1, ref Vector256<int> v2, ref Vector256<int> v3,
+        ref Vector256<int> v4, ref Vector256<int> v5, ref Vector256<int> v6, ref Vector256<int> v7)
+    {
+        // Pairs of lanes: the even lanes of two vectors side by side, and the odd.
+        Pairs(v0, v1, out var even01, out var odd01);
+        Pairs(v2, v3, out var even23, out var odd23);
+        Pairs(v4, v5, out var even45, out var odd45);
+        Pairs(v6, v7, out var even67, out var odd67);
+
+        // Fours: lanes 0 and 4 of four vectors, then 2 and 6; and from the odd pairs 1 and 5, 3 and 7.
+        Fours(even01, even23, out var a04, out var a26);
+        Fours(odd01, odd23, out var a15, out var a37);
+        Fours(even45, even67, out var b04, out var b26);
+        Fours(odd45, odd67, out var b15, out var b37);
+
+        v0 = Vector256.Create(a04.GetLower(), b04.GetLower()).AsInt32();
+        v1 = Vector256.Create(a15.GetLower(), b15.GetLower()).AsInt32();
+        v2 = Vector256.Create(a26.GetLower(), b26.GetLower()).AsInt32();
+        v3 = Vector256.Create(a37.GetLower(), b37.GetLower()).AsInt32();
+        v4 = Vector256.Create(a04.GetUpper(), b04.GetUpper()).AsInt32();
+        v5 = Vector256.Create(a15.GetUpper(), b15.GetUpper()).AsInt32();
+        v6 = Vector256.Create(a26.GetUpper(), b26.GetUpper()).AsInt32();
+        v7 = Vector256.Create(a37.GetUpper(), b37.GetUpper()).AsInt32();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Pairs(Vector256<int> a, Vector256<int> b, out Vector256<ulong> even, out Vector256<ulong> odd)
+    {
+        var low = Vector256.Create(0x00000000FFFFFFFFul);
+        even = (a.AsUInt64() & low) | (b.AsUInt64() << 32);
+        odd = (a.AsUInt64() >> 32) | (b.AsUInt64() & ~low);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Fours(Vector256<ulong> a, Vector256<ulong> b, out Vector256<ulong> first, out Vector256<ulong> second)
+    {
+        // a and b each hold pairs for lanes 0, 2, 4, 6 (or 1, 3, 5, 7) in their four elements.
+        var takeA = Vector256.Create(ulong.MaxValue, 0, ulong.MaxValue, 0);
+        first = Vector256.ConditionalSelect(takeA, a, Vector256.Shuffle(b, Vector256.Create(0ul, 0, 2, 2)));
+        second = Vector256.ConditionalSelect(takeA, Vector256.Shuffle(a, Vector256.Create(1ul, 1, 3, 3)), b);
     }
 
     /// <summary>The odd part of jpeg_idct_islow: inputs 7, 5, 3, 1 in, outputs tmp0 to tmp3 out.</summary>
