@@ -86,7 +86,13 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   so the returned array is the only array they allocate. PNG
   filters each row with Sub, Up and Paeth and keeps the smallest sum of absolute values (None and
   Average were measured to almost never win and cost a pass each, December 2026); the
-  encode direction lives in `PngFilter.Filter` beside the decoder's. No encoder writes metadata.
+  encode direction lives in `PngFilter.Filter` beside the decoder's. `PngEncoder.OpenDeflate`
+  maps `PngCompression` to deflate settings. Under `#if NET9_0_OR_GREATER` (only there does the
+  BCL take a zlib level) Fastest is level 2, because zlib-ng's level 1 on .NET 10 wrote files 71%
+  larger than Balanced (up to 662%) against 8.8% (at most 23.5%) for level 2 (December 2026).
+  Measured and rejected: run-length-only for Fastest (up to 114% larger on flat graphics) and
+  level 9 Filtered for Smallest (larger than Balanced on some files). Sizes are not guaranteed to
+  be ordered by level, so no test asserts that. No encoder writes metadata.
 - Lossless WebP: `WebP/WebPEncoder.cs` writes RIFF + one `VP8L` chunk (no VP8X, so no metadata;
   sides up to 16,383); `WebP/Lossless/Vp8LEncoder.cs` and its helpers (`Vp8LBackwardRefs*`,
   `Vp8LHistogram*`, `Vp8LPredictorEncoder`, `Vp8LEntropy`, `Vp8LHuffmanEncoder`, `Vp8LBitWriter`)

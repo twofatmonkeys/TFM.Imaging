@@ -32,15 +32,8 @@ internal static class PngEncoder
         header[9] = colourType;
         WriteChunk(destination, "IHDR"u8, header);
 
-        var level = options.Compression switch
-        {
-            PngCompression.Fastest => CompressionLevel.Fastest,
-            PngCompression.Smallest => CompressionLevel.SmallestSize,
-            _ => CompressionLevel.Optimal
-        };
-
         using (var idat = new IdatStream(destination))
-        using (var zlib = new ZLibStream(idat, level, leaveOpen: true))
+        using (var zlib = OpenDeflate(idat, options.Compression))
         using (var candidates = PooledBuffer.Rent(Filters.Length * (stride + 1)))
         {
             var pixels = image.Span;
@@ -53,6 +46,30 @@ internal static class PngEncoder
         }
 
         WriteChunk(destination, "IEND"u8, []);
+    }
+
+    /// <summary>
+    /// The deflate settings behind each <see cref="PngCompression"/>. From .NET 9 the BCL takes a zlib
+    /// level (and .NET 10 ships zlib-ng), so Fastest is level 2 there. Measured December 2026 on
+    /// .NET 10 over 29 photographs and graphics, deflate alone against Balanced: zlib-ng's level 1
+    /// wrote files 71% larger (geometric mean, up to 662%) in 0.31x the time; level 2 8.8% larger,
+    /// at most 23.5%, in 0.44x. Run-length-only was close on average (7.6%, 0.30x) but up to 114%
+    /// larger on flat graphics, the content PNG is mostly chosen for. Smallest stays the preset:
+    /// level 9 Filtered was 0.4 points smaller overall but larger than Balanced on some files.
+    /// </summary>
+    private static ZLibStream OpenDeflate(Stream destination, PngCompression compression)
+    {
+#if NET9_0_OR_GREATER
+        if (compression == PngCompression.Fastest)
+            return new ZLibStream(destination, new ZLibCompressionOptions { CompressionLevel = 2 }, leaveOpen: true);
+#endif
+        var level = compression switch
+        {
+            PngCompression.Fastest => CompressionLevel.Fastest,
+            PngCompression.Smallest => CompressionLevel.SmallestSize,
+            _ => CompressionLevel.Optimal
+        };
+        return new ZLibStream(destination, level, leaveOpen: true);
     }
 
     /// <summary>

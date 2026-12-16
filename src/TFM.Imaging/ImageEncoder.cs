@@ -39,16 +39,22 @@ public sealed record JpegEncodeOptions
     }
 }
 
-/// <summary>How hard PNG compression works. The image is lossless at every level.</summary>
+/// <summary>
+/// How hard PNG compression works. The image is lossless at every level. The levels trade time for
+/// size on typical images, but file sizes are not guaranteed to be ordered: on some images Fastest
+/// is smaller than Balanced, or Smallest larger. Fastest differs by the package's target framework:
+/// in the net10.0 build (apps on .NET 10 and later) it is zlib level 2; in the net8.0 build (apps on
+/// .NET 8 and 9) it is the BCL's Fastest level.
+/// </summary>
 public enum PngCompression
 {
-    /// <summary>Fastest, largest.</summary>
+    /// <summary>Least time; usually the largest file.</summary>
     Fastest,
 
     /// <summary>The default: close to the smallest, at a fraction of its time.</summary>
     Balanced,
 
-    /// <summary>Smallest, slowest.</summary>
+    /// <summary>Most time; usually the smallest file.</summary>
     Smallest
 }
 
