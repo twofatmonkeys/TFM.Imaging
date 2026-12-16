@@ -10,7 +10,7 @@ namespace TFM.Imaging.WebP;
 /// with VP8X, an ALPH chunk and the VP8 chunk, the alpha plane compressed with the lossless
 /// encoder, or stored raw when that is smaller, as libwebp does. No EXIF, XMP or ICCP chunk is
 /// ever written, so no metadata reaches the output. The effort is libwebp's method: 3 for lossy
-/// and 0 for lossless, as Skia and Chrome set it, or 4 for both with
+/// and 0 for lossless, as Skia sets it, or 4 for both with
 /// <see cref="WebPEncodeOptions.HigherEffort"/>.
 /// </summary>
 internal static class WebPEncoder

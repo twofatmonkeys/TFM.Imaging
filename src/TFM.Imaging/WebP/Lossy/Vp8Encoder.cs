@@ -9,7 +9,7 @@ namespace TFM.Imaging.WebP.Lossy;
 
 /// <summary>
 /// Encodes RGB to a VP8 key frame, the payload of a lossy WebP's 'VP8 ' chunk, as libwebp 1.6.0
-/// does with its default configuration at method 3 (what Skia and Chrome ask for) or method 4
+/// does with its default configuration at method 3 (what Skia asks for) or method 4
 /// (what cwebp and Pillow use unless told otherwise): four segments from a susceptibility
 /// analysis, rate-distortion chosen intra 16x16, intra 4x4 and chroma modes without trellis
 /// quantisation, chroma DC error diffusion below quality 99, probabilities refreshed from token

@@ -84,7 +84,7 @@ public sealed record WebPEncodeOptions
 
     /// <summary>
     /// Whether to spend more time for a smaller file. Defaults to <see langword="false"/>: the
-    /// effort SkiaSharp and Chrome encode at, libwebp's method 3 for lossy and its method 0 (low
+    /// effort SkiaSharp encodes at, libwebp's method 3 for lossy and its method 0 (low
     /// effort) for lossless. <see langword="true"/> is libwebp's own default, method 4, for both.
     /// Lossless, that takes several times as long for a file that is smaller by a sixth on a
     /// photograph and by much more on flat artwork; every pixel is kept exactly either way.
