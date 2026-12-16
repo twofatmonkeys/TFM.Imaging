@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using TFM.Imaging.Internal;
 
@@ -350,6 +351,7 @@ internal static class JpegEncoder
     /// round with a half less one, as libjpeg does. <paramref name="vectorised"/> converts four
     /// pixels a step where the row is long enough.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static void RgbToYcc(ReadOnlySpan<byte> rgb, Span<byte> y, Span<byte> cb, Span<byte> cr, bool vectorised)
     {
         const int half = 1 << 15;
@@ -422,6 +424,7 @@ internal static class JpegEncoder
     /// <paramref name="width"/> samples, <paramref name="halved"/> takes half as many rows of
     /// half the width. <paramref name="vectorised"/> averages eight groups a step.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static void Downsample(ReadOnlySpan<byte> full, int width, Span<byte> halved, bool vectorised)
     {
         int halfWidth = width / 2;

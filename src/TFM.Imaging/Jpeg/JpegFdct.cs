@@ -88,6 +88,7 @@ internal static class JpegFdct
     }
 
     /// <summary><see cref="ColumnsQuantiseScalar"/> with all eight columns in a vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static ulong ColumnsQuantiseVector256(Span<int> data, ReadOnlySpan<uint> divisors, Span<short> output)
     {
         // The slices check the lengths once; the loads and stores below go unchecked.
@@ -208,6 +209,7 @@ internal static class JpegFdct
     /// Each output is written as the sum of products it comes to when the shared terms of
     /// jpeg_fdct_islow (z1 to z5) are multiplied out; in 32-bit arithmetic that is the same number.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void RowsVector(ReadOnlySpan<byte> samples, int stride, Span<int> data)
     {
         const int round = 1 << (ConstBits - Pass1Bits - 1);
@@ -251,6 +253,7 @@ internal static class JpegFdct
     }
 
     /// <summary><see cref="RowsVector"/> with two rows to a vector: each half of a vector is one row's half.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void RowsVector256(ReadOnlySpan<byte> samples, int stride, Span<int> data)
     {
         const int round = 1 << (ConstBits - Pass1Bits - 1);
@@ -357,6 +360,7 @@ internal static class JpegFdct
     }
 
     /// <summary><see cref="ColumnsQuantiseScalar"/> with four columns in a vector.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static ulong ColumnsQuantiseVector(Span<int> data, ReadOnlySpan<uint> divisors, Span<short> output)
     {
         // The slices check the lengths once; the loads and stores below go unchecked.

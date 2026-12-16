@@ -164,6 +164,12 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   per edge), and a cold-start measurement (first decodes in a fresh process) improves while steady
   state does not get worse: the attribute also switches off profile guided optimisation, which
   the branchy parsers and reconstruction loops need.
+  *Exception (decided December 2026):* a straight-line vector kernel called per block (the JPEG
+  encoder's DCT row and column passes) may carry it too, under the same cold-start and steady-state
+  test, and only when output bytes stay identical. Reason: per-block kernels stay unoptimised for
+  the first few images of a process (JPEG encodes 2 to 6 of an M photo ran at about 57 ms against
+  17.5 ms with the attribute), and a kernel with no branches gains nothing from profile guided
+  optimisation.
 - BenchmarkDotNet's ShortRun can drift by tens of percent between runs on a laptop as it warms
   up. Compare a change against the `ImageSharp` row of the same run, or alternate the two builds
   in one process, before believing a small difference.
