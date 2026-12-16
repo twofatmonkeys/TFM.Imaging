@@ -150,7 +150,8 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - Every vector path sits behind a `vectorised` switch (a parameter or an internal overload) that
   production code sets from `Vector128.IsHardwareAccelerated`, so a test can run the vector and
   the scalar form on the same input and both stay covered: `PngFilterTests`, `Vp8LoopFilterTests`,
-  `Vp8YuvTests`, `Vp8LVectorTests`, `BmpRowsTests`, `JpegFdctTests`, `JpegEncoderRowsTests`. Test
+  `Vp8YuvTests`, `Vp8LVectorTests`, `Vp8LPredictorEncoderTests`, `BmpRowsTests`, `JpegFdctTests`,
+  `JpegEncoderRowsTests`. Test
   every length around a vector's width, since each path ends in a scalar tail.
 - A helper that takes or returns vectors and is called from a method holding many of them must be
   inlined (`MethodImplOptions.AggressiveInlining`) if the JIT leaves it as a call: each call spills
