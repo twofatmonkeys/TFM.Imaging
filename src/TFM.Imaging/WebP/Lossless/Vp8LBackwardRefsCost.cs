@@ -16,25 +16,31 @@ internal static class Vp8LBackwardRefsCost
     private const int SkipDistance = 10;
 
     /// <summary>Bit costs per symbol (scaled by 2^23) from the population of a first set of references.</summary>
-    private sealed class CostModel
+    private sealed class CostModel : IDisposable
     {
-        public readonly uint[] Alpha = new uint[256];
-        public readonly uint[] Red = new uint[256];
-        public readonly uint[] Blue = new uint[256];
-        public readonly uint[] Distance = new uint[Vp8LEntropy.DistanceCodes];
-        public readonly uint[] Literal;
+        // One pooled array: alpha, red and blue (256 each), the distance codes, then the literals.
+        private const int RedAt = 256, BlueAt = 512, DistanceAt = 768, LiteralAt = DistanceAt + Vp8LEntropy.DistanceCodes;
+        private uint[]? _costs;
 
         public CostModel(int xsize, int cacheBits, Vp8LBackwardRefs refs)
         {
-            Literal = new uint[Vp8LEntropy.NumCodes(cacheBits)];
+            int literals = Vp8LEntropy.NumCodes(cacheBits);
+            _costs = ArrayPool<uint>.Shared.Rent(LiteralAt + literals);
             using var owned = new Vp8LOwnedHistogram(cacheBits);
             var histo = owned.Histogram;
             histo.AddAll(refs, xsize);
-            ToBitEstimates(histo.Literal, Literal);
-            ToBitEstimates(histo.Red, Red);
-            ToBitEstimates(histo.Blue, Blue);
-            ToBitEstimates(histo.Alpha, Alpha);
-            ToBitEstimates(histo.Distance, Distance);
+            ToBitEstimates(histo.Literal, _costs.AsSpan(LiteralAt, literals));
+            ToBitEstimates(histo.Red, _costs.AsSpan(RedAt, 256));
+            ToBitEstimates(histo.Blue, _costs.AsSpan(BlueAt, 256));
+            ToBitEstimates(histo.Alpha, _costs.AsSpan(0, 256));
+            ToBitEstimates(histo.Distance, _costs.AsSpan(DistanceAt, Vp8LEntropy.DistanceCodes));
+        }
+
+        public void Dispose()
+        {
+            if (_costs is not null)
+                ArrayPool<uint>.Shared.Return(_costs);
+            _costs = null;
         }
 
         private static void ToBitEstimates(ReadOnlySpan<uint> counts, Span<uint> output)
@@ -59,20 +65,24 @@ internal static class Vp8LBackwardRefsCost
                 output[i] = logSum - Vp8LEntropy.FastLog2(counts[i]);
         }
 
-        public long LiteralCost(uint v) => (long)Alpha[v >> 24] + Red[(v >> 16) & 0xFF] + Literal[(v >> 8) & 0xFF] + Blue[v & 0xFF];
+        public long LiteralCost(uint v)
+        {
+            uint[] costs = _costs!;
+            return (long)costs[v >> 24] + costs[RedAt + ((v >> 16) & 0xFF)] + costs[LiteralAt + ((v >> 8) & 0xFF)] + costs[BlueAt + (v & 0xFF)];
+        }
 
-        public long CacheCost(int index) => Literal[Vp8LEntropy.LiteralCodes + Vp8LEntropy.LengthCodes + index];
+        public long CacheCost(int index) => _costs![LiteralAt + Vp8LEntropy.LiteralCodes + Vp8LEntropy.LengthCodes + index];
 
         public long LengthCost(int length)
         {
             Vp8LEntropy.PrefixEncodeBits(length, out int code, out int extraBits);
-            return Literal[Vp8LEntropy.LiteralCodes + code] + ((long)extraBits << Vp8LEntropy.PrecisionBits);
+            return _costs![LiteralAt + Vp8LEntropy.LiteralCodes + code] + ((long)extraBits << Vp8LEntropy.PrecisionBits);
         }
 
         public long DistanceCost(int distanceCode)
         {
             Vp8LEntropy.PrefixEncodeBits(distanceCode, out int code, out int extraBits);
-            return Distance[code] + ((long)extraBits << Vp8LEntropy.PrecisionBits);
+            return _costs![DistanceAt + code] + ((long)extraBits << Vp8LEntropy.PrecisionBits);
         }
     }
 
@@ -113,7 +123,7 @@ internal static class Vp8LBackwardRefsCost
     {
         int count = xsize * ysize;
         var dist = distArray.AsSpan(0, count);
-        var model = new CostModel(xsize, cacheBits, refs);
+        using var model = new CostModel(xsize, cacheBits, refs);
         uint[]? cacheArray = null;
         try
         {
@@ -307,9 +317,10 @@ internal static class Vp8LBackwardRefsCost
         private readonly ushort[] _dist;
         private long[]? _costs;
         private readonly int _pixelCount;
-        private readonly long[] _costCache = new long[MaxLength];
+        private readonly long[] _costCache = ArrayPool<long>.Shared.Rent(MaxLength);
         private readonly CostCacheInterval[] _cacheIntervals;
-        private readonly CostInterval[] _intervals = new CostInterval[CostCacheIntervalSizeMax];
+        private readonly int _cacheIntervalCount;
+        private readonly CostInterval[] _intervals = ArrayPool<CostInterval>.Shared.Rent(CostCacheIntervalSizeMax);
         private int _head = None;
         private int _free;
         private int _count;
@@ -331,7 +342,8 @@ internal static class Vp8LBackwardRefsCost
                     runs++;
             }
 
-            _cacheIntervals = new CostCacheInterval[runs];
+            _cacheIntervals = ArrayPool<CostCacheInterval>.Shared.Rent(runs);
+            _cacheIntervalCount = runs;
             int cur = 0;
             _cacheIntervals[0] = new CostCacheInterval { Start = 0, End = 1, Cost = _costCache[0] };
             for (int i = 1; i < cacheSize; i++)
@@ -354,8 +366,12 @@ internal static class Vp8LBackwardRefsCost
 
         public void Dispose()
         {
-            if (_costs is not null)
-                ArrayPool<long>.Shared.Return(_costs);
+            if (_costs is null)
+                return;
+            ArrayPool<long>.Shared.Return(_costs);
+            ArrayPool<long>.Shared.Return(_costCache);
+            ArrayPool<CostCacheInterval>.Shared.Return(_cacheIntervals);
+            ArrayPool<CostInterval>.Shared.Return(_intervals);
             _costs = null;
         }
 
@@ -471,7 +487,7 @@ internal static class Vp8LBackwardRefsCost
             }
 
             int interval = _head;
-            for (int i = 0; i < _cacheIntervals.Length && _cacheIntervals[i].Start < len; i++)
+            for (int i = 0; i < _cacheIntervalCount && _cacheIntervals[i].Start < len; i++)
             {
                 int start = position + _cacheIntervals[i].Start;
                 int end = position + (_cacheIntervals[i].End > len ? len : _cacheIntervals[i].End);

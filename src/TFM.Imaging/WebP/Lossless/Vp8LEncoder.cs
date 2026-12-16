@@ -766,8 +766,8 @@ internal static class Vp8LEncoder
 
         public HuffmanCodes(int groups, int cacheBits)
         {
-            _offsets = new int[5 * groups];
-            _sizes = new int[5 * groups];
+            _offsets = ArrayPool<int>.Shared.Rent(5 * groups);
+            _sizes = ArrayPool<int>.Shared.Rent(5 * groups);
             int total = 0;
             for (int i = 0; i < 5 * groups; i++)
             {
@@ -829,10 +829,12 @@ internal static class Vp8LEncoder
 
         public void Dispose()
         {
-            if (_lengths is not null)
-                ArrayPool<byte>.Shared.Return(_lengths);
-            if (_codes is not null)
-                ArrayPool<ushort>.Shared.Return(_codes);
+            if (_lengths is null || _codes is null)
+                return;
+            ArrayPool<byte>.Shared.Return(_lengths);
+            ArrayPool<ushort>.Shared.Return(_codes);
+            ArrayPool<int>.Shared.Return(_offsets);
+            ArrayPool<int>.Shared.Return(_sizes);
             _lengths = null;
             _codes = null;
         }
