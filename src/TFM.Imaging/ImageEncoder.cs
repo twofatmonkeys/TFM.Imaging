@@ -134,14 +134,13 @@ public static class ImageEncoder
     }
 
     /// <summary>
-    /// WebP in the simple format, a single VP8L chunk when <see cref="WebPEncodeOptions.Lossless"/>
-    /// is set: grey, RGB or RGBA kept exactly, the colour of fully transparent pixels included.
-    /// The encoder follows libwebp's lossless encoder at its default effort (method 4).
+    /// WebP following libwebp at its default effort (method 4). Lossy (the default) writes one VP8
+    /// chunk at <see cref="WebPEncodeOptions.Quality"/>, with alpha in a losslessly compressed ALPH
+    /// chunk under VP8X when the image has any. <see cref="WebPEncodeOptions.Lossless"/> writes a
+    /// single VP8L chunk: grey, RGB or RGBA kept exactly, the colour of fully transparent pixels included.
     /// </summary>
     /// <exception cref="ImagingException">
-    /// <see cref="ImagingErrorKind.LimitExceeded"/> for a side over 16,383 pixels;
-    /// <see cref="ImagingErrorKind.Unsupported"/> when <see cref="WebPEncodeOptions.Lossless"/> is
-    /// not set, as lossy WebP encoding is not available yet.
+    /// <see cref="ImagingErrorKind.LimitExceeded"/> for a side over 16,383 pixels.
     /// </exception>
     public static byte[] EncodeWebP(PixelImage image, WebPEncodeOptions? options = null)
     {
