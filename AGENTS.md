@@ -67,6 +67,10 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   horizontal pass over only the rows needed, vertical pass accumulating whole rows, alpha
   premultiplied as Pillow does. Keep the arithmetic as it is unless the fixtures are regenerated:
   the tests compare with Pillow within 1 (2 with alpha). `AllowUpscale` affects `Max` only.
+  Both passes and the premultiply have vector forms that give the scalar forms' bytes: the sums are
+  the same integers in another order. The horizontal pass runs a row at a time in a method per
+  pixel size, and its vector steps run on into a kernel's trailing zeros, which `Coefficients`
+  must keep writing up to the kernel size.
   `Resampler.ResampledSize` is the one place a fit's size is worked out; `ImageRenderer` uses it too.
 - `ImageEncoder` (static, `ImageEncoder.cs` with the option records) dispatches to
   `Jpeg/JpegEncoder.cs` (+ `JpegFdct.cs`), `Png/PngEncoder.cs` and `WebP/WebPEncoder.cs`. The JPEG encoder follows
@@ -123,7 +127,12 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
 - JPEG samples (`Jpeg/`): `JpegDecoder` parses tables and scans (sequential scans decode straight
   to component planes; progressive keeps coefficients, counted in `MaxDecodedBytes`),
   `JpegHuffman.cs` holds the tables and the bit reader, `JpegIdct.cs` the 8x8, 4x4, 2x2 and 1x1
-  IDCTs, `JpegOutput.cs` upsampling and colour conversion. These follow libjpeg as libjpeg-turbo
+  IDCTs, `JpegOutput.cs` upsampling and colour conversion. The 8x8, 4x4 and 2x2 IDCTs have
+  256-bit forms in 32-bit lanes, which take a block only when every coefficient they use is
+  within `VectorLimit` (so no sum leaves 32 bits) and otherwise leave it to the 64-bit scalar
+  code; the YCbCr conversion and the fancy upsamplers have vector forms too. The bit reader
+  refills eight bytes at a time when none is 0xFF and must go on consuming exactly the bytes the
+  byte loop would, since a restart looks for its marker from where the reader stopped. These follow libjpeg as libjpeg-turbo
   ships it (accurate integer IDCT, fancy upsampling, its colour tables, its IDCT size choice for
   scaled decoding and its colour space defaults) so output is identical to libjpeg-turbo's; do not
   "improve" the arithmetic without regenerating and re-verifying the fixtures. Damaged files
@@ -151,12 +160,16 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - SIMD (`System.Runtime.Intrinsics.Vector128/256`) only with a scalar fallback, and only where a
   benchmark shows the gain. Record before and after numbers in the commit message.
 - Every vector path sits behind a `vectorised` switch (a parameter or an internal overload) that
-  production code sets from `Vector128.IsHardwareAccelerated`, so a test can run the vector and
+  production code sets from `Vector128.IsHardwareAccelerated` (from `Vector256.IsHardwareAccelerated`
+  where the path has only a 256-bit form, as the JPEG IDCTs do), so a test can run the vector and
   the scalar form on the same input and both stay covered: `PngFilterTests`, `Vp8LoopFilterTests`,
   `Vp8YuvTests`, `Vp8LVectorTests`, `Vp8LPredictorEncoderTests`, `Vp8EncoderDspTests`, `BmpRowsTests`,
   `JpegFdctTests`,
-  `JpegEncoderRowsTests`. Test
+  `JpegEncoderRowsTests`, `JpegIdctTests`, `JpegOutputTests`, `ResamplerTests`. Test
   every length around a vector's width, since each path ends in a scalar tail.
+- A loop that runs for a whole image inside one call (a resampling pass, a scan) is compiled in
+  full only after about thirty calls; until then it runs code compiled partway through a call.
+  Give its row or block body a method of its own, which is compiled in full within the first image.
 - A helper that takes or returns vectors and is called from a method holding many of them must be
   inlined (`MethodImplOptions.AggressiveInlining`) if the JIT leaves it as a call: each call spills
   every live vector. The JPEG DCT's 256-bit column pass ran 12% to 19% slower than its 128-bit
