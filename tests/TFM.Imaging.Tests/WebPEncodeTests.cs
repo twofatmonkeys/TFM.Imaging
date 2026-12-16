@@ -5,11 +5,15 @@ using TFM.Imaging.WebP.Lossless;
 namespace TFM.Imaging.Tests;
 
 /// <summary>
-/// WebP encoding through the public API. Lossless: exact round trip of every lossless fixture,
-/// file size against Pillow's (libwebp's) method 4 output from generate_webp_lossless_refs.py, the
-/// container, the limits, the options, and the headerless alpha stream used for ALPH chunks.
+/// WebP encoding through the public API. Lossless: exact round trip of every lossless fixture at
+/// both efforts, the bytes and file size against Pillow's (libwebp's) output from
+/// generate_webp_lossless_refs.py at method 0 (the default) and method 4
+/// (<see cref="WebPEncodeOptions.HigherEffort"/>), the container, the limits, the options, and the
+/// headerless alpha stream used for ALPH chunks, which is libwebp's at methods 3 and 4.
 /// Lossy: the container around the VP8 frame (whose own tests are Vp8EncoderTests), and alpha
-/// carried losslessly in an ALPH chunk.
+/// carried losslessly in an ALPH chunk. A lossy file of an image with alpha is valid and verified
+/// by Pillow (verify_encoded.py), not libwebp-exact: its alpha stream is libwebp's for the plane
+/// unfiltered, but libwebp may filter the plane first and weighs chroma by alpha.
 /// </summary>
 public class WebPEncodeTests
 {
@@ -19,6 +23,7 @@ public class WebPEncodeTests
     private const double SizeMargin = 1.15;
 
     private static readonly WebPEncodeOptions Lossless = new() { Lossless = true };
+    private static readonly WebPEncodeOptions LosslessHigherEffort = new() { Lossless = true, HigherEffort = true };
 
     public static TheoryData<string, string> LosslessFixtures()
     {
@@ -55,6 +60,10 @@ public class WebPEncodeTests
             var encoded = ImageEncoder.EncodeWebP(source, Lossless);
             AssertRoundTrips(source, encoded);
             EncodeTests.Dump($"{folder}_{file}.webp", encoded, source);
+
+            var higher = ImageEncoder.EncodeWebP(source, LosslessHigherEffort);
+            AssertRoundTrips(source, higher);
+            EncodeTests.Dump($"{folder}_{file}.higher.webp", higher, source);
         }
     }
 
@@ -72,18 +81,104 @@ public class WebPEncodeTests
 
     [Theory]
     [MemberData(nameof(References))]
-    public void IsByteForByteWhatLibwebpWrites(string file)
+    public void HigherEffort_IsByteForByteWhatLibwebpWritesAtMethod4(string file)
     {
         // The cost arithmetic is integer, apart from logarithms of counts of 65,536 and over,
         // which these sources are too small to reach, so the bytes are the same on every runtime.
         var expect = Fixtures.Manifest(Folder)[file];
         using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
         int quality = expect.GetProperty("pillowQuality").GetInt32();
+        Assert.Equal(4, expect.GetProperty("pillowMethod").GetInt32());
 
-        var encoded = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Lossless = true, Quality = quality });
+        var encoded = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Lossless = true, Quality = quality, HigherEffort = true });
 
         Assert.Equal(expect.GetProperty("pillowLosslessSize").GetInt32(), encoded.Length);
         Assert.Equal(expect.GetProperty("pillowLosslessSha256").GetString(), Canonical.Sha256(encoded));
+    }
+
+    [Theory]
+    [MemberData(nameof(References))]
+    public void Default_IsByteForByteWhatLibwebpWritesAtMethod0(string file)
+    {
+        using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
+        var expect = Fixtures.Manifest(Folder)[file].GetProperty("pillowEfforts").EnumerateArray().Single(e => e.GetProperty("method").GetInt32() == 0);
+
+        var encoded = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Lossless = true, Quality = expect.GetProperty("quality").GetInt32() });
+
+        Assert.Equal(expect.GetProperty("size").GetInt32(), encoded.Length);
+        Assert.Equal(expect.GetProperty("sha256").GetString(), Canonical.Sha256(encoded));
+    }
+
+    public static TheoryData<string, int, int> EffortReferences()
+    {
+        var data = new TheoryData<string, int, int>();
+        foreach (var (file, entry) in Fixtures.Manifest(Folder))
+        {
+            if (!entry.TryGetProperty("pillowEfforts", out var efforts))
+                continue;
+            foreach (var effort in efforts.EnumerateArray())
+                data.Add(file, effort.GetProperty("method").GetInt32(), effort.GetProperty("quality").GetInt32());
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EffortReferences))]
+    public void EveryMethodUsed_IsByteForByteWhatLibwebpWrites(string file, int method, int quality)
+    {
+        // Method 0 at the caller's quality is the default; methods 3 and 4 at 8 times the method
+        // are how the alpha plane of a lossy file is coded, which the public API reaches only
+        // inside an ALPH chunk.
+        using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
+        var expect = Fixtures.Manifest(Folder)[file].GetProperty("pillowEfforts").EnumerateArray()
+            .Single(e => e.GetProperty("method").GetInt32() == method && e.GetProperty("quality").GetInt32() == quality);
+        using var stream = new MemoryStream();
+
+        WebPEncoder.EncodeLossless(source, quality, method, stream);
+
+        var encoded = stream.ToArray();
+        Assert.Equal(expect.GetProperty("size").GetInt32(), encoded.Length);
+        Assert.Equal(expect.GetProperty("sha256").GetString(), Canonical.Sha256(encoded));
+        AssertRoundTrips(source, encoded);
+        EncodeTests.Dump($"method{method}_q{quality}_{file}.webp", encoded, source);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void MethodNotPorted_Throws(int method)
+    {
+        using var image = new PixelImage(4, 4, PixelLayout.Rgb8);
+        Assert.Throws<ArgumentOutOfRangeException>(() => WebPEncoder.EncodeLossless(image, 75, method, new MemoryStream()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Vp8LEncoder.EncodeAlphaStream(new byte[16], 4, 4, method, new MemoryStream()));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void AlphaStream_IsWhatLibwebpWritesForThePlane(int method)
+    {
+        // The source holds an alpha plane the way libwebp hands one to its lossless coder: alpha
+        // in green, the rest zero. An ALPH stream is that image's VP8L stream without the five
+        // bytes of signature and size, coded at the lossy method and 8 times it as quality.
+        const string file = "source_alpha_plane_96x64.png";
+        using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
+        var plane = new byte[source.Width * source.Height];
+        for (int i = 0; i < plane.Length; i++)
+            plane[i] = source.Pixels.Span[4 * i + 1];
+        using var whole = new MemoryStream();
+        WebPEncoder.EncodeLossless(source, 8 * method, method, whole);
+        var expect = Fixtures.Manifest(Folder)[file].GetProperty("pillowEfforts").EnumerateArray().Single(e => e.GetProperty("method").GetInt32() == method);
+        Assert.Equal(expect.GetProperty("sha256").GetString(), Canonical.Sha256(whole.ToArray()));
+
+        using var stream = new MemoryStream();
+        int length = Vp8LEncoder.EncodeAlphaStream(plane, source.Width, source.Height, method, stream);
+
+        // RIFF header (12), chunk header (8), signature (1), size and flags (4), then the stream and a pad byte if odd.
+        Assert.True(whole.ToArray().AsSpan(25, length).SequenceEqual(stream.ToArray()));
+        Assert.InRange(whole.Length - 25 - length, 0, 1);
     }
 
     [Theory]
@@ -94,7 +189,7 @@ public class WebPEncodeTests
         using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
         int quality = expect.GetProperty("pillowQuality").GetInt32();
 
-        var encoded = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Lossless = true, Quality = quality });
+        var encoded = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Lossless = true, Quality = quality, HigherEffort = true });
 
         int reference = expect.GetProperty("pillowLosslessSize").GetInt32();
         double ratio = (double)encoded.Length / reference;
@@ -112,14 +207,28 @@ public class WebPEncodeTests
     public void EveryQuality_RoundTrips(int quality)
     {
         // Quality switches the colour cache (above 25), path finding (25 and above), the search
-        // window and the clustering; each must still give back the pixels.
+        // window and the clustering; each must still give back the pixels, at either effort.
         foreach (var file in new[] { "source_photo_rgb_128x96.png", "source_rgba_alpha_ramp_96x64.png", "source_palette_16_80x60.png", "source_diagram_200x120.png" })
         {
             using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
-            var encoded = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Lossless = true, Quality = quality });
-            AssertRoundTrips(source, encoded);
-            EncodeTests.Dump($"quality{quality}_{file}.webp", encoded, source);
+            foreach (bool higherEffort in new[] { false, true })
+            {
+                var encoded = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Lossless = true, Quality = quality, HigherEffort = higherEffort });
+                AssertRoundTrips(source, encoded);
+                EncodeTests.Dump($"quality{quality}_{(higherEffort ? "higher_" : "")}{file}.webp", encoded, source);
+            }
         }
+    }
+
+    [Fact]
+    public void HigherEffort_WritesASmallerLosslessFile()
+    {
+        using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, "source_photo_rgb_257x129.png"));
+
+        var lower = ImageEncoder.EncodeWebP(source, Lossless);
+        var higher = ImageEncoder.EncodeWebP(source, LosslessHigherEffort);
+
+        Assert.True(higher.Length < lower.Length, $"{higher.Length:N0} bytes with HigherEffort, {lower.Length:N0} without.");
     }
 
     [Theory]
@@ -197,6 +306,10 @@ public class WebPEncodeTests
 
         AssertRoundTrips(image, encoded);
         EncodeTests.Dump($"palette_{colours}_{width}x{height}.webp", encoded, image);
+
+        var higher = ImageEncoder.EncodeWebP(image, LosslessHigherEffort);
+        AssertRoundTrips(image, higher);
+        EncodeTests.Dump($"palette_{colours}_{width}x{height}.higher.webp", higher, image);
     }
 
     [Fact]
@@ -211,6 +324,10 @@ public class WebPEncodeTests
 
         AssertRoundTrips(image, encoded);
         EncodeTests.Dump("noise_300x200.webp", encoded, image);
+
+        var higher = ImageEncoder.EncodeWebP(image, LosslessHigherEffort);
+        AssertRoundTrips(image, higher);
+        EncodeTests.Dump("noise_300x200.higher.webp", higher, image);
     }
 
     [Fact]
@@ -234,6 +351,10 @@ public class WebPEncodeTests
 
         AssertRoundTrips(image, encoded);
         EncodeTests.Dump("long_runs_1000x30.webp", encoded, image);
+
+        var higher = ImageEncoder.EncodeWebP(image, LosslessHigherEffort);
+        AssertRoundTrips(image, higher);
+        EncodeTests.Dump("long_runs_1000x30.higher.webp", higher, image);
     }
 
     [Fact]
@@ -298,6 +419,7 @@ public class WebPEncodeTests
         Assert.Throws<ArgumentNullException>(() => ImageEncoder.EncodeWebP(null!, Lossless));
         Assert.Equal(80, new WebPEncodeOptions().Quality);
         Assert.False(new WebPEncodeOptions().Lossless);
+        Assert.False(new WebPEncodeOptions().HigherEffort);
         image.Dispose();
         Assert.Throws<ObjectDisposedException>(() => ImageEncoder.EncodeWebP(image, Lossless));
     }
@@ -307,15 +429,25 @@ public class WebPEncodeTests
     {
         using var image = ImageDecoder.DecodePixels(Fixtures.Load("resize", "source_rgb_64x48.png"));
 
+        // The default is libwebp's method 3.
         var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 75 });
 
-        using var pooled = TFM.Imaging.WebP.Lossy.Vp8Encoder.Encode(image.Pixels.Span, image.Width, image.Height, 75);
+        using var pooled = TFM.Imaging.WebP.Lossy.Vp8Encoder.Encode(image.Pixels.Span, image.Width, image.Height, 75, method: 3);
         var frame = pooled.Span.ToArray();
         Assert.Equal("VP8 ", System.Text.Encoding.ASCII.GetString(file, 12, 4));
         Assert.Equal(frame.Length, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(16)));
         Assert.True(file.AsSpan(20, frame.Length).SequenceEqual(frame));
         Assert.Equal(file.Length - 8, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(4)));
         Assert.Equal(file, ImageEncoder.Encode(image, ImageFormat.WebP, 75));
+
+        // HigherEffort is method 4.
+        var higher = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 75, HigherEffort = true });
+        using var pooledHigher = TFM.Imaging.WebP.Lossy.Vp8Encoder.Encode(image.Pixels.Span, image.Width, image.Height, 75, method: 4);
+        Assert.Equal(pooledHigher.Length, BinaryPrimitives.ReadInt32LittleEndian(higher.AsSpan(16)));
+        Assert.True(higher.AsSpan(20, pooledHigher.Length).SequenceEqual(pooledHigher.Span));
+        Assert.NotEqual(file, higher);
+        using var decodedHigher = ImageDecoder.DecodePixels(higher);
+        EncodeTests.Dump("webp_lossy_rgb_64x48.higher.webp", higher, decodedHigher);
 
         using var decoded = ImageDecoder.DecodePixels(file);
         Assert.Equal(PixelLayout.Rgb8, decoded.Layout);
@@ -339,13 +471,15 @@ public class WebPEncodeTests
         Assert.Equal(PixelLayout.Rgb8, decoded.Layout);
     }
 
-    [Fact]
-    public void Lossy_WithAlpha_KeepsTheAlphaExactly()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Lossy_WithAlpha_KeepsTheAlphaExactly(bool higherEffort)
     {
         using var image = ImageDecoder.DecodePixels(Fixtures.Load("resize", "source_rgba_64x48.png"));
         Assert.Equal(PixelLayout.Rgba8, image.Layout);
 
-        var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 80 });
+        var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 80, HigherEffort = higherEffort });
 
         Assert.Equal(["VP8X", "ALPH", "VP8 "], ChunkTags(file));
         Assert.Equal(0x10, file[20]);
@@ -355,7 +489,31 @@ public class WebPEncodeTests
         var actual = decoded.Pixels.Span;
         for (int i = 3; i < expected.Length; i += 4)
             Assert.Equal(expected[i], actual[i]);
-        EncodeTests.Dump("webp_lossy_rgba_64x48.webp", file, decoded);
+        EncodeTests.Dump($"webp_lossy_rgba_64x48{(higherEffort ? ".higher" : "")}.webp", file, decoded);
+    }
+
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 4)]
+    public void Lossy_WithAlpha_CodesThePlaneAtTheLossyMethod(bool higherEffort, int method)
+    {
+        // libwebp's alpha effort is its method: the ALPH chunk holds the plane's stream at
+        // method 3 (quality 24) by default and at method 4 (quality 32) with HigherEffort.
+        using var image = ImageDecoder.DecodePixels(Fixtures.Load(Folder, "source_rgba_alpha_ramp_96x64.png"));
+        var plane = new byte[image.Width * image.Height];
+        for (int i = 0; i < plane.Length; i++)
+            plane[i] = image.Pixels.Span[4 * i + 3];
+        using var stream = new MemoryStream();
+        int length = Vp8LEncoder.EncodeAlphaStream(plane, image.Width, image.Height, method, stream);
+
+        var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 80, HigherEffort = higherEffort });
+
+        // RIFF (12), VP8X (8 + 10), then the ALPH chunk: its header (8), the byte saying
+        // lossless and unfiltered, and the stream.
+        Assert.Equal("ALPH", System.Text.Encoding.ASCII.GetString(file, 30, 4));
+        Assert.Equal(1 + length, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(34)));
+        Assert.Equal(1, file[38]);
+        Assert.True(file.AsSpan(39, length).SequenceEqual(stream.ToArray()));
     }
 
     [Fact]
@@ -395,6 +553,12 @@ public class WebPEncodeTests
     [InlineData(257, 31)]
     public void AlphaStream_DecodesThroughTheAlphChunkPath(int width, int height)
     {
+        foreach (int method in new[] { 0, 3, 4 })
+            AlphaStreamDecodes(width, height, method);
+    }
+
+    private static void AlphaStreamDecodes(int width, int height, int method)
+    {
         // A ramp with a transparent and an opaque band, then every value once: as many green
         // levels as there are.
         var alpha = new byte[width * height];
@@ -408,7 +572,7 @@ public class WebPEncodeTests
             alpha[alpha.Length - 1 - i] = (byte)i;
 
         using var stream = new MemoryStream();
-        int length = Vp8LEncoder.EncodeAlphaStream(alpha, width, height, stream);
+        int length = Vp8LEncoder.EncodeAlphaStream(alpha, width, height, method, stream);
 
         Assert.Equal(stream.Length, length);
         var chunk = new byte[1 + length];
@@ -426,7 +590,7 @@ public class WebPEncodeTests
         alpha.AsSpan().Fill(255);
         using var stream = new MemoryStream();
 
-        int length = Vp8LEncoder.EncodeAlphaStream(alpha, 200, 100, stream);
+        int length = Vp8LEncoder.EncodeAlphaStream(alpha, 200, 100, method: 3, stream);
 
         Assert.True(length < 64, $"{length} bytes for a flat alpha plane.");
     }

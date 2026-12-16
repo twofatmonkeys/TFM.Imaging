@@ -29,6 +29,7 @@ package. Do not split processing into a separate package.
 | One-call decode, resize, orient, flatten, encode (`ImageRenderer`) | Shipped |
 | Encode WebP lossless (`ImageEncoder.EncodeWebP`, `Lossless = true`) | Shipped |
 | Encode WebP lossy, with lossless alpha | Shipped |
+| WebP at SkiaSharp's effort by default, libwebp's default behind `HigherEffort` | Shipped |
 
 Update the status column, the architecture notes below, `README.md` and the csproj description in
 the same commit that ships a capability. Until then the README describes only what is shipped.
@@ -88,28 +89,49 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
 - Lossless WebP: `WebP/WebPEncoder.cs` writes RIFF + one `VP8L` chunk (no VP8X, so no metadata;
   sides up to 16,383); `WebP/Lossless/Vp8LEncoder.cs` and its helpers (`Vp8LBackwardRefs*`,
   `Vp8LHistogram*`, `Vp8LPredictorEncoder`, `Vp8LEntropy`, `Vp8LHuffmanEncoder`, `Vp8LBitWriter`)
-  port libwebp 1.6.0's lossless encoder at method 4 with `exact` on: entropy analysis picks palette
-  or subtract green, predictor and cross-colour; hash-chain LZ77 (standard and RLE, plus the box
-  search for palettes of up to 16 colours) refined by cost-model path finding; colour cache;
-  clustered entropy image. Costs are libwebp's integers (bits scaled by 2^23), so the output equals
-  libwebp's byte for byte (`WebPEncodeTests.IsByteForByteWhatLibwebpWrites`); keep it that way, and
-  regenerate the references if the arithmetic must change. The branches only other methods use
-  (low effort, the no-cache candidate, several predictor tile sizes, palette plus predictor) are
-  left out. `Vp8LEncoder.EncodeAlphaStream` codes an alpha plane as the headerless stream of an
-  `ALPH` chunk (alpha in green, quality 32 as libwebp gives alpha at method 4) for the lossy
-  encoder. `Quality` is libwebp's lossless effort.
+  port libwebp 1.6.0's lossless encoder at methods 0 to 4 with `exact` on. From method 1: entropy
+  analysis picks palette or subtract green, predictor and cross-colour; hash-chain LZ77 (standard
+  and RLE, plus the box search for palettes of up to 16 colours) refined by cost-model path
+  finding; colour cache; clustered entropy image; the method sets the histogram and transform tile
+  sizes. Method 0 is libwebp's `low_effort`: no analysis (palette when there is one, else subtract
+  green and the select predictor on every tile), no cross-colour, the hash chain without its
+  above and left heuristics, standard LZ77 alone with no cache or path finding, histograms merged
+  by literal-cost bin without costing. The method is a value passed down (`method`, `lowEffort`),
+  with the branches where libwebp has them; do not fork the code per method. Costs are libwebp's
+  integers (bits scaled by 2^23), so the output equals libwebp's byte for byte
+  (`WebPEncodeTests.HigherEffort_IsByteForByteWhatLibwebpWritesAtMethod4`,
+  `Default_IsByteForByteWhatLibwebpWritesAtMethod0`, `EveryMethodUsed_IsByteForByteWhatLibwebpWrites`);
+  keep it that way, and regenerate the references if the arithmetic must change. The branches
+  only methods 5 and 6 use (the no-cache candidate, several predictor tile sizes, palette plus
+  predictor) are left out. `Vp8LEncoder.EncodeAlphaStream` codes an alpha plane as the headerless
+  stream of an `ALPH` chunk (alpha in green) for the lossy encoder, at the lossy method and quality
+  8 times it, as libwebp does: 3 and 24, or 4 and 32. `Quality` is libwebp's lossless effort.
+- WebP effort: `WebPEncodeOptions.HigherEffort` (and `RenderOptions.WebPHigherEffort`, which passes
+  it on) is the one switch, mapped to libwebp methods in `WebPEncoder`: off (the default) is what
+  Skia sets in `SkWebpEncoderImpl.cpp`, method 3 for lossy and method 0 for lossless; on is method
+  4 for both, libwebp's default. `ImageEncoder.Encode(image, format, quality)` stays at the default.
 - Lossy WebP (the default of `EncodeWebP`, and `Encode(..., WebP, ...)`): `WebP/Lossy/Vp8Encoder*.cs`
-  and `Vp8BitWriter.cs` port libwebp 1.6.0's VP8 encoder at method 4 (RGB to YUV import, segment
-  analysis, intra 16/4/chroma mode decision with basic RD, filter level, token probabilities; no
-  trellis, no multi-pass, no sharp YUV), reusing the decoder's tables. Its 4x4 kernels
+  and `Vp8BitWriter.cs` port libwebp 1.6.0's VP8 encoder at methods 3 and 4 (RGB to YUV import,
+  segment analysis, intra 16/4/chroma mode decision with basic RD, filter level, token
+  probabilities; no trellis, no multi-pass, no sharp YUV), reusing the decoder's tables. The two
+  methods run the same token loop and differ in one place, `SetupMatrices`: the texture distortion
+  lambda is scaled by the SNS strength at method 4 and is the minimum, 1, at method 3, so both
+  cost the same time. Its 4x4 kernels
   (`Vp8EncoderDsp`: forward and inverse DCT, quantiser, texture distortion, squared error,
   flatness; and `Vp8EncoderProba.LastNonZero`) have vector forms; the inverse DCT is the decoder's arithmetic, kept equal
   by a paired test. `Vp8Encoder.Encode` returns the frame in a pooled buffer.
   Its frames equal libwebp's byte for byte on every case tried, but one step
   (`VP8SetSegmentParams`) uses `Math.Pow`, so `Vp8EncoderTests` hold it to libwebp's size (+15%)
-  and PSNR (-0.5 dB) rather than to a hash. `WebPEncoder` writes an opaque image in the simple
-  format (`VP8 `) and one with transparency as VP8X + `ALPH` (filter none, VP8L-compressed by
-  `EncodeAlphaStream`, or raw when that is smaller) + `VP8 `.
+  and PSNR (-0.5 dB) rather than to a hash, at each method. `WebPEncoder` writes an opaque image
+  in the simple format (`VP8 `) and one with transparency as VP8X + `ALPH` (filter none,
+  VP8L-compressed by `EncodeAlphaStream`, or raw when that is smaller) + `VP8 `. A file with
+  transparency is valid and verified by Pillow, not libwebp-exact, in three ways that have
+  nothing to do with the method: libwebp averages chroma weighted by alpha and, unless `exact`,
+  flattens fully transparent blocks before coding the frame; with its default `alpha_filtering`
+  it may filter the plane first (it picks one filter, and from method 4 also tries none); and it
+  counts the pad byte of an odd frame in the `VP8 ` chunk size where this writes the unpadded
+  size and then the pad. The `ALPH` stream itself is libwebp's whenever libwebp leaves the plane
+  unfiltered (`WebPEncodeTests.AlphaStream_IsWhatLibwebpWritesForThePlane`).
 - `ImageRenderer.Render`: `Identify`, box turned into stored axes when the orientation swaps them,
   `TargetSize` from `ResampledSize` so JPEG decodes reduced, Max and Exact sized from the full-size
   header (so a reduced decode cannot shift the size by a pixel), resize, `Orient` on the small
@@ -225,10 +247,17 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   and 1 x 1. The encoder's output must equal these files byte for byte. PNG encoding is tested by
   lossless round trip over every lossless fixture.
 - `tests/fixtures/webp-lossless/` (`generate_webp_lossless_refs.py`): PNG sources (photo, odd
-  sizes, grey, diagrams, gradients, RGBA alpha ramp, palettes of 2, 16 and 256, 1 x 1) with the
-  size and SHA-256 of Pillow's `lossless=True, method=4, quality=80, exact=True` WebP. The encoder
-  must match the hash and stay within 1.15 times the size, and `WebPEncodeTests` round trips every
-  lossless fixture of every folder. `exact` because libwebp otherwise zeroes the colour of
+  sizes, grey, diagrams, gradients, RGBA alpha ramp, palettes of 2, 16 and 256, 1 x 1, a chart
+  with enough histogram tiles for method 0 to merge them by bin, an alpha plane in green) with the
+  size and SHA-256 of Pillow's `lossless=True, method=4, quality=80, exact=True` WebP (what
+  `HigherEffort` must write) and, under `pillowEfforts`, of method 0 at quality 80 (the default)
+  and of methods 3 and 4 at qualities 24 and 32 (how an alpha plane is coded). The encoder
+  must match every hash and, at method 4, stay within 1.15 times the size, and `WebPEncodeTests`
+  round trips every lossless fixture of every folder at both efforts. Never regenerate the method
+  4 values to make a change pass: they pin `HigherEffort`.
+- `tests/fixtures/webp-lossy-encode/` (`generate_webp_lossy_encode_refs.py`): photo sources with
+  the size, PSNR and SHA-256 of libwebp's VP8 frame at qualities 50, 75 and 90, at method 4
+  (`references`) and method 3 (`defaultReferences`). `exact` because libwebp otherwise zeroes the colour of
   transparent pixels, which this encoder never does. Before committing an encoder change, set
   `TFM_IMAGING_ENCODE_DUMP` to an empty folder, run `EncodeTests`, and run
   `python tests/fixtures/verify_encoded.py <folder>`: Pillow must read every file to the pixels

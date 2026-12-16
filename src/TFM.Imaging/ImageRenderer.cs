@@ -17,6 +17,12 @@ public sealed record RenderOptions
     /// <summary>1 to 100, for lossy formats. Defaults to 85.</summary>
     public int Quality { get; init; } = 85;
 
+    /// <summary>
+    /// For <see cref="ImageFormat.WebP"/> only: <see cref="WebPEncodeOptions.HigherEffort"/>, a
+    /// slower encode for a smaller file. Defaults to <see langword="false"/>. JPEG and PNG ignore it.
+    /// </summary>
+    public bool WebPHigherEffort { get; init; }
+
     /// <summary>What transparency becomes in a format without alpha. Defaults to white.</summary>
     public RgbColour Background { get; init; } = RgbColour.White;
 
@@ -92,7 +98,7 @@ public static class ImageRenderer
             var bytes = options.Format switch
             {
                 ImageFormat.Jpeg => ImageEncoder.EncodeJpeg(upright, new JpegEncodeOptions { Quality = options.Quality, Background = options.Background }),
-                ImageFormat.WebP => ImageEncoder.EncodeWebP(upright, new WebPEncodeOptions { Quality = options.Quality }),
+                ImageFormat.WebP => ImageEncoder.EncodeWebP(upright, new WebPEncodeOptions { Quality = options.Quality, HigherEffort = options.WebPHigherEffort }),
                 _ => ImageEncoder.EncodePng(upright)
             };
             return new RenderedImage(bytes, upright.Width, upright.Height, options.Format);

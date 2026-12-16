@@ -96,6 +96,7 @@ byte[] jpeg = ImageEncoder.EncodeJpeg(pixels, new JpegEncodeOptions { Quality = 
 byte[] png = ImageEncoder.EncodePng(pixels);
 byte[] webp = ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Quality = 80 });          // lossy
 byte[] exact = ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Lossless = true });     // lossless
+byte[] small = ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Lossless = true, HigherEffort = true });  // slower, smaller
 ImageEncoder.EncodeJpeg(pixels, stream);                       // or straight to a stream
 byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen at run time
 ```
@@ -104,8 +105,8 @@ byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen
 |---|---|
 | JPEG | Baseline, JFIF, standard tables. `Quality` 1 to 100 (default 85) on the IJG scale libjpeg, Pillow and SkiaSharp use; `Subsampling` 4:2:0 (default) or 4:4:4; one component for grey. Transparency is flattened onto `Background` (default white). The file is byte for byte what libjpeg-turbo writes at the same settings. |
 | PNG | 8-bit grey, RGB or RGBA as the image holds it, each row with its best filter, deflated at `Compression` Fastest, Balanced (default) or Smallest. Lossless. |
-| WebP lossless | `Lossless = true`: VP8L in the simple format, alpha when any pixel uses it, every pixel kept exactly (the colour of transparent pixels too). `Quality` 1 to 100 (default 80) trades time for size as in libwebp. The file is byte for byte what libwebp 1.6.0 writes at the same quality, method 4 (its default effort) and `exact` set. |
-| WebP lossy | The default. VP8 as libwebp 1.6.0 writes it at the same quality and method 4 (its default effort): on every case tested, byte for byte its frame. An image with transparency gets its alpha plane in an ALPH chunk, kept exactly (compressed losslessly, or raw when that is smaller). `Quality` 1 to 100, default 80. |
+| WebP lossless | `Lossless = true`: VP8L in the simple format, alpha when any pixel uses it, every pixel kept exactly (the colour of transparent pixels too). By default it encodes at the effort SkiaSharp and Chrome use, libwebp's method 0; `HigherEffort = true` is libwebp's own default, method 4, which takes four to five times as long on a photograph for a file about a sixth smaller (more on flat artwork). `Quality` 1 to 100 (default 80) trades time for size as in libwebp, mostly with `HigherEffort`. The file is byte for byte what libwebp 1.6.0 writes at the same quality and method with `exact` set. |
+| WebP lossy | The default. VP8 as libwebp 1.6.0 writes it at the same quality and method 3, the effort SkiaSharp and Chrome use, or method 4 (libwebp's default) with `HigherEffort = true`; the two take the same time and differ in size by a percent or so. For an opaque image the frame is, on every case tested, byte for byte libwebp's. An image with transparency gets its alpha plane in an ALPH chunk, kept exactly (compressed losslessly, or raw when that is smaller); such a file is valid and checked with libwebp's decoder, but is not byte for byte what libwebp writes. `Quality` 1 to 100, default 80. |
 
 No encoder writes metadata: no EXIF, GPS, XMP or colour profile, so nothing about where or with what
 a photo was taken carries over. A JPEG side over 65,535 pixels, or a WebP side over 16,383, is
@@ -119,6 +120,7 @@ RenderedImage result = ImageRenderer.Render(upload, new RenderOptions
     Resize = new ResizeOptions { Width = 1280, Height = 1280 },   // the box, as the viewer sees the image
     Format = ImageFormat.Jpeg,                                    // or Png, or WebP (lossy, alpha kept)
     Quality = 80,
+    WebPHigherEffort = false,                                     // WebP only: true is slower and a little smaller
     Background = RgbColour.White,                                 // what transparency becomes in JPEG
     Decode = new ImageDecodeOptions { MaxPixels = 50_000_000 },
 });

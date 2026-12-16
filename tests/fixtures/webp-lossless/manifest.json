@@ -1,5 +1,37 @@
 [
   {
+    "file": "source_alpha_plane_96x64.png",
+    "outcome": "decoded",
+    "width": 96,
+    "height": 64,
+    "mode": "RGBA",
+    "pillowLosslessSize": 70,
+    "pillowLosslessSha256": "dfbb15421e5a8c04b6e925efbb8e28e449263e274a5925f5b651154fb1b213cc",
+    "pillowMethod": 4,
+    "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 464,
+        "sha256": "fc570f6bccc729621a1247abc09cc32dea90782ae5e3664c1f9d68d97d74d8a7"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 76,
+        "sha256": "739413191434031651c48aa5c0ab45095f831b976f8796cc98b14bc88ebd5667"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 70,
+        "sha256": "dfbb15421e5a8c04b6e925efbb8e28e449263e274a5925f5b651154fb1b213cc"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
     "file": "source_diagram_200x120.png",
     "outcome": "decoded",
     "width": 200,
@@ -9,6 +41,26 @@
     "pillowLosslessSha256": "f53791869b94ec47e45a75f66dea3d79b90ecf24f72858d04fce44434678b9c5",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 1860,
+        "sha256": "7adea5eba6d665facbbfb303d3c474074c81c19fd8a27f2cf1bf3ce8c94e29b7"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 1408,
+        "sha256": "d4eba3b9e87914620f8cff254fb2b88c2197aa6274c3ffbd65165d934e72a85a"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 1184,
+        "sha256": "f5c80d185440d003c11bdca97c78dceed5f6c5bc726ba3bd809ffebac0f0f9cb"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -21,6 +73,58 @@
     "pillowLosslessSha256": "68b562fd7bf2d3e7f02305c0f436228a8af08a4b0b4f387d41c3c7651873dcdf",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 9608,
+        "sha256": "cdece2e004e6ec8a58e714375d794c26ca121df13acfba12d8a9a45bf02a833c"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 1182,
+        "sha256": "b49a1eacebccb560a973694e3146b7a9ccb939650bc0c224f063714f407ba2db"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 1130,
+        "sha256": "c955d41ffc3331e5390286e929f46bf728ca0d076a004d215c0205c0c8d3e91f"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_gradient_chart_480x400.png",
+    "outcome": "decoded",
+    "width": 480,
+    "height": 400,
+    "mode": "RGB",
+    "pillowLosslessSize": 7378,
+    "pillowLosslessSha256": "a2c747ea27e4bc76abb26bdccea9b60a6748d2eab3784ddc2b22e8e2c9d9665b",
+    "pillowMethod": 4,
+    "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 74256,
+        "sha256": "95e63c1d7b5bdb1ca2bc28995bf9f5b80d7ff9fe4f1e39317f63ee13d638d519"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 9414,
+        "sha256": "99636866c7eed67c8a6795090ac3ddfaff22d1c4461e9d81de7051635bdf60c4"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 8134,
+        "sha256": "05d1bb334938d1bd88dd2b763dbaddca478f8aea6e9f19c24784d28ac2b4aa29"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -33,6 +137,26 @@
     "pillowLosslessSha256": "99b618acf2a12dd12f45af71ecb6c99f6dbe79d6046f3f5c1b48d1ffd175b3f4",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 3038,
+        "sha256": "515446f1c867e9c995f57be4da0c3a8b4e80ac32ef131b9b254abc8252b1f051"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 1478,
+        "sha256": "99b618acf2a12dd12f45af71ecb6c99f6dbe79d6046f3f5c1b48d1ffd175b3f4"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 1478,
+        "sha256": "99b618acf2a12dd12f45af71ecb6c99f6dbe79d6046f3f5c1b48d1ffd175b3f4"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -45,6 +169,26 @@
     "pillowLosslessSha256": "a402d40ab2ba50c4cd5505d6c8ccf62b8a989ea01705409f1c07653d4af77a2e",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 1318,
+        "sha256": "e61d0481db8575ea9e794ac0666b6d592eb7ad7b952461296e1e7178bf2297d1"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 1322,
+        "sha256": "008e5715a4efe53d4899c24919ffbb2a4e76c455ea546fee06e5f717442d1ec7"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 1254,
+        "sha256": "a402d40ab2ba50c4cd5505d6c8ccf62b8a989ea01705409f1c07653d4af77a2e"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -57,6 +201,26 @@
     "pillowLosslessSha256": "0da8f2a154d715fa6a798ab5c2e38461805f2ef6e0f747b61abf9da49c98ce8b",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 5022,
+        "sha256": "95376ebf0097d9e89c4a4d9d1c180e65caac4b2cfa8280b1dfdc1161bb0eaf3e"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 5196,
+        "sha256": "d0a0bb642ecac9a9137e237bfc05b3129e9897e941f9b92d4dca725b2209e045"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 4538,
+        "sha256": "0da8f2a154d715fa6a798ab5c2e38461805f2ef6e0f747b61abf9da49c98ce8b"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -69,6 +233,26 @@
     "pillowLosslessSha256": "4434b3f57916f7dd0ab3a3d18b85ecb61336c972921d3b3b938dddf96f85b400",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 160,
+        "sha256": "8d5aefbe2ad00ddad8c18839dbdd869f7001a7d1e67a60416e88a94bc9bcd2ee"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 156,
+        "sha256": "075f1781b0f7a29c42b235105fb679cf3b43b0a484b72fa8dd39771d7cc29f1b"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 156,
+        "sha256": "4434b3f57916f7dd0ab3a3d18b85ecb61336c972921d3b3b938dddf96f85b400"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -81,6 +265,26 @@
     "pillowLosslessSha256": "6f142247aa5140a41db4349c104949f951ba8832480897772f3d1837cc1b238b",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 16212,
+        "sha256": "50f6ad8972a044452c80378e8dc0fcdf433133c089776c7bae06ce84c7483011"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 11172,
+        "sha256": "938d9b36e2c5062ee60697d76c86c90f8d0aa8a444dc2239d0159b45e0dd24cb"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 10408,
+        "sha256": "687b326bd91c799b704c7a65b157d5652615a17d4bb6159d415ef55e7462976b"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -93,6 +297,26 @@
     "pillowLosslessSha256": "9b37679e93358d2029f97f391fea99b10da6c8a53e6e40915e3a5e0351b8102a",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 42442,
+        "sha256": "28801a8f5e9b233440abd94a9c075a148db36633b14df0176b247c2895894b38"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 28970,
+        "sha256": "772cc065df9d1a386e45479a10b092b527b95d2a279db52d2a500b12094b6b0b"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 26912,
+        "sha256": "090bd67bf5ad525f9ddfa51358fb2aaf058b19442d59bf607e45dd7b39934b8a"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -105,6 +329,26 @@
     "pillowLosslessSha256": "de874f1362391d99a6390800c1647a393040911cffa5ba92afea771879e14730",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 38,
+        "sha256": "de874f1362391d99a6390800c1647a393040911cffa5ba92afea771879e14730"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 38,
+        "sha256": "de874f1362391d99a6390800c1647a393040911cffa5ba92afea771879e14730"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 38,
+        "sha256": "de874f1362391d99a6390800c1647a393040911cffa5ba92afea771879e14730"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -117,6 +361,26 @@
     "pillowLosslessSha256": "f9f1b6d8f0ceb775d96d3088dab067cd637e9748e4d24acf2213e03d1e808084",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 38,
+        "sha256": "f9f1b6d8f0ceb775d96d3088dab067cd637e9748e4d24acf2213e03d1e808084"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 38,
+        "sha256": "f9f1b6d8f0ceb775d96d3088dab067cd637e9748e4d24acf2213e03d1e808084"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 38,
+        "sha256": "f9f1b6d8f0ceb775d96d3088dab067cd637e9748e4d24acf2213e03d1e808084"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   },
   {
@@ -129,6 +393,26 @@
     "pillowLosslessSha256": "811862b7ac490c7dd5758de2599b621269387d5dc42587b97ef6bcbde6b63eeb",
     "pillowMethod": 4,
     "pillowQuality": 80,
+    "pillowEfforts": [
+      {
+        "method": 0,
+        "quality": 80,
+        "size": 9528,
+        "sha256": "b63e21ab0990d80b4a61cd9de47c8ad30133aa7874ee7b2a11115d514f66c51d"
+      },
+      {
+        "method": 3,
+        "quality": 24,
+        "size": 6622,
+        "sha256": "c105065049f98a91f03b1c750fdd134033b3887fc16c5064fd4d9ccc842d5b96"
+      },
+      {
+        "method": 4,
+        "quality": 32,
+        "size": 6016,
+        "sha256": "abed746304099c21cd257a18a1315b7fe2bdf183869367e01801a28f4d4a8984"
+      }
+    ],
     "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
   }
 ]
