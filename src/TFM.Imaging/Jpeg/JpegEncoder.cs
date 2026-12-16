@@ -496,7 +496,8 @@ internal static class JpegEncoder
             writer.WriteBits(ac[0] & 0xFFFF, (int)(ac[0] >> 16));
     }
 
-    private static int Category(int value) => 32 - int.LeadingZeroCount(Math.Abs(value));
+    /// <summary>The bits a value needs: Annex F's category. Branch free; no coefficient is int.MinValue.</summary>
+    private static int Category(int value) => 32 - BitOperations.LeadingZeroCount((uint)((value ^ (value >> 31)) - (value >> 31)));
 }
 
 /// <summary>Buffers JPEG output: whole marker segments, and entropy coded bits with 0xFF stuffing.</summary>
