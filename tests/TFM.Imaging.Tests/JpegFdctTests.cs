@@ -8,10 +8,13 @@ namespace TFM.Imaging.Tests;
 /// </summary>
 public class JpegFdctTests
 {
+    /// <summary>Both vector widths of the column pass, whichever of them production picks on this machine.</summary>
     [Theory]
-    [InlineData(8)]
-    [InlineData(13)]
-    public void ForwardQuantise_VectorMatchesScalar(int stride)
+    [InlineData(8, 4)]
+    [InlineData(13, 4)]
+    [InlineData(8, 8)]
+    [InlineData(13, 8)]
+    public void ForwardQuantise_VectorMatchesScalar(int stride, int columns)
     {
         var random = new Random(stride);
         var table = new byte[64];
@@ -28,9 +31,9 @@ public class JpegFdctTests
 
             // Guard values after each block show a store that runs past it.
             var expected = Guarded();
-            ulong expectedNonZero = JpegFdct.ForwardQuantise(samples, stride, divisors, work, expected.AsSpan(0, 64), vectorised: false);
+            ulong expectedNonZero = JpegFdct.ForwardQuantise(samples, stride, divisors, work, expected.AsSpan(0, 64), columns: 1);
             var actual = Guarded();
-            ulong actualNonZero = JpegFdct.ForwardQuantise(samples, stride, divisors, work, actual.AsSpan(0, 64), vectorised: true);
+            ulong actualNonZero = JpegFdct.ForwardQuantise(samples, stride, divisors, work, actual.AsSpan(0, 64), columns);
 
             Assert.True(expected.AsSpan().SequenceEqual(actual), $"coefficients, round {round}");
             Assert.Equal(expectedNonZero, actualNonZero);
@@ -57,12 +60,12 @@ public class JpegFdctTests
         var samples = new byte[64];
         var work = new int[64];
         var output = new short[64];
-        foreach (bool vectorised in new[] { false, true })
+        foreach (int columns in new[] { 1, 4, 8 })
         {
             for (int level = 0; level < 256; level++)
             {
                 samples.AsSpan().Fill((byte)level);
-                ulong nonZero = JpegFdct.ForwardQuantise(samples, 8, divisors, work, output, vectorised);
+                ulong nonZero = JpegFdct.ForwardQuantise(samples, 8, divisors, work, output, columns);
 
                 // A flat block has only a DC term: 64 samples of (level - 128), over 8.
                 int dc = (level - 128) * 64;

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -60,19 +61,98 @@ internal static class JpegFdct
     /// are <paramref name="stride"/> apart, and quantises it into <paramref name="output"/> (in
     /// the block's layout) with a table from <see cref="Divisors"/>. Returns which coefficients
     /// are not zero: bit i for place i of the block. <paramref name="work"/> is 64 values of
-    /// scratch. <paramref name="vectorised"/> runs both passes and the quantiser four values a
-    /// step; the result is the same either way.
+    /// scratch. <paramref name="vectorised"/> runs both passes and the quantiser in vectors, the
+    /// column pass with all eight columns in one where 256-bit vectors are fast; the result is
+    /// the same either way.
     /// </summary>
-    public static ulong ForwardQuantise(ReadOnlySpan<byte> samples, int stride, ReadOnlySpan<uint> divisors, Span<int> work, Span<short> output, bool vectorised)
+    public static ulong ForwardQuantise(ReadOnlySpan<byte> samples, int stride, ReadOnlySpan<uint> divisors, Span<int> work, Span<short> output, bool vectorised) =>
+        ForwardQuantise(samples, stride, divisors, work, output, !vectorised ? 1 : Vector256.IsHardwareAccelerated ? 8 : 4);
+
+    /// <summary>As above, with the width of the column pass given as <paramref name="columns"/> per step: 1 (scalar), 4 or 8, for tests.</summary>
+    internal static ulong ForwardQuantise(ReadOnlySpan<byte> samples, int stride, ReadOnlySpan<uint> divisors, Span<int> work, Span<short> output, int columns)
     {
-        if (vectorised)
+        if (columns == 1)
         {
-            RowsVector(samples, stride, work);
-            return ColumnsQuantiseVector(work, divisors, output);
+            RowsScalar(samples, stride, work);
+            return ColumnsQuantiseScalar(work, divisors, output);
         }
 
-        RowsScalar(samples, stride, work);
-        return ColumnsQuantiseScalar(work, divisors, output);
+        RowsVector(samples, stride, work);
+        return columns == 8 ? ColumnsQuantiseVector256(work, divisors, output) : ColumnsQuantiseVector(work, divisors, output);
+    }
+
+    /// <summary><see cref="ColumnsQuantiseScalar"/> with all eight columns in a vector.</summary>
+    private static ulong ColumnsQuantiseVector256(Span<int> data, ReadOnlySpan<uint> divisors, Span<short> output)
+    {
+        // The slices check the lengths once; the loads and stores below go unchecked.
+        ref int first = ref MemoryMarshal.GetReference(data[..64]);
+        ref uint table = ref MemoryMarshal.GetReference(divisors[..DivisorsLength]);
+        ref short target = ref MemoryMarshal.GetReference(output[..64]);
+        var d0 = Vector256.LoadUnsafe(ref first);
+        var d1 = Vector256.LoadUnsafe(ref first, 8);
+        var d2 = Vector256.LoadUnsafe(ref first, 16);
+        var d3 = Vector256.LoadUnsafe(ref first, 24);
+        var d4 = Vector256.LoadUnsafe(ref first, 32);
+        var d5 = Vector256.LoadUnsafe(ref first, 40);
+        var d6 = Vector256.LoadUnsafe(ref first, 48);
+        var d7 = Vector256.LoadUnsafe(ref first, 56);
+
+        var tmp0 = d0 + d7;
+        var tmp7 = d0 - d7;
+        var tmp1 = d1 + d6;
+        var tmp6 = d1 - d6;
+        var tmp2 = d2 + d5;
+        var tmp5 = d2 - d5;
+        var tmp3 = d3 + d4;
+        var tmp4 = d3 - d4;
+
+        var tmp10 = tmp0 + tmp3;
+        var tmp13 = tmp0 - tmp3;
+        var tmp11 = tmp1 + tmp2;
+        var tmp12 = tmp1 - tmp2;
+
+        // The rounding term of each descale, added once on the way.
+        var roundEven = Vector256.Create(1 << (Pass1Bits - 1));
+        var round = Vector256.Create(1 << (ConstBits + Pass1Bits - 1));
+        ulong nonZero = Quantise((tmp10 + tmp11 + roundEven) >> Pass1Bits, ref table, 0, ref target);
+        nonZero |= Quantise((tmp10 - tmp11 + roundEven) >> Pass1Bits, ref table, 32, ref target);
+        var z1 = (tmp12 + tmp13) * Fix0541196100 + round;
+        nonZero |= Quantise((z1 + tmp13 * Fix0765366865) >> (ConstBits + Pass1Bits), ref table, 16, ref target);
+        nonZero |= Quantise((z1 + tmp12 * -Fix1847759065) >> (ConstBits + Pass1Bits), ref table, 48, ref target);
+
+        var z2 = tmp5 + tmp6;
+        var z3 = tmp4 + tmp6;
+        var z4 = tmp5 + tmp7;
+        z1 = tmp4 + tmp7;
+        var z5 = (z3 + z4) * Fix1175875602 + round;
+        z1 *= -Fix0899976223;
+        z2 *= -Fix2562915447;
+        z3 = z3 * -Fix1961570560 + z5;
+        z4 = z4 * -Fix0390180644 + z5;
+
+        nonZero |= Quantise((tmp4 * Fix0298631336 + z1 + z3) >> (ConstBits + Pass1Bits), ref table, 56, ref target);
+        nonZero |= Quantise((tmp5 * Fix2053119869 + z2 + z4) >> (ConstBits + Pass1Bits), ref table, 40, ref target);
+        nonZero |= Quantise((tmp6 * Fix3072711026 + z2 + z3) >> (ConstBits + Pass1Bits), ref table, 24, ref target);
+        nonZero |= Quantise((tmp7 * Fix1501321110 + z1 + z4) >> (ConstBits + Pass1Bits), ref table, 8, ref target);
+        return nonZero;
+    }
+
+    /// <summary>
+    /// Quantises the row of eight coefficients at place <paramref name="at"/> of the block into
+    /// <paramref name="target"/> (the output) with the divisors at <paramref name="table"/>, and returns its part of
+    /// the mask of coefficients that are not zero. Inlined: a call would spill every vector the
+    /// column pass holds, which cost more than the pass.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ulong Quantise(Vector256<int> values, ref uint table, int at, ref short target)
+    {
+        var sign = values >> 31;
+        var magnitude = ((values ^ sign) - sign).AsUInt32() + Vector256.LoadUnsafe(ref table, (nuint)(64 + at));
+        magnitude = (magnitude * Vector256.LoadUnsafe(ref table, (nuint)at)) >> 16;
+        magnitude = (magnitude * Vector256.LoadUnsafe(ref table, (nuint)(128 + at))) >> 16;
+        var quantised = (magnitude.AsInt32() ^ sign) - sign;
+        Vector128.Narrow(quantised.GetLower(), quantised.GetUpper()).StoreUnsafe(ref target, (nuint)at);
+        return (ulong)(~Vector256.Equals(magnitude, Vector256<uint>.Zero).ExtractMostSignificantBits() & 0xFF) << at;
     }
 
     /// <summary>
@@ -144,12 +224,12 @@ internal static class JpegFdct
 
             // Columns 0, 4, 2 and 6. The first two are a shift left by Pass1Bits, as a multiply
             // by 2^ConstBits that the descale takes back.
-            ((even * Vector128.Create(1 << ConstBits, -(1 << ConstBits), Fix0541196100 + Fix0765366865, Fix0541196100 - Fix1847759065)
+            var evens = ((even * Vector128.Create(1 << ConstBits, -(1 << ConstBits), Fix0541196100 + Fix0765366865, Fix0541196100 - Fix1847759065)
                 + Vector128.Shuffle(even, Vector128.Create(1, 0, 3, 2)) * Vector128.Create(1 << ConstBits, 1 << ConstBits, Fix0541196100, Fix0541196100)
-                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).StoreUnsafe(ref first, (nuint)(r * 8));
+                + Vector128.Create(round)) >> (ConstBits - Pass1Bits));
 
             // Columns 1, 3, 5 and 7, each from tmp7, tmp6, tmp5 and tmp4.
-            ((Vector128.Shuffle(differences, Vector128.Create(0, 0, 0, 0)) * Vector128.Create(
+            var odds = ((Vector128.Shuffle(differences, Vector128.Create(0, 0, 0, 0)) * Vector128.Create(
                     Fix1501321110 - Fix0899976223 - Fix0390180644 + Fix1175875602, Fix1175875602, Fix1175875602 - Fix0390180644, Fix1175875602 - Fix0899976223)
                 + Vector128.Shuffle(differences, Vector128.Create(1, 1, 1, 1)) * Vector128.Create(
                     Fix1175875602, Fix3072711026 - Fix2562915447 - Fix1961570560 + Fix1175875602, Fix1175875602 - Fix2562915447, Fix1175875602 - Fix1961570560)
@@ -157,7 +237,18 @@ internal static class JpegFdct
                     Fix1175875602 - Fix0390180644, Fix1175875602 - Fix2562915447, Fix2053119869 - Fix2562915447 - Fix0390180644 + Fix1175875602, Fix1175875602)
                 + Vector128.Shuffle(differences, Vector128.Create(3, 3, 3, 3)) * Vector128.Create(
                     Fix1175875602 - Fix0899976223, Fix1175875602 - Fix1961570560, Fix1175875602, Fix0298631336 - Fix0899976223 - Fix1961570560 + Fix1175875602)
-                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).StoreUnsafe(ref first, (nuint)(r * 8 + 4));
+                + Vector128.Create(round)) >> (ConstBits - Pass1Bits));
+
+            // A whole row in one store where the column pass will load it as one vector.
+            if (Vector256.IsHardwareAccelerated)
+            {
+                Vector256.Create(evens, odds).StoreUnsafe(ref first, (nuint)(r * 8));
+            }
+            else
+            {
+                evens.StoreUnsafe(ref first, (nuint)(r * 8));
+                odds.StoreUnsafe(ref first, (nuint)(r * 8 + 4));
+            }
         }
     }
 
@@ -286,6 +377,7 @@ internal static class JpegFdct
     }
 
     /// <summary>Quantises the four coefficients from place <paramref name="at"/> of the block and puts them back there: <paramref name="first"/> is the block, <paramref name="table"/> the divisors.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Quantise(Vector128<int> values, ref uint table, int at, ref int first)
     {
         var sign = values >> 31;
