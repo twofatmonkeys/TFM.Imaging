@@ -1,0 +1,40 @@
+Cold start at 5a1f101, net10.0, Xeon Gold 6138 2.0 GHz, Windows 11.
+python benchmarks/coldstart.py <reps> <mode> A B <files>; ms; median over processes [minimum].
+Each process runs the operation 12 times. "first 3" and "all 12" are sums.
+
+JIT build (A) against itself (B), 5 processes each (rendition 3):
+
+file                             build              first            first 3             all 12        median 3-12
+samples
+M/photo_baseline.jpg             A       170.48 [ 163.21]   378.04 [ 360.62]   507.47 [ 480.62]     7.51 [   7.24]
+M/photo_baseline.jpg             B       172.51 [ 168.80]   381.29 [ 377.09]   506.39 [ 501.68]     7.40 [   7.20]
+L/photo_baseline.jpg             A       586.28 [ 582.30]   695.19 [ 691.97]  1205.23 [1194.45]    54.31 [  52.81]
+L/photo_baseline.jpg             B       589.29 [ 584.80]   697.85 [ 692.26]  1200.03 [1187.01]    54.10 [  52.21]
+Phone/phone_orient6.jpg          A       657.85 [ 652.83]   879.57 [ 874.33]  1883.78 [1865.45]   110.39 [ 108.96]
+Phone/phone_orient6.jpg          B       662.91 [ 659.80]   885.95 [ 880.05]  1909.74 [1881.05]   111.42 [ 109.00]
+thumbnail (fit 400x400, JPEG q85)
+L/photo_baseline.jpg             A       505.39 [ 495.95]   702.07 [ 691.58]  1066.28 [1055.07]    40.17 [  38.99]
+L/photo_baseline.jpg             B       502.26 [ 498.04]   697.16 [ 690.15]  1061.83 [1056.19]    39.89 [  39.04]
+Phone/phone_orient6.jpg          A       474.26 [ 467.31]   673.07 [ 662.32]  1233.09 [1224.54]    61.63 [  60.75]
+Phone/phone_orient6.jpg          B       478.56 [ 472.47]   674.46 [ 669.79]  1237.51 [1219.73]    61.73 [  59.80]
+M/photo_rgba.png                 A       318.90 [ 316.03]   513.95 [ 508.95]   947.58 [ 940.63]    47.23 [  46.95]
+M/photo_rgba.png                 B       316.49 [ 314.13]   513.88 [ 508.34]   944.12 [ 939.39]    47.69 [  47.31]
+rendition (fit 1280x1280, WebP q75)
+L/photo_rgb.png                  A      2270.91 [2261.94]  3562.70 [3538.71]  9066.29 [9051.26]   611.48 [ 606.36]
+L/photo_rgb.png                  B      2273.23 [2193.27]  3559.85 [3467.58]  9084.99 [8996.30]   609.93 [ 608.86]
+
+JIT build (A) against the same tool published with PublishReadyToRun=true, win-x64 (B):
+
+samples
+M/photo_baseline.jpg             A       172.20 [ 153.06]   379.12 [ 352.87]   515.39 [ 503.48]     7.42 [   7.18]
+M/photo_baseline.jpg             B       108.02 [  99.19]   254.08 [ 244.50]   434.49 [ 406.38]     7.66 [   7.16]
+Phone/phone_orient6.jpg          A       658.37 [ 649.99]   876.60 [ 869.77]  1888.15 [1858.45]   111.31 [ 107.72]
+Phone/phone_orient6.jpg          B       652.95 [ 589.49]   880.02 [ 810.46]  1872.90 [1822.29]   110.09 [ 108.55]
+thumbnail
+Phone/phone_orient6.jpg          A       478.90 [ 467.28]   677.83 [ 664.61]  1228.81 [1225.43]    61.05 [  59.92]
+Phone/phone_orient6.jpg          B       305.75 [ 300.53]   511.57 [ 505.10]  1133.81 [1108.22]    65.69 [  65.04]
+M/photo_rgba.png                 A       316.70 [ 312.65]   514.39 [ 509.66]   954.30 [ 937.40]    47.27 [  46.77]
+M/photo_rgba.png                 B       219.41 [ 207.29]   400.08 [ 396.38]   863.90 [ 859.06]    50.90 [  48.21]
+rendition
+L/photo_rgb.png                  A      2264.05 [2234.05]  3540.56 [3502.94]  9079.46 [9007.65]   610.14 [ 608.18]
+L/photo_rgb.png                  B      1744.28 [1732.94]  2977.45 [2951.67]  8384.09 [8361.18]   604.02 [ 596.84]

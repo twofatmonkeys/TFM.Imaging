@@ -203,7 +203,7 @@ Raw: [benchmarks/results/decode-jpeg-first-cut.csv](../benchmarks/results/decode
 | L/photo_cmyk.jpg | 134.1 | 131.0 | 347.4 | 2.59x | 2.65x |
 | Phone/phone_orient6.jpg (4032 x 3024) | 142.7 | 145.2 | 412.5 | 2.89x | 2.84x |
 
-Default decoding (`AllowEncoded = true`) still hands JPEG back undecoded in about 0.3 Ã‚Âµs.
+Default decoding (`AllowEncoded = true`) still hands JPEG back undecoded in about 0.3 µs.
 
 ## Resize (first cut, untuned)
 
@@ -240,8 +240,8 @@ in a later phase. Raw: [encode-first-cut.csv](../benchmarks/results/encode-first
 The thumbnail cases are faster than SkiaSharp's because a JPEG is decoded at 1/2, 1/4 or 1/8 of
 its size when the result is that much smaller, and orientation is applied after the resize, to
 the small image. The JPEG TFM.Imaging writes is byte for byte the file libjpeg-turbo writes at the
-same quality. The byte array encode methods allocate more than the returned array (the
-`MemoryStream` growing, then its copy); the stream overloads do not.
+same quality. The byte array encode methods allocated more than the returned array (the
+`MemoryStream` growing, then its copy); phase 6 replaced it with a pooled stream.
 
 Lossless WebP, quality 75 on both sides (the run that added it; raw:
 [encode-webp-lossless.csv](../benchmarks/results/encode-webp-lossless.csv)):
@@ -256,6 +256,132 @@ through Pillow at method 4 on the same machine (outside BenchmarkDotNet), it tak
 1.35 times libwebp's time (M: 0.87 s against 0.64 to 0.78 s; L: 8.6 s against 6.6 to 7.1 s, at
 quality 80). SkiaSharp is far faster than either, so it is not running libwebp at method 4; the
 encoder is untuned and has no lower effort setting yet.
+
+## Performance pass against SkiaSharp (phase 6)
+
+Two full `--job short` runs of every benchmark class on the same machine (Xeon Gold 6138 at
+2.0 GHz, Windows 11, .NET 10): before tuning (`cbbd88b`) and after it (`5a1f101`). Each ratio is
+TFM.Imaging's mean time over SkiaSharp 3.119.2's mean in the same run, so below 1 is faster than
+Skia. Raw: [phase6-before](../benchmarks/results/phase6-before/),
+[phase6-after](../benchmarks/results/phase6-after/).
+
+Every change in this pass kept output identical: encoded files byte for byte (the JPEG files still
+equal libjpeg-turbo's and the WebP files libwebp's at method 4), decoded and resized pixels byte for
+byte, on net8.0 and net10.0. Each kept change was timed against the build before it in one process
+and had to gain at least 3%; the commit messages carry those figures.
+
+Marks: **target** and **acceptable** are the bars set before the work; **outside** is a finding
+below.
+
+### JPEG sample decoding
+
+Target 1.5x Skia; acceptable 2.5x and faster than ImageSharp 3.1.12. Mean ms.
+
+| File | Before | Skia | Ratio | After | Skia | Ratio | ImageSharp | Mark |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| M/photo_baseline.jpg (4:2:0) | 25.45 | 9.78 | 2.60 | 6.88 | 9.57 | 0.72 | 7.60 | target |
+| M/photo_baseline_444.jpg | 35.08 | 14.04 | 2.50 | 10.44 | 13.83 | 0.75 | 11.23 | target |
+| M/photo_progressive.jpg | 34.27 | 17.90 | 1.92 | 15.27 | 17.92 | 0.85 | 14.91 | target vs Skia; 2% behind ImageSharp |
+| M/photo_progressive_444.jpg | 52.01 | 27.62 | 1.88 | 23.22 | 27.01 | 0.86 | 21.81 | target vs Skia; 6% behind ImageSharp |
+| M/photo_grey.jpg | 10.98 | 4.81 | 2.28 | 3.56 | 4.88 | 0.73 | 5.01 | target |
+| M/photo_cmyk.jpg | 43.82 | 17.57 | 2.49 | 12.88 | 17.31 | 0.74 | 15.22 | target |
+| L/photo_baseline.jpg (4:2:0) | 201.66 | 71.83 | 2.81 | 54.41 | 73.31 | 0.74 | 63.88 | target |
+| L/photo_baseline_444.jpg | 277.30 | 105.07 | 2.64 | 82.57 | 107.51 | 0.77 | 89.35 | target |
+| L/photo_progressive.jpg | 295.54 | 137.10 | 2.16 | 121.88 | 136.22 | 0.89 | 153.23 | target |
+| L/photo_progressive_444.jpg | 447.41 | 213.53 | 2.10 | 200.55 | 217.61 | 0.92 | 194.11 | target vs Skia; 3% behind ImageSharp |
+| L/photo_grey.jpg | 86.62 | 35.94 | 2.41 | 27.31 | 34.87 | 0.78 | 38.78 | target |
+| L/photo_cmyk.jpg | 350.55 | 132.07 | 2.65 | 109.37 | 134.42 | 0.81 | 130.46 | target |
+| Phone/phone_orient6.jpg (4032 x 3024) | 392.85 | 145.63 | 2.70 | 106.77 | 144.15 | 0.74 | 144.47 | target |
+
+The vector inverse DCTs need 256-bit vectors (AVX2): on ARM64 and older x64 the scalar IDCT runs
+and decoding is slower than these figures.
+
+### Resize
+
+Decoded RGB to fit a square box. Target 1.5x Skia; acceptable 3x.
+
+| Case | Before | Skia | Ratio | After | Skia | Ratio | Mark |
+|---|---:|---:|---:|---:|---:|---:|---|
+| L/photo_rgb.png to 1600 | 142.50 | 467.98 | 0.30 | 77.97 | 468.89 | 0.17 | target |
+| L/photo_rgb.png to 400 | 133.01 | 36.78 | 3.62 | 34.75 | 36.71 | 0.95 | target |
+| M/photo_rgb.png to 160 | 11.52 | 6.16 | 1.87 | 5.05 | 6.14 | 0.82 | target |
+
+### Encode
+
+Decoded photo to a file. Targets (acceptable): JPEG 2x (3x), PNG 1.2x (1.5x), lossy WebP 2.5x
+(4x); none was set for lossless WebP.
+
+| Case | Before | Skia | Ratio | After | Skia | Ratio | Mark |
+|---|---:|---:|---:|---:|---:|---:|---|
+| M/photo_rgb.png JPEG q85 | 34.31 | 23.01 | 1.49 | 6.44 | 23.36 | 0.28 | target |
+| L/photo_rgb.png JPEG q85 | 265.34 | 175.54 | 1.51 | 48.66 | 173.81 | 0.28 | target |
+| M/photo_rgb.png PNG | 226.59 | 267.73 | 0.85 | 136.47 | 267.51 | 0.51 | target |
+| L/photo_rgb.png PNG | 1,584.91 | 2,045.11 | 0.77 | 985.62 | 2,038.42 | 0.48 | target |
+| M/photo_rgb.png WebP q80 | 518.01 | 169.82 | 3.05 | 230.26 | 164.14 | 1.40 | target |
+| L/photo_rgb.png WebP q80 | 4,047.22 | 1,286.26 | 3.15 | 1,778.65 | 1,263.37 | 1.41 | target |
+| M/photo_rgb.png WebP lossless | 760.06 | 102.40 | 7.42 | 530.18 | 103.21 | 5.14 | outside (no bar set) |
+| L/photo_rgb.png WebP lossless | 7,239.33 | 1,510.63 | 4.79 | 5,663.37 | 1,517.50 | 3.73 | outside (no bar set) |
+
+PNG time is now almost all the runtime's zlib: on net8.0 the same encode takes about twice as long.
+
+### Thumbnail pipelines
+
+Bytes to bytes through `ImageRenderer.Render`. Target 1.0x Skia; acceptable 2x.
+
+| Case | Before | Skia | Ratio | After | Skia | Ratio | Mark |
+|---|---:|---:|---:|---:|---:|---:|---|
+| L/photo_baseline.jpg to 400 JPEG q85 | 82.24 | 114.63 | 0.72 | 38.98 | 111.68 | 0.35 | target |
+| Phone/phone_orient6.jpg upright to 600 JPEG q85 | 169.77 | 596.57 | 0.28 | 81.37 | 582.57 | 0.14 | target |
+| L/photo_rgb.png to 1280 WebP q75 | 1,118.18 | 670.91 | 1.67 | 613.68 | 672.79 | 0.91 | target |
+| M/photo_rgba.png flattened to JPEG q80 | 70.39 | 55.47 | 1.27 | 44.11 | 55.77 | 0.79 | target |
+
+### Allocation
+
+The byte array encoders now write into a pooled stream, so apart from the returned array an encode
+allocates about 300 B (JPEG), 440 B (PNG), 8 to 16 KB (lossless WebP) and 9 KB (lossy WebP; 13 KB
+with alpha). Before, the `MemoryStream` and its copy cost 2.5 MB for an L JPEG and 30 MB for an L PNG.
+JPEG sample decoding allocates 4 to 10 KB beside the pooled pixels, and 19 KB for progressive files.
+
+### Cold start
+
+The first operations in a fresh process run before the JIT has optimised the hot loops, which is
+what a worker or low-traffic site pays after each start. Five fresh processes each (three for the
+rendition), net10.0, ms, median; "runs 3 to 12" is the steady figure. Raw:
+[cold-start.txt](../benchmarks/results/phase6-after/cold-start.txt).
+
+| Operation | First | First 3 (sum) | Runs 3 to 12 (median) | First, ReadyToRun |
+|---|---:|---:|---:|---:|
+| Decode M/photo_baseline.jpg (samples) | 170 | 378 | 7.5 | 108 |
+| Decode L/photo_baseline.jpg (samples) | 586 | 695 | 54 | - |
+| Decode Phone/phone_orient6.jpg (samples) | 658 | 880 | 110 | 653 |
+| Thumbnail L/photo_baseline.jpg to 400 JPEG | 505 | 702 | 40 | - |
+| Thumbnail Phone/phone_orient6.jpg to 400 JPEG | 474 | 673 | 62 | 306 |
+| Thumbnail M/photo_rgba.png to 400 JPEG | 319 | 514 | 47 | 219 |
+| Rendition L/photo_rgb.png to 1280 WebP q75 | 2,271 | 3,563 | 611 | 1,744 |
+
+Publishing the host with `PublishReadyToRun` cuts the first operation by about a third where the
+work is short, but the methods that use 256-bit vectors are still compiled at run time, so the
+largest images gain little.
+
+JPEG encoding marks its per-block DCT passes and colour rows `AggressiveOptimization` (see
+`AGENTS.md`): in a fresh process, encodes 2 to 5 of an M photo take about 17 ms against 57 ms
+without it, but encodes 6 to 9 take about 18 ms against 7 ms until the rest of the encoder is
+optimised; the first ten take 245 ms against 359 ms in total.
+
+### Findings outside the bars
+
+- **Lossless WebP is 3.7 to 5.1 times SkiaSharp's time.** TFM.Imaging writes what libwebp writes at
+  method 4; SkiaSharp is believed to encode at a lower effort (not checked). Closing the gap needs
+  a lower effort mode, which would write different (likely larger) files. No consumer renders
+  lossless WebP by default.
+- **Progressive JPEG decoding is 2 to 6% behind ImageSharp** on three of the four progressive rows,
+  while 8 to 15% ahead of SkiaSharp. Baseline, grey and CMYK files are ahead of both.
+- **Progressive JPEG decoding allocates 19 KB** beside the pooled buffers, above the 10 KB goal.
+- **Lossy WebP's first encode in a fresh process got slower**: about 1.39 s against 1.18 s before
+  tuning (M photo), while every later encode is about 2.2 times faster.
+- **Cold start is large next to steady state** (table above): a first thumbnail costs 7 to 13
+  times a warm one. A host that serves its first images after each start should warm up with one
+  render at start-up, or publish ReadyToRun.
 
 ## Reproduce
 

@@ -57,6 +57,8 @@ pass-through formats.
 | `results/encode-first-cut.csv` | JPEG and PNG encoding with the first, untuned encoders, against SkiaSharp |
 | `results/thumbnail-first-cut.csv` | Whole thumbnail pipelines through `ImageRenderer.Render`, against SkiaSharp |
 | `results/resize-first-cut.csv` | Resize with the first, untuned resampler, against SkiaSharp |
+| `results/phase6-before/` | Every class, full `--job short` run before the phase 6 performance pass (`cbbd88b`) |
+| `results/phase6-after/` | The same run after it (`5a1f101`), plus `cold-start.txt` (JIT and ReadyToRun) |
 | `results/skia-baseline.md` | SkiaSharp rows before any TFM.Imaging processing exists: JPEG decode, resize, encode, thumbnail pipelines |
 
 ## What each method measures
