@@ -256,4 +256,38 @@ public class PngFilterTests
         int pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
         return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
     }
+
+    [Fact]
+    public void BestFilter_TriesSubUpAndPaethOnly_AndKeepsTheSmallestSum()
+    {
+        var random = new Random(17);
+        const int bpp = 3, length = 48;
+        var candidates = new byte[3 * (length + 1)];
+        for (int round = 0; round < 200; round++)
+        {
+            var row = new byte[length];
+            var previous = round % 5 == 0 ? [] : new byte[length];
+            random.NextBytes(row);
+            random.NextBytes(previous);
+            // Constant rows make None and Average competitive; they must still not be chosen.
+            if (round % 3 == 0)
+                Array.Fill(row, (byte)random.Next(256));
+
+            var chosen = PngEncoder.BestFilter(row, previous, bpp, candidates);
+
+            byte filter = chosen[0];
+            Assert.Contains(filter, (byte[])[1, 2, 4]);
+            long Sum(byte f)
+            {
+                var filtered = new byte[length];
+                PngFilter.Filter(f, row, previous, filtered, bpp);
+                return PngFilter.SumOfMagnitudes(filtered);
+            }
+
+            Assert.Equal(Math.Min(Sum(1), Math.Min(Sum(2), Sum(4))), Sum(filter));
+            var expected = new byte[length];
+            PngFilter.Filter(filter, row, previous, expected, bpp);
+            Assert.Equal(expected, chosen[1..].ToArray());
+        }
+    }
 }

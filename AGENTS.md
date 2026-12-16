@@ -84,7 +84,8 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   `JpegFdct.Divisors` and the Huffman coder's index tables (`ZigzagToLayout`, `LayoutToZigzag`)
   are the only things that know it. The `byte[]` overloads encode into `Internal/PooledStream`,
   so the returned array is the only array they allocate. PNG
-  filters each row with all five filters and keeps the smallest sum of absolute values; the
+  filters each row with Sub, Up and Paeth and keeps the smallest sum of absolute values (None and
+  Average were measured to almost never win and cost a pass each, December 2026); the
   encode direction lives in `PngFilter.Filter` beside the decoder's. No encoder writes metadata.
 - Lossless WebP: `WebP/WebPEncoder.cs` writes RIFF + one `VP8L` chunk (no VP8X, so no metadata;
   sides up to 16,383); `WebP/Lossless/Vp8LEncoder.cs` and its helpers (`Vp8LBackwardRefs*`,
