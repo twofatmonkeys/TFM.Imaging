@@ -82,6 +82,45 @@ public class ResamplerTests
         }
     }
 
+    [Fact]
+    public void Premultiply_VectorMatchesScalar_ForEverySampleAndAlpha()
+    {
+        // Every sample value against every alpha, the sample in each of the three colour places.
+        var source = new byte[4 * 256 * 256];
+        for (int alpha = 0; alpha < 256; alpha++)
+        {
+            for (int sample = 0; sample < 256; sample++)
+            {
+                int at = 4 * (alpha * 256 + sample);
+                source[at] = (byte)sample;
+                source[at + 1] = (byte)(255 - sample);
+                source[at + 2] = (byte)(sample * 7);
+                source[at + 3] = (byte)alpha;
+            }
+        }
+
+        var expected = new byte[source.Length];
+        var actual = new byte[source.Length];
+        Resampler.Premultiply(source, expected, vectorised: false);
+        Resampler.Premultiply(source, actual, vectorised: true);
+        Assert.True(expected.AsSpan().SequenceEqual(actual));
+    }
+
+    [Fact]
+    public void Premultiply_VectorMatchesScalar_AtEveryLength()
+    {
+        var random = new Random(80);
+        for (int pixels = 1; pixels <= 40; pixels++)
+        {
+            var source = new byte[4 * pixels];
+            random.NextBytes(source);
+            byte[] expected = Guarded(4 * pixels), actual = Guarded(4 * pixels);
+            Resampler.Premultiply(source, expected.AsSpan(0, 4 * pixels), vectorised: false);
+            Resampler.Premultiply(source, actual.AsSpan(0, 4 * pixels), vectorised: true);
+            Assert.True(expected.AsSpan().SequenceEqual(actual), $"{pixels} pixels");
+        }
+    }
+
     /// <summary>
     /// Weights in the resampler's fixed point. Most rounds sum to one with negative lobes, as a
     /// real kernel does; the last two are large and of either sign, so sums leave 0 to 255 and

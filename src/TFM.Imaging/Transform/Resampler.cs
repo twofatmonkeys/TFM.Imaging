@@ -588,9 +588,34 @@ internal static class Resampler
     private static PixelImage Premultiply(PixelImage image)
     {
         var result = PixelImage.CreateUninitialised(image.Width, image.Height, PixelLayout.Rgba8, image.Orientation);
-        var s = image.Span;
-        var d = result.Span;
-        for (int p = 0; p < s.Length; p += 4)
+        Premultiply(image.Span, result.Span, Vector128.IsHardwareAccelerated);
+        return result;
+    }
+
+    /// <summary>
+    /// Premultiplies RGBA pixels from <paramref name="s"/> into <paramref name="d"/>. With
+    /// <paramref name="vectorised"/>, four pixels a step in 16-bit lanes, which hold every
+    /// intermediate of <see cref="MulDiv255(int, int)"/>.
+    /// </summary>
+    internal static void Premultiply(ReadOnlySpan<byte> s, Span<byte> d, bool vectorised)
+    {
+        int p = 0;
+        if (vectorised)
+        {
+            for (; p + 16 <= s.Length; p += 16)
+            {
+                // Every sample is multiplied by its pixel's alpha, and the alpha itself by 255,
+                // which the rounding leaves as it was.
+                var pixels = Vector128.Create<byte>(s.Slice(p, 16));
+                var alphas = Vector128.Shuffle(pixels, Vector128.Create((byte)3, 3, 3, 3, 7, 7, 7, 7, 11, 11, 11, 11, 15, 15, 15, 15))
+                    | Vector128.Create(0xFF000000u).AsByte();
+                var low = MulDiv255(Vector128.WidenLower(pixels), Vector128.WidenLower(alphas));
+                var high = MulDiv255(Vector128.WidenUpper(pixels), Vector128.WidenUpper(alphas));
+                Vector128.Narrow(low, high).CopyTo(d.Slice(p, 16));
+            }
+        }
+
+        for (; p < s.Length; p += 4)
         {
             int a = s[p + 3];
             d[p] = MulDiv255(s[p], a);
@@ -598,8 +623,13 @@ internal static class Resampler
             d[p + 2] = MulDiv255(s[p + 2], a);
             d[p + 3] = (byte)a;
         }
+    }
 
-        return result;
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<ushort> MulDiv255(Vector128<ushort> a, Vector128<ushort> b)
+    {
+        var t = a * b + Vector128.Create((ushort)128);
+        return ((t >> 8) + t) >> 8;
     }
 
     private static byte MulDiv255(int a, int b)
