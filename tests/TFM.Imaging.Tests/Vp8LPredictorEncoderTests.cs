@@ -80,6 +80,66 @@ public class Vp8LPredictorEncoderTests
         Assert.Equal(5u, blue[7 + 28]);
     }
 
+    /// <summary>All fourteen predictors, on the first row, the first column and inside the image, from every start.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    [InlineData(11)]
+    [InlineData(12)]
+    [InlineData(13)]
+    public void Residuals_VectorMatchesScalar_AtEveryWidth(int mode)
+    {
+        var random = new Random(30 + mode);
+        for (int round = 0; round < 12; round++)
+        {
+            for (int width = 1; width <= 40; width++)
+            {
+                // The row above reaches one pixel past the row, as the encoder's rows do.
+                var current = Pixels(random, width, round);
+                var upper = Pixels(random, width + 1, round);
+
+                // Smooth rows put Select and the clamps on their ties and edges.
+                if (round % 4 == 1)
+                {
+                    for (int i = 0; i < width; i++)
+                    {
+                        current[i] = 0xFF000000u | (uint)(100 + i % 3) * 0x010101u;
+                        upper[i] = 0xFF000000u | (uint)(100 + (i + round) % 3) * 0x010101u;
+                    }
+                }
+
+                foreach (int y in (int[])[0, 1])
+                {
+                    foreach (int start in (int[])[0, 1, 2, 5])
+                    {
+                        if (start >= width)
+                            continue;
+                        int count = width - start;
+
+                        // Guard values after the run show a store that runs past it.
+                        var expected = new uint[count + 4];
+                        expected.AsSpan(count).Fill(0xA5A5A5A5);
+                        Vp8LPredictorEncoder.Residuals(mode, current, upper, y, start, expected.AsSpan(0, count), vectorised: false);
+                        var actual = new uint[count + 4];
+                        actual.AsSpan(count).Fill(0xA5A5A5A5);
+                        Vp8LPredictorEncoder.Residuals(mode, current, upper, y, start, actual.AsSpan(0, count), vectorised: true);
+
+                        Assert.True(expected.AsSpan().SequenceEqual(actual), $"mode {mode}, width {width}, start {start}, row {y}, round {round}");
+                    }
+                }
+            }
+        }
+    }
+
     private static sbyte Multiplier(Random random, int round) => (round % 4) switch
     {
         0 => sbyte.MinValue,

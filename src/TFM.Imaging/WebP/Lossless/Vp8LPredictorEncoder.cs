@@ -78,7 +78,7 @@ internal static class Vp8LPredictorEncoder
             {
                 var current = argb.Slice(y * width);
                 var upper = y > 0 ? argb.Slice((y - 1) * width) : default;
-                Residuals(mode, current, upper, y, startX, output);
+                Residuals(mode, current, upper, y, startX, output, Vector128.IsHardwareAccelerated);
                 foreach (uint r in output)
                     UpdateHisto(histo, r);
             }
@@ -173,7 +173,7 @@ internal static class Vp8LPredictorEncoder
                 {
                     int mode = (int)(modes[(y >> bits) * tilesPerRow + (x >> bits)] >> 8) & 0xFF;
                     int end = Math.Min(x + (1 << bits), width);
-                    Residuals(mode, current, upper, y, x, output[x..end]);
+                    Residuals(mode, current, upper, y, x, output[x..end], Vector128.IsHardwareAccelerated);
                     x = end;
                 }
             }
@@ -188,8 +188,10 @@ internal static class Vp8LPredictorEncoder
     /// The residuals of one run of a row: the first pixel of the image against black, the rest
     /// of the first row against the left, the first column against the top, everything else
     /// against <paramref name="mode"/>. <paramref name="upper"/> reaches one pixel past the row.
+    /// Every predictor comes from the source rows, so <paramref name="vectorised"/> takes four
+    /// pixels a step, a channel to a byte lane, and leaves the tail to the scalar loops.
     /// </summary>
-    private static void Residuals(int mode, ReadOnlySpan<uint> current, ReadOnlySpan<uint> upper, int y, int xStart, Span<uint> output)
+    internal static void Residuals(int mode, ReadOnlySpan<uint> current, ReadOnlySpan<uint> upper, int y, int xStart, Span<uint> output, bool vectorised)
     {
         int x = xStart;
         int end = xStart + output.Length;
@@ -205,6 +207,39 @@ internal static class Vp8LPredictorEncoder
             for (; x < end; x++)
                 output[o++] = Vp8LEntropy.SubPixels(current[x], current[x - 1]);
             return;
+        }
+
+        if (vectorised && end - x >= Vector128<uint>.Count)
+        {
+            // The slices check once that every load and store below is inside its span.
+            ref uint row = ref MemoryMarshal.GetReference(current[..end]);
+            ref uint above = ref MemoryMarshal.GetReference(upper[..(end + 1)]);
+            ref uint target = ref MemoryMarshal.GetReference(output);
+            for (; x <= end - Vector128<uint>.Count; x += Vector128<uint>.Count, o += Vector128<uint>.Count)
+            {
+                var left = Vector128.LoadUnsafe(ref row, (nuint)(x - 1)).AsByte();
+                var top = Vector128.LoadUnsafe(ref above, (nuint)x).AsByte();
+                var topLeft = Vector128.LoadUnsafe(ref above, (nuint)(x - 1)).AsByte();
+                var topRight = Vector128.LoadUnsafe(ref above, (nuint)(x + 1)).AsByte();
+                var predicted = mode switch
+                {
+                    0 => Vector128.Create(Black).AsByte(),
+                    1 => left,
+                    2 => top,
+                    3 => topRight,
+                    4 => topLeft,
+                    5 => Average2(Average2(left, topRight), top),
+                    6 => Average2(left, topLeft),
+                    7 => Average2(left, top),
+                    8 => Average2(topLeft, top),
+                    9 => Average2(top, topRight),
+                    10 => Average2(Average2(left, topLeft), Average2(top, topRight)),
+                    11 => Select(top, left, topLeft),
+                    12 => ClampAddSubtractFull(left, top, topLeft),
+                    _ => ClampAddSubtractHalf(Average2(left, top), topLeft)
+                };
+                (Vector128.LoadUnsafe(ref row, (nuint)x).AsByte() - predicted).AsUInt32().StoreUnsafe(ref target, (nuint)o);
+            }
         }
 
         switch (mode)
@@ -275,6 +310,56 @@ internal static class Vp8LPredictorEncoder
                 break;
         }
     }
+
+    /// <summary>Each channel's mean, rounded down: <see cref="Vp8LTransforms.Average2"/> on four pixels.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> Average2(Vector128<byte> a, Vector128<byte> b) => (a & b) + ((a ^ b) >> 1);
+
+    /// <summary><see cref="Vp8LTransforms.Select"/> on four pixels: top where it is no further than left from left + top - top-left.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> Select(Vector128<byte> top, Vector128<byte> left, Vector128<byte> topLeft)
+    {
+        var takeTop = Vector128.LessThanOrEqual(ChannelDistance(left, topLeft), ChannelDistance(top, topLeft));
+        return Vector128.ConditionalSelect(takeTop.AsByte(), top, left);
+    }
+
+    /// <summary>The sum over the four channels of each pixel of |a - b|.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<uint> ChannelDistance(Vector128<byte> a, Vector128<byte> b)
+    {
+        var pairs = (Vector128.Max(a, b) - Vector128.Min(a, b)).AsUInt16();
+        var sums = ((pairs & Vector128.Create((ushort)0xFF)) + (pairs >> 8)).AsUInt32();
+        return (sums & Vector128.Create(0xFFFFu)) + (sums >> 16);
+    }
+
+    /// <summary><see cref="Vp8LTransforms.ClampAddSubtractFull"/> on four pixels: a + b - c in each channel, held to a byte.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> ClampAddSubtractFull(Vector128<byte> a, Vector128<byte> b, Vector128<byte> c)
+    {
+        var low = Vector128.WidenLower(a).AsInt16() + Vector128.WidenLower(b).AsInt16() - Vector128.WidenLower(c).AsInt16();
+        var high = Vector128.WidenUpper(a).AsInt16() + Vector128.WidenUpper(b).AsInt16() - Vector128.WidenUpper(c).AsInt16();
+        return Vector128.Narrow(ClampToByte(low), ClampToByte(high)).AsByte();
+    }
+
+    /// <summary><see cref="Vp8LTransforms.ClampAddSubtractHalf"/> on four pixels: a + (a - c) / 2 in each channel, the division towards zero, held to a byte.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> ClampAddSubtractHalf(Vector128<byte> average, Vector128<byte> c)
+    {
+        return Vector128.Narrow(
+            ClampToByte(AddHalfDifference(Vector128.WidenLower(average).AsInt16(), Vector128.WidenLower(c).AsInt16())),
+            ClampToByte(AddHalfDifference(Vector128.WidenUpper(average).AsInt16(), Vector128.WidenUpper(c).AsInt16()))).AsByte();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> AddHalfDifference(Vector128<short> a, Vector128<short> c)
+    {
+        // A negative difference gains 1 before the shift, which makes the shift round towards zero.
+        var difference = a - c;
+        return a + ((difference - (difference >> 15)) >> 1);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> ClampToByte(Vector128<short> v) => Vector128.Min(Vector128.Max(v, Vector128<short>.Zero), Vector128.Create((short)255));
 
     /// <summary>
     /// Finds the largest power of two blocks of tiles that all hold the same value and, if larger
