@@ -585,8 +585,32 @@ internal static class Vp8EncoderDsp
     // ---------------------------------------------------------------- metrics
 
     /// <summary>Sum of squared differences of a w x h block (GetSSE).</summary>
-    public static int Sse(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, int w, int h)
+    public static int Sse(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, int w, int h) =>
+        Sse(a, aOff, b, bOff, w, h, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector paths (blocks 4 by 4 and rows of 16) switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static int Sse(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, int w, int h, bool vectorised)
     {
+        if (vectorised && w == 16)
+        {
+            var sum = Vector128<uint>.Zero;
+            for (int y = 0; y < h; y++, aOff += Bps, bOff += Bps)
+                sum += SquaredDifferences(Vector128.Create<byte>(a.Slice(aOff, 16)), Vector128.Create<byte>(b.Slice(bOff, 16)));
+            return (int)Vector128.Sum(sum);
+        }
+
+        if (vectorised && w == 4 && h == 4)
+        {
+            // The four rows of each block in one vector.
+            var blockA = Vector128.Create(
+                MemoryMarshal.Read<uint>(a.Slice(aOff, 4)), MemoryMarshal.Read<uint>(a.Slice(aOff + Bps, 4)),
+                MemoryMarshal.Read<uint>(a.Slice(aOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(a.Slice(aOff + 3 * Bps, 4))).AsByte();
+            var blockB = Vector128.Create(
+                MemoryMarshal.Read<uint>(b.Slice(bOff, 4)), MemoryMarshal.Read<uint>(b.Slice(bOff + Bps, 4)),
+                MemoryMarshal.Read<uint>(b.Slice(bOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(b.Slice(bOff + 3 * Bps, 4))).AsByte();
+            return (int)Vector128.Sum(SquaredDifferences(blockA, blockB));
+        }
+
         int count = 0;
         for (int y = 0; y < h; y++, aOff += Bps, bOff += Bps)
         {
@@ -598,6 +622,19 @@ internal static class Vp8EncoderDsp
         }
 
         return count;
+    }
+
+    /// <summary>The squares of the sixteen byte differences, summed four to a 32-bit lane.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<uint> SquaredDifferences(Vector128<byte> a, Vector128<byte> b)
+    {
+        // A difference's magnitude fits a byte and its square 16 bits.
+        var difference = Vector128.Max(a, b) - Vector128.Min(a, b);
+        var low = Vector128.WidenLower(difference);
+        var high = Vector128.WidenUpper(difference);
+        low *= low;
+        high *= high;
+        return Vector128.WidenLower(low) + Vector128.WidenUpper(low) + Vector128.WidenLower(high) + Vector128.WidenUpper(high);
     }
 
     /// <summary>Luma weights of the texture distortion (kWeightY).</summary>

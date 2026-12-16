@@ -266,6 +266,35 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>The vector sum of squared differences must be the scalar one for each block size the encoder uses.</summary>
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(16, 16)]
+    [InlineData(16, 8)]
+    public void SumOfSquaredDifferences_VectorMatchesScalar(int w, int h)
+    {
+        var random = new Random(100 + w + h);
+        var a = new byte[16 * Bps + 8];
+        var b = new byte[16 * Bps + 8];
+        for (int round = 0; round < 4000; round++)
+        {
+            random.NextBytes(a);
+            random.NextBytes(b);
+            if (round % 3 == 1)
+            {
+                // The largest sum: every difference 255.
+                a.AsSpan().Fill(round % 2 == 0 ? (byte)0 : (byte)255);
+                b.AsSpan().Fill(round % 2 == 0 ? (byte)255 : (byte)0);
+            }
+
+            int aOff = round % 5, bOff = round % 3;
+            int expected = Vp8EncoderDsp.Sse(a, aOff, b, bOff, w, h, vectorised: false);
+            Assert.Equal(expected, Vp8EncoderDsp.Sse(a, aOff, b, bOff, w, h, vectorised: true));
+            if (round % 3 == 1)
+                Assert.Equal(w * h * 255 * 255, expected);
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {
