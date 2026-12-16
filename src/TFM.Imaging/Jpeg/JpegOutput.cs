@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.Jpeg;
@@ -220,9 +223,71 @@ internal static class JpegOutput
     }
 
     /// <summary>jdcolor.c, ycc_rgb_convert: writes R, G, B every <paramref name="step"/> bytes.</summary>
-    private static void YccToRgb(ReadOnlySpan<byte> y, ReadOnlySpan<byte> cb, ReadOnlySpan<byte> cr, Span<byte> target, int width, int step)
+    private static void YccToRgb(ReadOnlySpan<byte> y, ReadOnlySpan<byte> cb, ReadOnlySpan<byte> cr, Span<byte> target, int width, int step) =>
+        YccToRgb(y, cb, cr, target, width, step, Vector128.IsHardwareAccelerated);
+
+    /// <summary>
+    /// As above, with the vector path switched off when <paramref name="vectorised"/> is false,
+    /// for tests. The vector path works out what the tables hold (each is one multiply, a rounding
+    /// term and a shift) for eight pixels a step, or four on 128-bit hardware. With a step of 4 it
+    /// writes zero to the fourth byte of each pixel, which the caller fills afterwards.
+    /// </summary>
+    internal static void YccToRgb(ReadOnlySpan<byte> y, ReadOnlySpan<byte> cb, ReadOnlySpan<byte> cr, Span<byte> target, int width, int step, bool vectorised)
     {
-        for (int x = 0, o = 0; x < width; x++, o += step)
+        int x = 0;
+        if (vectorised)
+        {
+            y = y[..width];
+            cb = cb[..width];
+            cr = cr[..width];
+            target = target[..(width * step)];
+            if (Vector256.IsHardwareAccelerated)
+            {
+                // A step stores whole vectors: 32 bytes for 8 pixels of 4, 16 bytes twice for 8 pixels of 3.
+                for (; x + 8 <= width && x * step + (step == 4 ? 32 : 28) <= target.Length; x += 8)
+                {
+                    var luma = Widen8(y, x);
+                    var blue = Widen8(cb, x) - Vector256.Create(128);
+                    var red = Widen8(cr, x) - Vector256.Create(128);
+                    var half = Vector256.Create(OneHalf);
+                    var zero = Vector256<int>.Zero;
+                    var white = Vector256.Create(255);
+                    var r = Vector256.Min(Vector256.Max(luma + ((red * 91881 + half) >> ScaleBits), zero), white);
+                    var g = Vector256.Min(Vector256.Max(luma + ((blue * -22554 + red * -46802 + half) >> ScaleBits), zero), white);
+                    var b = Vector256.Min(Vector256.Max(luma + ((blue * 116130 + half) >> ScaleBits), zero), white);
+                    var pixels = (r | g << 8 | b << 16).AsByte();
+                    if (step == 4)
+                    {
+                        pixels.CopyTo(target.Slice(4 * x, 32));
+                    }
+                    else
+                    {
+                        Vector128.Shuffle(pixels.GetLower(), Vector128.Create((byte)0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0x80, 0x80, 0x80, 0x80)).CopyTo(target.Slice(3 * x, 16));
+                        Vector128.Shuffle(pixels.GetUpper(), Vector128.Create((byte)0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0x80, 0x80, 0x80, 0x80)).CopyTo(target.Slice(3 * x + 12, 16));
+                    }
+                }
+            }
+
+            for (; x + 4 <= width && x * step + 16 <= target.Length; x += 4)
+            {
+                var luma = Widen4(y, x);
+                var blue = Widen4(cb, x) - Vector128.Create(128);
+                var red = Widen4(cr, x) - Vector128.Create(128);
+                var half = Vector128.Create(OneHalf);
+                var zero = Vector128<int>.Zero;
+                var white = Vector128.Create(255);
+                var r = Vector128.Min(Vector128.Max(luma + ((red * 91881 + half) >> ScaleBits), zero), white);
+                var g = Vector128.Min(Vector128.Max(luma + ((blue * -22554 + red * -46802 + half) >> ScaleBits), zero), white);
+                var b = Vector128.Min(Vector128.Max(luma + ((blue * 116130 + half) >> ScaleBits), zero), white);
+                var pixels = (r | g << 8 | b << 16).AsByte();
+                if (step == 4)
+                    pixels.CopyTo(target.Slice(4 * x, 16));
+                else
+                    Vector128.Shuffle(pixels, Vector128.Create((byte)0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 0x80, 0x80, 0x80, 0x80)).CopyTo(target.Slice(3 * x, 16));
+            }
+        }
+
+        for (int o = x * step; x < width; x++, o += step)
         {
             int luma = y[x], blue = cb[x], red = cr[x];
             target[o] = Clamp(luma + CrToR[red]);
@@ -268,4 +333,12 @@ internal static class JpegOutput
     }
 
     private static byte Clamp(int value) => (byte)Math.Clamp(value, 0, 255);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<int> Widen8(ReadOnlySpan<byte> samples, int at) =>
+        Vector256.WidenLower(Vector128.WidenLower(Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(samples.Slice(at, 8))).AsByte()).ToVector256Unsafe()).AsInt32();
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Widen4(ReadOnlySpan<byte> samples, int at) =>
+        Vector128.WidenLower(Vector128.WidenLower(Vector128.CreateScalarUnsafe(MemoryMarshal.Read<uint>(samples.Slice(at, 4))).AsByte())).AsInt32();
 }
