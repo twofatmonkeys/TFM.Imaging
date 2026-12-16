@@ -233,6 +233,39 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>
+    /// The vector inverse transform must reconstruct what the scalar one (the decoder's) does,
+    /// for one block and for two side by side, clipping included.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InverseDct_VectorMatchesScalar(bool two)
+    {
+        var random = new Random(two ? 91 : 90);
+        var reference = new byte[4 * Bps + 16];
+        var coeffs = new short[32];
+        for (int round = 0; round < 20000; round++)
+        {
+            random.NextBytes(reference);
+            int spread = (round % 4) switch { 0 => 30, 1 => 600, 2 => 4000, _ => 32767 };
+            for (int i = 0; i < coeffs.Length; i++)
+                coeffs[i] = (short)(round % 5 == 4 && i % 16 > 2 ? 0 : random.Next(-spread, spread + 1));
+            if (round % 7 == 0)
+                reference.AsSpan().Fill((byte)(round % 2 == 0 ? 0 : 255));
+
+            // Filled so that a store outside the block shows.
+            int refOff = round % 5, dstOff = round % 3;
+            var expected = new byte[4 * Bps + 16];
+            var actual = new byte[4 * Bps + 16];
+            expected.AsSpan().Fill(0xA5);
+            actual.AsSpan().Fill(0xA5);
+            Vp8EncoderDsp.ITransform(reference, refOff, coeffs, expected, dstOff, two, vectorised: false);
+            Vp8EncoderDsp.ITransform(reference, refOff, coeffs, actual, dstOff, two, vectorised: true);
+            Assert.True(expected.AsSpan().SequenceEqual(actual), $"round {round}");
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {

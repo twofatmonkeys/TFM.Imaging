@@ -133,15 +133,7 @@ internal static class Vp8EncoderDsp
         var t3 = (a3 * 2217 - a2 * 5352 + Vector128.Create(937)) >> 9;
 
         // Turn the four vectors (one per result, a lane per row) into one per row.
-        var even = Vector128.Create(0x00000000FFFFFFFFul);
-        var low01 = (t0.AsUInt64() & even) | (t1.AsUInt64() << 32);
-        var high01 = (t0.AsUInt64() >> 32) | (t1.AsUInt64() & ~even);
-        var low23 = (t2.AsUInt64() & even) | (t3.AsUInt64() << 32);
-        var high23 = (t2.AsUInt64() >> 32) | (t3.AsUInt64() & ~even);
-        var p0 = Vector128.Create(low01.ToScalar(), low23.ToScalar()).AsInt32();
-        var p1 = Vector128.Create(high01.ToScalar(), high23.ToScalar()).AsInt32();
-        var p2 = Vector128.Create(low01.GetElement(1), low23.GetElement(1)).AsInt32();
-        var p3 = Vector128.Create(high01.GetElement(1), high23.GetElement(1)).AsInt32();
+        Transpose(t0, t1, t2, t3, out var p0, out var p1, out var p2, out var p3);
 
         a0 = p0 + p3;
         a1 = p1 + p2;
@@ -157,6 +149,25 @@ internal static class Vp8EncoderDsp
         ref short target = ref MemoryMarshal.GetReference(output[..16]);
         Vector128.Narrow(o0, o1).StoreUnsafe(ref target);
         Vector128.Narrow(o2, o3).StoreUnsafe(ref target, 8);
+    }
+
+    /// <summary>
+    /// Turns four vectors of four into the four vectors of their first, second, third and fourth
+    /// lanes, with 64-bit masks and shifts: the vector API has no two-source shuffle.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Transpose(Vector128<int> v0, Vector128<int> v1, Vector128<int> v2, Vector128<int> v3,
+        out Vector128<int> t0, out Vector128<int> t1, out Vector128<int> t2, out Vector128<int> t3)
+    {
+        var even = Vector128.Create(0x00000000FFFFFFFFul);
+        var low01 = (v0.AsUInt64() & even) | (v1.AsUInt64() << 32);
+        var high01 = (v0.AsUInt64() >> 32) | (v1.AsUInt64() & ~even);
+        var low23 = (v2.AsUInt64() & even) | (v3.AsUInt64() << 32);
+        var high23 = (v2.AsUInt64() >> 32) | (v3.AsUInt64() & ~even);
+        t0 = Vector128.Create(low01.ToScalar(), low23.ToScalar()).AsInt32();
+        t1 = Vector128.Create(high01.ToScalar(), high23.ToScalar()).AsInt32();
+        t2 = Vector128.Create(low01.GetElement(1), low23.GetElement(1)).AsInt32();
+        t3 = Vector128.Create(high01.GetElement(1), high23.GetElement(1)).AsInt32();
     }
 
     /// <summary>Two horizontally adjacent blocks, into output[0..15] and output[16..31].</summary>
@@ -208,13 +219,80 @@ internal static class Vp8EncoderDsp
     /// The prediction is copied first and the decoder's in place transform applied, which is the
     /// same arithmetic.
     /// </summary>
-    public static void ITransform(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff, bool two)
+    public static void ITransform(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff, bool two) =>
+        ITransform(reference, refOff, input, dst, dstOff, two, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void ITransform(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff, bool two, bool vectorised)
     {
+        if (vectorised)
+        {
+            ITransformVector(reference, refOff, input, dst, dstOff);
+            if (two)
+                ITransformVector(reference, refOff + 4, input[16..], dst, dstOff + 4);
+            return;
+        }
+
         int width = two ? 8 : 4;
         for (int y = 0; y < 4; y++)
             reference.Slice(refOff + y * Bps, width).CopyTo(dst[(dstOff + y * Bps)..]);
         Vp8Dsp.Transform(input, dst, dstOff, two);
     }
+
+    /// <summary>
+    /// The decoder's inverse DCT (<see cref="Vp8Dsp.TransformOne"/>) of one block added to its
+    /// prediction, with a vector per coefficient row: the column pass is lane arithmetic, the
+    /// results are turned for the row pass, and each output column comes out as a lane per row,
+    /// which packs straight into the four bytes of each row.
+    /// </summary>
+    private static void ITransformVector(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff)
+    {
+        ref short coefficients = ref MemoryMarshal.GetReference(input[..16]);
+        var low = Vector128.LoadUnsafe(ref coefficients);
+        var high = Vector128.LoadUnsafe(ref coefficients, 8);
+        var r0 = Vector128.WidenLower(low);
+        var r1 = Vector128.WidenUpper(low);
+        var r2 = Vector128.WidenLower(high);
+        var r3 = Vector128.WidenUpper(high);
+
+        var a = r0 + r2;
+        var b = r0 - r2;
+        var c = Mul2(r1) - Mul1(r3);
+        var d = Mul1(r1) + Mul2(r3);
+        Transpose(a + d, b + c, b - c, a - d, out var q0, out var q1, out var q2, out var q3);
+
+        // The rounding of the final >> 3 is folded into dc.
+        var dc = q0 + Vector128.Create(4);
+        a = dc + q2;
+        b = dc - q2;
+        c = Mul2(q1) - Mul1(q3);
+        d = Mul1(q1) + Mul2(q3);
+
+        // The prediction's rows load as one 32-bit lane each, so shifting gives its columns.
+        var prediction = Vector128.Create(
+            MemoryMarshal.Read<uint>(reference.Slice(refOff, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + Bps, 4)),
+            MemoryMarshal.Read<uint>(reference.Slice(refOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + 3 * Bps, 4))).AsInt32();
+        var byteMask = Vector128.Create(0xFF);
+        var rows = Clip8((prediction & byteMask) + ((a + d) >> 3))
+            | Clip8(((prediction >>> 8) & byteMask) + ((b + c) >> 3)) << 8
+            | Clip8(((prediction >>> 16) & byteMask) + ((b - c) >> 3)) << 16
+            | Clip8((prediction >>> 24) + ((a - d) >> 3)) << 24;
+
+        MemoryMarshal.Write(dst.Slice(dstOff, 4), rows.GetElement(0));
+        MemoryMarshal.Write(dst.Slice(dstOff + Bps, 4), rows.GetElement(1));
+        MemoryMarshal.Write(dst.Slice(dstOff + 2 * Bps, 4), rows.GetElement(2));
+        MemoryMarshal.Write(dst.Slice(dstOff + 3 * Bps, 4), rows.GetElement(3));
+    }
+
+    // The fixed point multipliers of the inverse DCT, as Vp8Dsp has them.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Mul1(Vector128<int> v) => ((v * 20091) >> 16) + v;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Mul2(Vector128<int> v) => (v * 35468) >> 16;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Clip8(Vector128<int> v) => Vector128.Min(Vector128.Max(v, Vector128<int>.Zero), Vector128.Create(255));
 
     // ---------------------------------------------------------------- intra predictions
 
