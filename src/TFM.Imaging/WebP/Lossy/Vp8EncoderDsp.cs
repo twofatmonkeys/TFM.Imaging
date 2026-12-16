@@ -1,6 +1,7 @@
 // Ported from libwebp 1.6.0 src/dsp/enc.c (the portable C versions) and src/dsp/quant.h.
 // Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -917,8 +918,27 @@ internal static class Vp8EncoderDsp
     /// <summary>
     /// True when the blocks have at most <paramref name="thresh"/> non-zero AC levels in all (IsFlat_C).
     /// </summary>
-    public static bool IsFlat(ReadOnlySpan<short> levels, int numBlocks, int thresh)
+    public static bool IsFlat(ReadOnlySpan<short> levels, int numBlocks, int thresh) =>
+        IsFlat(levels, numBlocks, thresh, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static bool IsFlat(ReadOnlySpan<short> levels, int numBlocks, int thresh, bool vectorised)
     {
+        if (vectorised)
+        {
+            // Count the non-zero levels of each block from two compares, the DC left out.
+            ref short first = ref MemoryMarshal.GetReference(levels[..(16 * numBlocks)]);
+            int count = 0;
+            for (int b = 0; b < numBlocks; b++)
+            {
+                uint zeros = Vector128.Equals(Vector128.LoadUnsafe(ref first, (nuint)(16 * b)), Vector128<short>.Zero).ExtractMostSignificantBits()
+                    | Vector128.Equals(Vector128.LoadUnsafe(ref first, (nuint)(16 * b + 8)), Vector128<short>.Zero).ExtractMostSignificantBits() << 8;
+                count += BitOperations.PopCount(~zeros & 0xFFFE);
+            }
+
+            return count <= thresh;
+        }
+
         int score = 0;
         for (int b = 0; b < numBlocks; b++)
         {

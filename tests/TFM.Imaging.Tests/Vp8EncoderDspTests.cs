@@ -295,6 +295,26 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>The vector flatness test must answer as the scalar one, around every threshold.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    [InlineData(16)]
+    public void IsFlat_VectorMatchesScalar(int numBlocks)
+    {
+        var random = new Random(110 + numBlocks);
+        var levels = new short[16 * numBlocks];
+        for (int round = 0; round < 6000; round++)
+        {
+            // From no levels to all of them; the DC, which does not count, set or not.
+            int density = round % 17;
+            for (int i = 0; i < levels.Length; i++)
+                levels[i] = random.Next(16) < density ? (short)random.Next(-2047, 2048) : (short)0;
+            for (int thresh = 0; thresh <= 16; thresh += round % 3 + 1)
+                Assert.Equal(Vp8EncoderDsp.IsFlat(levels, numBlocks, thresh, vectorised: false), Vp8EncoderDsp.IsFlat(levels, numBlocks, thresh, vectorised: true));
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {
