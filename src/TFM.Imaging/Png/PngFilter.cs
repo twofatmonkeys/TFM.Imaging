@@ -269,43 +269,175 @@ internal static class PngFilter
     /// Filters one row for encoding: each byte minus its predictor. <paramref name="previous"/> is
     /// the row above, or empty for the first row, which counts as all zero.
     /// </summary>
-    public static void Filter(byte filter, ReadOnlySpan<byte> row, ReadOnlySpan<byte> previous, Span<byte> output, int bpp)
+    public static void Filter(byte filter, ReadOnlySpan<byte> row, ReadOnlySpan<byte> previous, Span<byte> output, int bpp) =>
+        Filter(filter, row, previous, output, bpp, Vector128.IsHardwareAccelerated);
+
+    /// <summary>
+    /// As above, with the vector paths switched off when <paramref name="vectorised"/> is false,
+    /// for tests. Every predictor here comes from the source rows, not from bytes just written, so
+    /// the vector paths take sixteen bytes a step whatever the pixel size. The first row and the
+    /// first pixel of a row, whose neighbours are missing, and the tail are left to the scalar loops.
+    /// </summary>
+    internal static void Filter(byte filter, ReadOnlySpan<byte> row, ReadOnlySpan<byte> previous, Span<byte> output, int bpp, bool vectorised)
     {
         int length = row.Length;
         output = output[..length];
         bool first = previous.IsEmpty;
+        if (!first)
+            previous = previous[..length];
+
+        // Where the scalar loop takes over: the start, unless the vector steps below move it on.
+        int i = 0;
         switch (filter)
         {
             case None:
                 row.CopyTo(output);
                 break;
             case Sub:
-                row[..bpp].CopyTo(output);
-                for (int i = bpp; i < length; i++)
+                row[..Math.Min(bpp, length)].CopyTo(output);
+                i = Math.Min(bpp, length);
+                if (vectorised)
+                {
+                    ref byte source = ref MemoryMarshal.GetReference(row);
+                    ref byte target = ref MemoryMarshal.GetReference(output);
+                    for (; i <= length - Vector128<byte>.Count; i += Vector128<byte>.Count)
+                        (Vector128.LoadUnsafe(ref source, (nuint)i) - Vector128.LoadUnsafe(ref source, (nuint)(i - bpp))).StoreUnsafe(ref target, (nuint)i);
+                }
+
+                for (; i < length; i++)
                     output[i] = (byte)(row[i] - row[i - bpp]);
                 break;
             case Up:
-                for (int i = 0; i < length; i++)
-                    output[i] = (byte)(row[i] - (first ? 0 : previous[i]));
+                if (first)
+                {
+                    row.CopyTo(output);
+                    break;
+                }
+
+                if (vectorised)
+                {
+                    ref byte source = ref MemoryMarshal.GetReference(row);
+                    ref byte above = ref MemoryMarshal.GetReference(previous);
+                    ref byte target = ref MemoryMarshal.GetReference(output);
+                    for (; i <= length - Vector128<byte>.Count; i += Vector128<byte>.Count)
+                        (Vector128.LoadUnsafe(ref source, (nuint)i) - Vector128.LoadUnsafe(ref above, (nuint)i)).StoreUnsafe(ref target, (nuint)i);
+                }
+
+                for (; i < length; i++)
+                    output[i] = (byte)(row[i] - previous[i]);
                 break;
             case Average:
-                for (int i = 0; i < length; i++)
+                if (vectorised && !first && length >= bpp)
+                {
+                    for (; i < bpp; i++)
+                        output[i] = (byte)(row[i] - (previous[i] >> 1));
+
+                    ref byte source = ref MemoryMarshal.GetReference(row);
+                    ref byte above = ref MemoryMarshal.GetReference(previous);
+                    ref byte target = ref MemoryMarshal.GetReference(output);
+                    for (; i <= length - Vector128<byte>.Count; i += Vector128<byte>.Count)
+                    {
+                        var left = Vector128.LoadUnsafe(ref source, (nuint)(i - bpp));
+                        var up = Vector128.LoadUnsafe(ref above, (nuint)i);
+                        // The mean of two bytes rounded down, without a ninth bit.
+                        var mean = (left & up) + ((left ^ up) >> 1);
+                        (Vector128.LoadUnsafe(ref source, (nuint)i) - mean).StoreUnsafe(ref target, (nuint)i);
+                    }
+                }
+
+                for (; i < length; i++)
                 {
                     int left = i >= bpp ? row[i - bpp] : 0;
                     int up = first ? 0 : previous[i];
                     output[i] = (byte)(row[i] - ((left + up) >> 1));
                 }
+
                 break;
             default:
-                for (int i = 0; i < length; i++)
+                if (vectorised && !first && length >= bpp)
+                {
+                    // With nothing to the left the predictor is the byte above.
+                    for (; i < bpp; i++)
+                        output[i] = (byte)(row[i] - previous[i]);
+
+                    ref byte source = ref MemoryMarshal.GetReference(row);
+                    ref byte above = ref MemoryMarshal.GetReference(previous);
+                    ref byte target = ref MemoryMarshal.GetReference(output);
+                    for (; i <= length - Vector128<byte>.Count; i += Vector128<byte>.Count)
+                    {
+                        var left = Vector128.LoadUnsafe(ref source, (nuint)(i - bpp));
+                        var up = Vector128.LoadUnsafe(ref above, (nuint)i);
+                        var upLeft = Vector128.LoadUnsafe(ref above, (nuint)(i - bpp));
+                        var predictor = Vector128.Narrow(
+                            PaethPredictor(Vector128.WidenLower(left).AsInt16(), Vector128.WidenLower(up).AsInt16(), Vector128.WidenLower(upLeft).AsInt16()),
+                            PaethPredictor(Vector128.WidenUpper(left).AsInt16(), Vector128.WidenUpper(up).AsInt16(), Vector128.WidenUpper(upLeft).AsInt16())).AsByte();
+                        (Vector128.LoadUnsafe(ref source, (nuint)i) - predictor).StoreUnsafe(ref target, (nuint)i);
+                    }
+                }
+
+                for (; i < length; i++)
                 {
                     int left = i >= bpp ? row[i - bpp] : 0;
                     int up = first ? 0 : previous[i];
                     int upLeft = !first && i >= bpp ? previous[i - bpp] : 0;
                     output[i] = (byte)(row[i] - PaethPredictor(left, up, upLeft));
                 }
+
                 break;
         }
+    }
+
+    /// <summary>The Paeth predictor of eight bytes held in 16-bit lanes. Ties go to a, then b, as in the scalar form.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> PaethPredictor(Vector128<short> a, Vector128<short> b, Vector128<short> c)
+    {
+        var da = b - c;
+        var db = a - c;
+        var pa = Vector128.Abs(da);
+        var pb = Vector128.Abs(db);
+        var pc = Vector128.Abs(da + db);
+        var bOrC = Vector128.ConditionalSelect(Vector128.LessThan(pc, pb), c, b);
+        return Vector128.ConditionalSelect(Vector128.LessThan(pb, pa) | Vector128.LessThan(pc, pa), bOrC, a);
+    }
+
+    /// <summary>
+    /// The sum of the bytes of a filtered row taken as signed values without their signs: what
+    /// libpng's heuristic compares between filters.
+    /// </summary>
+    public static long SumOfMagnitudes(ReadOnlySpan<byte> filtered) => SumOfMagnitudes(filtered, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static long SumOfMagnitudes(ReadOnlySpan<byte> filtered, bool vectorised)
+    {
+        long sum = 0;
+        int i = 0;
+        if (vectorised)
+        {
+            ref byte source = ref MemoryMarshal.GetReference(filtered);
+            int last = filtered.Length - Vector128<byte>.Count;
+            while (i <= last)
+            {
+                // Each 16-bit lane takes two magnitudes of at most 128 a step, so 255 steps fit.
+                var lanes = Vector128<ushort>.Zero;
+                int stop = (int)Math.Min((long)i + 255 * Vector128<byte>.Count, (long)last + 1);
+                for (; i < stop; i += Vector128<byte>.Count)
+                {
+                    // The magnitude of -128 wraps to -128, which as a byte is the 128 wanted.
+                    var magnitudes = Vector128.Abs(Vector128.LoadUnsafe(ref source, (nuint)i).AsSByte()).AsUInt16();
+                    lanes += (magnitudes & Vector128.Create((ushort)0xFF)) + (magnitudes >> 8);
+                }
+
+                sum += Vector128.Sum(Vector128.WidenLower(lanes) + Vector128.WidenUpper(lanes));
+            }
+        }
+
+        for (; i < filtered.Length; i++)
+        {
+            int b = filtered[i];
+            sum += b < 128 ? b : 256 - b;
+        }
+
+        return sum;
     }
 
     /// <summary>

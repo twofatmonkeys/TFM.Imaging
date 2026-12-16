@@ -62,6 +62,86 @@ public class PngFilterTests
         }
     }
 
+    /// <summary>
+    /// The encoder's filters: the vector and scalar paths must give the same bytes, and the bytes
+    /// must be the ones the specification's unfilter turns back into the row.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(FiltersAndPixelSizes))]
+    public void Filter_VectorAndScalarPaths_MatchAndUnfilterToTheRow(byte filter, int bpp)
+    {
+        var random = new Random(filter * 37 + bpp);
+        for (int pixels = 1; pixels <= 70; pixels++)
+        {
+            int length = pixels * bpp;
+            foreach (bool firstRow in (bool[])[false, true])
+            {
+                var row = new byte[length];
+                var previous = firstRow ? [] : new byte[length];
+                random.NextBytes(row);
+                random.NextBytes(previous);
+
+                // Smooth rows put the Paeth predictor on its ties; extremes reach both ends of a byte.
+                if (pixels % 3 == 1)
+                {
+                    for (int i = 0; i < length; i++)
+                    {
+                        row[i] = (byte)(100 + row[i] % 4);
+                        if (!firstRow)
+                            previous[i] = (byte)(100 + previous[i] % 4);
+                    }
+                }
+                else if (pixels % 3 == 2)
+                {
+                    for (int i = 0; i < length; i++)
+                    {
+                        row[i] = (byte)(row[i] < 128 ? 0 : 255);
+                        if (!firstRow)
+                            previous[i] = (byte)(previous[i] < 128 ? 0 : 255);
+                    }
+                }
+
+                // Guard bytes after the row show a store that runs past it.
+                var scalar = new byte[length + 16];
+                scalar.AsSpan(length).Fill(0xA5);
+                PngFilter.Filter(filter, row, previous, scalar.AsSpan(0, length), bpp, vectorised: false);
+
+                var vector = new byte[length + 16];
+                vector.AsSpan(length).Fill(0xA5);
+                PngFilter.Filter(filter, row, previous, vector.AsSpan(0, length), bpp, vectorised: true);
+                Assert.Equal(scalar, vector);
+
+                Assert.Equal(row, Reference(filter, scalar[..length], previous, bpp));
+                Assert.Equal(PngFilter.SumOfMagnitudes(scalar.AsSpan(0, length), vectorised: false), PngFilter.SumOfMagnitudes(vector.AsSpan(0, length), vectorised: true));
+            }
+        }
+    }
+
+    [Fact]
+    public void SumOfMagnitudes_VectorMatchesScalar_AndCountsBytesAsSigned()
+    {
+        var random = new Random(5);
+        for (int length = 0; length <= 100; length++)
+        {
+            var bytes = new byte[length];
+            random.NextBytes(bytes);
+            long expected = 0;
+            foreach (byte b in bytes)
+                expected += Math.Abs((int)(sbyte)b);
+            Assert.Equal(expected, PngFilter.SumOfMagnitudes(bytes, vectorised: false));
+            Assert.Equal(expected, PngFilter.SumOfMagnitudes(bytes, vectorised: true));
+        }
+
+        // Long enough for the vector path to empty its 16-bit lanes several times, at the largest magnitude.
+        foreach (int length in (int[])[4079, 4080, 4081, 4096, 20_000, 70_003])
+        {
+            var bytes = new byte[length];
+            bytes.AsSpan().Fill(0x80);
+            Assert.Equal(128L * length, PngFilter.SumOfMagnitudes(bytes, vectorised: false));
+            Assert.Equal(128L * length, PngFilter.SumOfMagnitudes(bytes, vectorised: true));
+        }
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

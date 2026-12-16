@@ -66,9 +66,7 @@ internal static class PngEncoder
             candidate[0] = filter;
             PngFilter.Filter(filter, row, previous, candidate[1..], bpp);
 
-            long sum = 0;
-            foreach (byte b in candidate[1..])
-                sum += b < 128 ? b : 256 - b;
+            long sum = PngFilter.SumOfMagnitudes(candidate[1..]);
             if (sum < bestSum)
             {
                 bestSum = sum;
