@@ -535,12 +535,18 @@ internal sealed class JpegDecoder
 
         if (_eobRun > 0)
         {
-            // The rest of the band is in an end-of-band run: only correction bits remain.
-            for (; k <= se; k++)
+            // The rest of the band is in an end-of-band run: only correction bits remain, one
+            // for each coefficient already non-zero. A block with no AC coefficient at all, as
+            // flat areas give, has none to read, and one search of it is far cheaper than
+            // stepping through the band to find that out.
+            if (block[1..].ContainsAnyExcept((short)0))
             {
-                int at = natural[k];
-                if (block[at] != 0 && bits.Bit() && (block[at] & p1) == 0)
-                    block[at] = (short)(block[at] >= 0 ? block[at] + p1 : block[at] + m1);
+                for (; k <= se; k++)
+                {
+                    int at = natural[k];
+                    if (block[at] != 0 && bits.Bit() && (block[at] & p1) == 0)
+                        block[at] = (short)(block[at] >= 0 ? block[at] + p1 : block[at] + m1);
+                }
             }
 
             _eobRun--;
