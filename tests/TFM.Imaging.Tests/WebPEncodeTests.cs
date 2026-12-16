@@ -309,7 +309,8 @@ public class WebPEncodeTests
 
         var file = ImageEncoder.EncodeWebP(image, new WebPEncodeOptions { Quality = 75 });
 
-        var frame = TFM.Imaging.WebP.Lossy.Vp8Encoder.Encode(image.Pixels.Span, image.Width, image.Height, 75);
+        using var pooled = TFM.Imaging.WebP.Lossy.Vp8Encoder.Encode(image.Pixels.Span, image.Width, image.Height, 75);
+        var frame = pooled.Span.ToArray();
         Assert.Equal("VP8 ", System.Text.Encoding.ASCII.GetString(file, 12, 4));
         Assert.Equal(frame.Length, BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(16)));
         Assert.True(file.AsSpan(20, frame.Length).SequenceEqual(frame));

@@ -103,6 +103,240 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>
+    /// The vector quantiser must give the scalar one's levels (zigzag order), dequantised values
+    /// and "has levels" answer for every matrix and coefficient, the short range's ends included.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Quantiser_VectorMatchesScalar(int type)
+    {
+        var random = new Random(60 + type);
+        var ac = Vp8Tables.AcTable;
+        var dc = Vp8Tables.DcTable;
+        for (int qi = 0; qi < 128; qi++)
+        {
+            var m = new Vp8Matrix();
+            m.Q[0] = dc[qi];
+            m.Q[1] = ac[qi];
+            Vp8Encoder.ExpandMatrix(m, type);
+
+            for (int round = 0; round < 60; round++)
+            {
+                var block = new short[16];
+                for (int i = 0; i < 16; i++)
+                {
+                    block[i] = (round % 4) switch
+                    {
+                        0 => (short)random.Next(-40, 41),
+                        1 => (short)random.Next(-2048, 2048),
+                        2 => (short)random.Next(short.MinValue, short.MaxValue + 1),
+                        _ => random.Next(2) == 0 ? short.MinValue : short.MaxValue
+                    };
+                }
+
+                // Guard values after each block show a store that runs past it.
+                var expectedInput = new short[24];
+                var actualInput = new short[24];
+                var expectedLevels = new short[24];
+                var actualLevels = new short[24];
+                foreach (var buffer in (short[][])[expectedInput, actualInput, expectedLevels, actualLevels])
+                    buffer.AsSpan(16).Fill(0x5A5A);
+                block.CopyTo(expectedInput, 0);
+                block.CopyTo(actualInput, 0);
+
+                bool expected = Vp8EncoderDsp.QuantizeBlock(expectedInput.AsSpan(0, 16), expectedLevels.AsSpan(0, 16), m, vectorised: false);
+                bool actual = Vp8EncoderDsp.QuantizeBlock(actualInput.AsSpan(0, 16), actualLevels.AsSpan(0, 16), m, vectorised: true);
+
+                Assert.Equal(expected, actual);
+                Assert.True(expectedLevels.AsSpan().SequenceEqual(actualLevels), $"levels, quantiser index {qi}, round {round}");
+                Assert.True(expectedInput.AsSpan().SequenceEqual(actualInput), $"dequantised values, quantiser index {qi}, round {round}");
+            }
+        }
+    }
+
+    /// <summary>The vector texture distortion must give the scalar one's value for any two blocks.</summary>
+    [Fact]
+    public void TextureDistortion_VectorMatchesScalar()
+    {
+        var random = new Random(70);
+        var a = new byte[4 * Bps + 8];
+        var b = new byte[4 * Bps + 8];
+        for (int round = 0; round < 20000; round++)
+        {
+            random.NextBytes(a);
+            random.NextBytes(b);
+            switch (round % 4)
+            {
+                case 1:
+                    // A reconstruction close to its source, as the encoder compares.
+                    for (int i = 0; i < a.Length; i++)
+                        b[i] = (byte)Math.Clamp(a[i] + random.Next(-6, 7), 0, 255);
+                    break;
+                case 2:
+                    // The largest coefficients: all 0 against all 255, and checkerboards.
+                    for (int i = 0; i < a.Length; i++)
+                    {
+                        a[i] = (byte)((i & 1) == 0 ? 255 : 0);
+                        b[i] = (byte)(round % 8 == 2 ? 255 : 0);
+                    }
+
+                    break;
+            }
+
+            int aOff = round % 5, bOff = round % 3;
+            int expected = Vp8EncoderDsp.TDisto4x4(a, aOff, b, bOff, Vp8EncoderDsp.WeightY, vectorised: false);
+            int actual = Vp8EncoderDsp.TDisto4x4(a, aOff, b, bOff, Vp8EncoderDsp.WeightY, vectorised: true);
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    /// <summary>The vector forward transform must give the scalar one's coefficients for any source and prediction.</summary>
+    [Fact]
+    public void ForwardDct_VectorMatchesScalar()
+    {
+        var random = new Random(80);
+        var src = new byte[4 * Bps + 8];
+        var reference = new byte[4 * Bps + 8];
+        for (int round = 0; round < 20000; round++)
+        {
+            random.NextBytes(src);
+            random.NextBytes(reference);
+            switch (round % 4)
+            {
+                case 1:
+                    for (int i = 0; i < src.Length; i++)
+                        reference[i] = (byte)Math.Clamp(src[i] + random.Next(-6, 7), 0, 255);
+                    break;
+                case 2:
+                    // The largest differences, of either sign and alternating.
+                    for (int i = 0; i < src.Length; i++)
+                    {
+                        src[i] = (byte)(((i >> (round % 3)) & 1) == 0 ? 255 : 0);
+                        reference[i] = (byte)(round % 8 == 2 ? 255 - src[i] : 0);
+                    }
+
+                    break;
+            }
+
+            // Guard values after each block show a store that runs past it.
+            int srcOff = round % 5, refOff = round % 3;
+            var expected = new short[24];
+            var actual = new short[24];
+            expected.AsSpan(16).Fill(0x5A5A);
+            actual.AsSpan(16).Fill(0x5A5A);
+            Vp8EncoderDsp.FTransform(src, srcOff, reference, refOff, expected.AsSpan(0, 16), vectorised: false);
+            Vp8EncoderDsp.FTransform(src, srcOff, reference, refOff, actual.AsSpan(0, 16), vectorised: true);
+            Assert.True(expected.AsSpan().SequenceEqual(actual), $"round {round}");
+        }
+    }
+
+    /// <summary>
+    /// The vector inverse transform must reconstruct what the scalar one (the decoder's) does,
+    /// for one block and for two side by side, clipping included.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InverseDct_VectorMatchesScalar(bool two)
+    {
+        var random = new Random(two ? 91 : 90);
+        var reference = new byte[4 * Bps + 16];
+        var coeffs = new short[32];
+        for (int round = 0; round < 20000; round++)
+        {
+            random.NextBytes(reference);
+            int spread = (round % 4) switch { 0 => 30, 1 => 600, 2 => 4000, _ => 32767 };
+            for (int i = 0; i < coeffs.Length; i++)
+                coeffs[i] = (short)(round % 5 == 4 && i % 16 > 2 ? 0 : random.Next(-spread, spread + 1));
+            if (round % 7 == 0)
+                reference.AsSpan().Fill((byte)(round % 2 == 0 ? 0 : 255));
+
+            // Filled so that a store outside the block shows.
+            int refOff = round % 5, dstOff = round % 3;
+            var expected = new byte[4 * Bps + 16];
+            var actual = new byte[4 * Bps + 16];
+            expected.AsSpan().Fill(0xA5);
+            actual.AsSpan().Fill(0xA5);
+            Vp8EncoderDsp.ITransform(reference, refOff, coeffs, expected, dstOff, two, vectorised: false);
+            Vp8EncoderDsp.ITransform(reference, refOff, coeffs, actual, dstOff, two, vectorised: true);
+            Assert.True(expected.AsSpan().SequenceEqual(actual), $"round {round}");
+        }
+    }
+
+    /// <summary>The vector sum of squared differences must be the scalar one for each block size the encoder uses.</summary>
+    [Theory]
+    [InlineData(4, 4)]
+    [InlineData(16, 16)]
+    [InlineData(16, 8)]
+    public void SumOfSquaredDifferences_VectorMatchesScalar(int w, int h)
+    {
+        var random = new Random(100 + w + h);
+        var a = new byte[16 * Bps + 8];
+        var b = new byte[16 * Bps + 8];
+        for (int round = 0; round < 4000; round++)
+        {
+            random.NextBytes(a);
+            random.NextBytes(b);
+            if (round % 3 == 1)
+            {
+                // The largest sum: every difference 255.
+                a.AsSpan().Fill(round % 2 == 0 ? (byte)0 : (byte)255);
+                b.AsSpan().Fill(round % 2 == 0 ? (byte)255 : (byte)0);
+            }
+
+            int aOff = round % 5, bOff = round % 3;
+            int expected = Vp8EncoderDsp.Sse(a, aOff, b, bOff, w, h, vectorised: false);
+            Assert.Equal(expected, Vp8EncoderDsp.Sse(a, aOff, b, bOff, w, h, vectorised: true));
+            if (round % 3 == 1)
+                Assert.Equal(w * h * 255 * 255, expected);
+        }
+    }
+
+    /// <summary>The vector flatness test must answer as the scalar one, around every threshold.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    [InlineData(16)]
+    public void IsFlat_VectorMatchesScalar(int numBlocks)
+    {
+        var random = new Random(110 + numBlocks);
+        var levels = new short[16 * numBlocks];
+        for (int round = 0; round < 6000; round++)
+        {
+            // From no levels to all of them; the DC, which does not count, set or not.
+            int density = round % 17;
+            for (int i = 0; i < levels.Length; i++)
+                levels[i] = random.Next(16) < density ? (short)random.Next(-2047, 2048) : (short)0;
+            for (int thresh = 0; thresh <= 16; thresh += round % 3 + 1)
+                Assert.Equal(Vp8EncoderDsp.IsFlat(levels, numBlocks, thresh, vectorised: false), Vp8EncoderDsp.IsFlat(levels, numBlocks, thresh, vectorised: true));
+        }
+    }
+
+    /// <summary>The vector search for a block's last level must answer as the scalar one, an empty block included.</summary>
+    [Fact]
+    public void LastNonZero_VectorMatchesScalar()
+    {
+        var random = new Random(120);
+        var levels = new short[16];
+        Assert.Equal(-1, Vp8EncoderProba.LastNonZero(levels, vectorised: true));
+        for (int last = 0; last < 16; last++)
+        {
+            for (int round = 0; round < 200; round++)
+            {
+                Array.Clear(levels);
+                for (int i = 0; i < last; i++)
+                    levels[i] = random.Next(3) == 0 ? (short)random.Next(-2047, 2048) : (short)0;
+                levels[last] = round % 2 == 0 ? (short)1 : (short)-2047;
+
+                Assert.Equal(last, Vp8EncoderProba.LastNonZero(levels, vectorised: false));
+                Assert.Equal(last, Vp8EncoderProba.LastNonZero(levels, vectorised: true));
+            }
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {

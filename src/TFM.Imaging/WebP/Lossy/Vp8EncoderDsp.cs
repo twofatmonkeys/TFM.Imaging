@@ -1,7 +1,10 @@
 // Ported from libwebp 1.6.0 src/dsp/enc.c (the portable C versions) and src/dsp/quant.h.
 // Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
+using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossy;
 
@@ -59,8 +62,18 @@ internal static class Vp8EncoderDsp
     // ---------------------------------------------------------------- transforms
 
     /// <summary>Forward DCT of the 4x4 difference src - ref (FTransform_C).</summary>
-    public static void FTransform(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output)
+    public static void FTransform(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output) =>
+        FTransform(src, srcOff, reference, refOff, output, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void FTransform(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output, bool vectorised)
     {
+        if (vectorised)
+        {
+            FTransformVector(src, srcOff, reference, refOff, output);
+            return;
+        }
+
         Span<int> tmp = stackalloc int[16];
         for (int i = 0; i < 4; i++, srcOff += Bps, refOff += Bps)
         {
@@ -89,6 +102,73 @@ internal static class Vp8EncoderDsp
             output[8 + i] = (short)((a0 - a1 + 7) >> 4);
             output[12 + i] = (short)((a3 * 2217 - a2 * 5352 + 51000) >> 16);
         }
+    }
+
+    /// <summary>
+    /// <see cref="FTransform(ReadOnlySpan{byte}, int, ReadOnlySpan{byte}, int, Span{short}, bool)"/>
+    /// with the four rows in the lanes of a vector. A row's four bytes load as one 32-bit lane, so
+    /// shifting the lanes gives each column across the rows and the row pass is plain lane
+    /// arithmetic; the results are then turned so that the column pass is too.
+    /// </summary>
+    private static void FTransformVector(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output)
+    {
+        var s = Vector128.Create(
+            MemoryMarshal.Read<uint>(src.Slice(srcOff, 4)), MemoryMarshal.Read<uint>(src.Slice(srcOff + Bps, 4)),
+            MemoryMarshal.Read<uint>(src.Slice(srcOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(src.Slice(srcOff + 3 * Bps, 4)));
+        var r = Vector128.Create(
+            MemoryMarshal.Read<uint>(reference.Slice(refOff, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + Bps, 4)),
+            MemoryMarshal.Read<uint>(reference.Slice(refOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + 3 * Bps, 4)));
+        var low = Vector128.Create(0xFFu);
+        var d0 = ((s & low) - (r & low)).AsInt32();
+        var d1 = (((s >> 8) & low) - ((r >> 8) & low)).AsInt32();
+        var d2 = (((s >> 16) & low) - ((r >> 16) & low)).AsInt32();
+        var d3 = ((s >> 24) - (r >> 24)).AsInt32();
+
+        var a0 = d0 + d3;
+        var a1 = d1 + d2;
+        var a2 = d1 - d2;
+        var a3 = d0 - d3;
+        var t0 = (a0 + a1) << 3;
+        var t1 = (a2 * 2217 + a3 * 5352 + Vector128.Create(1812)) >> 9;
+        var t2 = (a0 - a1) << 3;
+        var t3 = (a3 * 2217 - a2 * 5352 + Vector128.Create(937)) >> 9;
+
+        // Turn the four vectors (one per result, a lane per row) into one per row.
+        Transpose(t0, t1, t2, t3, out var p0, out var p1, out var p2, out var p3);
+
+        a0 = p0 + p3;
+        a1 = p1 + p2;
+        a2 = p1 - p2;
+        a3 = p0 - p3;
+        var o0 = (a0 + a1 + Vector128.Create(7)) >> 4;
+
+        // One more where a3 is not zero: one, less one where it is.
+        var o1 = ((a2 * 2217 + a3 * 5352 + Vector128.Create(12000)) >> 16) + Vector128<int>.One + Vector128.Equals(a3, Vector128<int>.Zero);
+        var o2 = (a0 - a1 + Vector128.Create(7)) >> 4;
+        var o3 = (a3 * 2217 - a2 * 5352 + Vector128.Create(51000)) >> 16;
+
+        ref short target = ref MemoryMarshal.GetReference(output[..16]);
+        Vector128.Narrow(o0, o1).StoreUnsafe(ref target);
+        Vector128.Narrow(o2, o3).StoreUnsafe(ref target, 8);
+    }
+
+    /// <summary>
+    /// Turns four vectors of four into the four vectors of their first, second, third and fourth
+    /// lanes, with 64-bit masks and shifts: the vector API has no two-source shuffle.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Transpose(Vector128<int> v0, Vector128<int> v1, Vector128<int> v2, Vector128<int> v3,
+        out Vector128<int> t0, out Vector128<int> t1, out Vector128<int> t2, out Vector128<int> t3)
+    {
+        var even = Vector128.Create(0x00000000FFFFFFFFul);
+        var low01 = (v0.AsUInt64() & even) | (v1.AsUInt64() << 32);
+        var high01 = (v0.AsUInt64() >> 32) | (v1.AsUInt64() & ~even);
+        var low23 = (v2.AsUInt64() & even) | (v3.AsUInt64() << 32);
+        var high23 = (v2.AsUInt64() >> 32) | (v3.AsUInt64() & ~even);
+        t0 = Vector128.Create(low01.ToScalar(), low23.ToScalar()).AsInt32();
+        t1 = Vector128.Create(high01.ToScalar(), high23.ToScalar()).AsInt32();
+        t2 = Vector128.Create(low01.GetElement(1), low23.GetElement(1)).AsInt32();
+        t3 = Vector128.Create(high01.GetElement(1), high23.GetElement(1)).AsInt32();
     }
 
     /// <summary>Two horizontally adjacent blocks, into output[0..15] and output[16..31].</summary>
@@ -140,13 +220,80 @@ internal static class Vp8EncoderDsp
     /// The prediction is copied first and the decoder's in place transform applied, which is the
     /// same arithmetic.
     /// </summary>
-    public static void ITransform(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff, bool two)
+    public static void ITransform(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff, bool two) =>
+        ITransform(reference, refOff, input, dst, dstOff, two, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void ITransform(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff, bool two, bool vectorised)
     {
+        if (vectorised)
+        {
+            ITransformVector(reference, refOff, input, dst, dstOff);
+            if (two)
+                ITransformVector(reference, refOff + 4, input[16..], dst, dstOff + 4);
+            return;
+        }
+
         int width = two ? 8 : 4;
         for (int y = 0; y < 4; y++)
             reference.Slice(refOff + y * Bps, width).CopyTo(dst[(dstOff + y * Bps)..]);
         Vp8Dsp.Transform(input, dst, dstOff, two);
     }
+
+    /// <summary>
+    /// The decoder's inverse DCT (<see cref="Vp8Dsp.TransformOne"/>) of one block added to its
+    /// prediction, with a vector per coefficient row: the column pass is lane arithmetic, the
+    /// results are turned for the row pass, and each output column comes out as a lane per row,
+    /// which packs straight into the four bytes of each row.
+    /// </summary>
+    private static void ITransformVector(ReadOnlySpan<byte> reference, int refOff, ReadOnlySpan<short> input, Span<byte> dst, int dstOff)
+    {
+        ref short coefficients = ref MemoryMarshal.GetReference(input[..16]);
+        var low = Vector128.LoadUnsafe(ref coefficients);
+        var high = Vector128.LoadUnsafe(ref coefficients, 8);
+        var r0 = Vector128.WidenLower(low);
+        var r1 = Vector128.WidenUpper(low);
+        var r2 = Vector128.WidenLower(high);
+        var r3 = Vector128.WidenUpper(high);
+
+        var a = r0 + r2;
+        var b = r0 - r2;
+        var c = Mul2(r1) - Mul1(r3);
+        var d = Mul1(r1) + Mul2(r3);
+        Transpose(a + d, b + c, b - c, a - d, out var q0, out var q1, out var q2, out var q3);
+
+        // The rounding of the final >> 3 is folded into dc.
+        var dc = q0 + Vector128.Create(4);
+        a = dc + q2;
+        b = dc - q2;
+        c = Mul2(q1) - Mul1(q3);
+        d = Mul1(q1) + Mul2(q3);
+
+        // The prediction's rows load as one 32-bit lane each, so shifting gives its columns.
+        var prediction = Vector128.Create(
+            MemoryMarshal.Read<uint>(reference.Slice(refOff, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + Bps, 4)),
+            MemoryMarshal.Read<uint>(reference.Slice(refOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + 3 * Bps, 4))).AsInt32();
+        var byteMask = Vector128.Create(0xFF);
+        var rows = Clip8((prediction & byteMask) + ((a + d) >> 3))
+            | Clip8(((prediction >>> 8) & byteMask) + ((b + c) >> 3)) << 8
+            | Clip8(((prediction >>> 16) & byteMask) + ((b - c) >> 3)) << 16
+            | Clip8((prediction >>> 24) + ((a - d) >> 3)) << 24;
+
+        MemoryMarshal.Write(dst.Slice(dstOff, 4), rows.GetElement(0));
+        MemoryMarshal.Write(dst.Slice(dstOff + Bps, 4), rows.GetElement(1));
+        MemoryMarshal.Write(dst.Slice(dstOff + 2 * Bps, 4), rows.GetElement(2));
+        MemoryMarshal.Write(dst.Slice(dstOff + 3 * Bps, 4), rows.GetElement(3));
+    }
+
+    // The fixed point multipliers of the inverse DCT, as Vp8Dsp has them.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Mul1(Vector128<int> v) => ((v * 20091) >> 16) + v;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Mul2(Vector128<int> v) => (v * 35468) >> 16;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> Clip8(Vector128<int> v) => Vector128.Min(Vector128.Max(v, Vector128<int>.Zero), Vector128.Create(255));
 
     // ---------------------------------------------------------------- intra predictions
 
@@ -439,8 +586,32 @@ internal static class Vp8EncoderDsp
     // ---------------------------------------------------------------- metrics
 
     /// <summary>Sum of squared differences of a w x h block (GetSSE).</summary>
-    public static int Sse(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, int w, int h)
+    public static int Sse(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, int w, int h) =>
+        Sse(a, aOff, b, bOff, w, h, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector paths (blocks 4 by 4 and rows of 16) switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static int Sse(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, int w, int h, bool vectorised)
     {
+        if (vectorised && w == 16)
+        {
+            var sum = Vector128<uint>.Zero;
+            for (int y = 0; y < h; y++, aOff += Bps, bOff += Bps)
+                sum += SquaredDifferences(Vector128.Create<byte>(a.Slice(aOff, 16)), Vector128.Create<byte>(b.Slice(bOff, 16)));
+            return (int)Vector128.Sum(sum);
+        }
+
+        if (vectorised && w == 4 && h == 4)
+        {
+            // The four rows of each block in one vector.
+            var blockA = Vector128.Create(
+                MemoryMarshal.Read<uint>(a.Slice(aOff, 4)), MemoryMarshal.Read<uint>(a.Slice(aOff + Bps, 4)),
+                MemoryMarshal.Read<uint>(a.Slice(aOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(a.Slice(aOff + 3 * Bps, 4))).AsByte();
+            var blockB = Vector128.Create(
+                MemoryMarshal.Read<uint>(b.Slice(bOff, 4)), MemoryMarshal.Read<uint>(b.Slice(bOff + Bps, 4)),
+                MemoryMarshal.Read<uint>(b.Slice(bOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(b.Slice(bOff + 3 * Bps, 4))).AsByte();
+            return (int)Vector128.Sum(SquaredDifferences(blockA, blockB));
+        }
+
         int count = 0;
         for (int y = 0; y < h; y++, aOff += Bps, bOff += Bps)
         {
@@ -452,6 +623,19 @@ internal static class Vp8EncoderDsp
         }
 
         return count;
+    }
+
+    /// <summary>The squares of the sixteen byte differences, summed four to a 32-bit lane.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<uint> SquaredDifferences(Vector128<byte> a, Vector128<byte> b)
+    {
+        // A difference's magnitude fits a byte and its square 16 bits.
+        var difference = Vector128.Max(a, b) - Vector128.Min(a, b);
+        var low = Vector128.WidenLower(difference);
+        var high = Vector128.WidenUpper(difference);
+        low *= low;
+        high *= high;
+        return Vector128.WidenLower(low) + Vector128.WidenUpper(low) + Vector128.WidenLower(high) + Vector128.WidenUpper(high);
     }
 
     /// <summary>Luma weights of the texture distortion (kWeightY).</summary>
@@ -494,11 +678,77 @@ internal static class Vp8EncoderDsp
     }
 
     /// <summary>Texture distortion of a 4x4 block (Disto4x4_C).</summary>
-    public static int TDisto4x4(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w)
+    public static int TDisto4x4(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w) =>
+        TDisto4x4(a, aOff, b, bOff, w, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static int TDisto4x4(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w, bool vectorised)
     {
+        if (vectorised)
+            return TDisto4x4Vector(a, aOff, b, bOff, w);
+
         int sum1 = TTransform(a, aOff, w);
         int sum2 = TTransform(b, bOff, w);
         return Math.Abs(sum2 - sum1) >> 5;
+    }
+
+    /// <summary>
+    /// <see cref="TDisto4x4(ReadOnlySpan{byte}, int, ReadOnlySpan{byte}, int, ReadOnlySpan{ushort}, bool)"/>
+    /// with both blocks in one set of 16-bit lanes, the first block's row in the low four and the
+    /// second's in the high four. The Hadamard transform is exact in integers, so it is taken
+    /// down the columns first, where the rows are whole vectors, then along each row; and the
+    /// difference of the two weighted sums is the weighted sum of the differences.
+    /// </summary>
+    private static int TDisto4x4Vector(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w)
+    {
+        var row0 = TwoRows(a, aOff, b, bOff);
+        var row1 = TwoRows(a, aOff + Bps, b, bOff + Bps);
+        var row2 = TwoRows(a, aOff + 2 * Bps, b, bOff + 2 * Bps);
+        var row3 = TwoRows(a, aOff + 3 * Bps, b, bOff + 3 * Bps);
+
+        var a0 = row0 + row2;
+        var a1 = row1 + row3;
+        var a2 = row1 - row3;
+        var a3 = row0 - row2;
+
+        w = w[..16];
+        var sum = WeightedDifference(a0 + a1, w)
+            + WeightedDifference(a3 + a2, w[4..])
+            + WeightedDifference(a3 - a2, w[8..])
+            + WeightedDifference(a0 - a1, w[12..]);
+        return Math.Abs(Vector128.Sum(sum)) >> 5;
+    }
+
+    /// <summary>Four pixels of each of two blocks, widened: the first block's in the low lanes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> TwoRows(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff)
+    {
+        ulong both = MemoryMarshal.Read<uint>(a.Slice(aOff, 4)) | (ulong)MemoryMarshal.Read<uint>(b.Slice(bOff, 4)) << 32;
+        return Vector128.WidenLower(Vector128.CreateScalarUnsafe(both).AsByte()).AsInt16();
+    }
+
+    /// <summary>
+    /// The row transform of one row of column sums of both blocks, then the weighted difference
+    /// of the absolute coefficients, second block less first. <paramref name="weights"/> starts
+    /// at the row's four weights.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> WeightedDifference(Vector128<short> row, ReadOnlySpan<ushort> weights)
+    {
+        // x0 + x2, x1 + x3, x0 - x2, x1 - x3 in each half: the row with its halves' pairs
+        // swapped, plus or minus the row.
+        var swapped = Vector128.Shuffle(row.AsByte(), Vector128.Create((byte)4, 5, 6, 7, 0, 1, 2, 3, 12, 13, 14, 15, 8, 9, 10, 11)).AsInt16();
+        var negateUpperPair = Vector128.Create((short)0, 0, -1, -1, 0, 0, -1, -1);
+        var pairs = swapped + ((row ^ negateUpperPair) - negateUpperPair);
+
+        // Then the sums and differences of neighbours: coefficients 0, 3, 1 and 2 of the row.
+        swapped = Vector128.Shuffle(pairs.AsByte(), Vector128.Create((byte)2, 3, 0, 1, 6, 7, 4, 5, 10, 11, 8, 9, 14, 15, 12, 13)).AsInt16();
+        var negateOdd = Vector128.Create((short)0, -1, 0, -1, 0, -1, 0, -1);
+        var coefficients = Vector128.Abs(swapped + ((pairs ^ negateOdd) - negateOdd));
+
+        var weight = Vector128.WidenLower(Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(MemoryMarshal.AsBytes(weights[..4]))).AsUInt16()).AsInt32();
+        weight = Vector128.Shuffle(weight, Vector128.Create(0, 3, 1, 2));
+        return (Vector128.WidenUpper(coefficients) - Vector128.WidenLower(coefficients)) * weight;
     }
 
     /// <summary>Texture distortion of a 16x16 block (Disto16x16_C).</summary>
@@ -531,8 +781,9 @@ internal static class Vp8EncoderDsp
             FTransform(reference, refOff + scan[j], pred, predOff + scan[j], output);
             for (int k = 0; k < 16; k++)
             {
-                int v = Math.Abs(output[k]) >> 3;
-                distribution[v > MaxCoeffThresh ? MaxCoeffThresh : v]++;
+                int coefficient = output[k];
+                int v = ((coefficient ^ (coefficient >> 31)) - (coefficient >> 31)) >> 3;
+                distribution[Math.Min(v, MaxCoeffThresh)]++;
             }
         }
 
@@ -564,8 +815,15 @@ internal static class Vp8EncoderDsp
     /// <paramref name="input"/> with the dequantised values. Returns true when any level is non-zero
     /// (QuantizeBlock_C).
     /// </summary>
-    public static bool QuantizeBlock(Span<short> input, Span<short> output, Vp8Matrix m)
+    public static bool QuantizeBlock(Span<short> input, Span<short> output, Vp8Matrix m) =>
+        QuantizeBlock(input, output, m, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static bool QuantizeBlock(Span<short> input, Span<short> output, Vp8Matrix m, bool vectorised)
     {
+        if (vectorised)
+            return QuantizeBlockVector(input, output, m);
+
         var zigzag = Vp8Tables.Zigzag;
         int last = -1;
         for (int n = 0; n < 16; n++)
@@ -596,6 +854,63 @@ internal static class Vp8EncoderDsp
         return last >= 0;
     }
 
+    /// <summary>
+    /// <see cref="QuantizeBlock(Span{short}, Span{short}, Vp8Matrix, bool)"/> with four
+    /// coefficients to a vector of 32-bit lanes, where the scalar form's products fit as they do
+    /// there. Whether a coefficient passes its threshold is a mask, not a branch.
+    /// </summary>
+    private static bool QuantizeBlockVector(Span<short> input, Span<short> output, Vp8Matrix m)
+    {
+        // The slices check the lengths once; the loads and stores below go unchecked.
+        ref short coefficients = ref MemoryMarshal.GetReference(input[..16]);
+        ref short levels = ref MemoryMarshal.GetReference(output[..16]);
+        ref ushort q = ref m.Q[0];
+        ref ushort iq = ref m.IQ[0];
+        ref ushort sharpen = ref m.Sharpen[0];
+        ref uint bias = ref m.Bias[0];
+        ref uint zthresh = ref m.ZThresh[0];
+
+        Quantize4(Vector128.WidenLower(Vector128.LoadUnsafe(ref coefficients)), Vector128.WidenLower(Vector128.LoadUnsafe(ref q)),
+            Vector128.WidenLower(Vector128.LoadUnsafe(ref iq)), Vector128.WidenLower(Vector128.LoadUnsafe(ref sharpen)),
+            Vector128.LoadUnsafe(ref bias), Vector128.LoadUnsafe(ref zthresh), out var level0, out var value0);
+        Quantize4(Vector128.WidenUpper(Vector128.LoadUnsafe(ref coefficients)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref q)),
+            Vector128.WidenUpper(Vector128.LoadUnsafe(ref iq)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref sharpen)),
+            Vector128.LoadUnsafe(ref bias, 4), Vector128.LoadUnsafe(ref zthresh, 4), out var level1, out var value1);
+        Quantize4(Vector128.WidenLower(Vector128.LoadUnsafe(ref coefficients, 8)), Vector128.WidenLower(Vector128.LoadUnsafe(ref q, 8)),
+            Vector128.WidenLower(Vector128.LoadUnsafe(ref iq, 8)), Vector128.WidenLower(Vector128.LoadUnsafe(ref sharpen, 8)),
+            Vector128.LoadUnsafe(ref bias, 8), Vector128.LoadUnsafe(ref zthresh, 8), out var level2, out var value2);
+        Quantize4(Vector128.WidenUpper(Vector128.LoadUnsafe(ref coefficients, 8)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref q, 8)),
+            Vector128.WidenUpper(Vector128.LoadUnsafe(ref iq, 8)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref sharpen, 8)),
+            Vector128.LoadUnsafe(ref bias, 12), Vector128.LoadUnsafe(ref zthresh, 12), out var level3, out var value3);
+
+        // The dequantised values go back in place; the levels go out in zigzag order.
+        Vector128.Narrow(value0, value1).StoreUnsafe(ref coefficients);
+        Vector128.Narrow(value2, value3).StoreUnsafe(ref coefficients, 8);
+        var low = Vector128.Narrow(level0, level1);
+        var high = Vector128.Narrow(level2, level3);
+
+        // Zigzag is 0, 1, 4, 8, 5, 2, 3, 6, then 9, 12, 13, 10, 7, 11, 14, 15: each half comes
+        // from its own half of the block but for one level, 8 in the first and 7 in the second.
+        Vector128.Shuffle(low.AsByte(), Vector128.Create((byte)0, 1, 2, 3, 8, 9, 0x80, 0x80, 10, 11, 4, 5, 6, 7, 12, 13)).AsInt16()
+            .WithElement(3, high.GetElement(0)).StoreUnsafe(ref levels);
+        Vector128.Shuffle(high.AsByte(), Vector128.Create((byte)2, 3, 8, 9, 10, 11, 4, 5, 0x80, 0x80, 6, 7, 12, 13, 14, 15)).AsInt16()
+            .WithElement(4, low.GetElement(7)).StoreUnsafe(ref levels, 8);
+        return (low | high) != Vector128<short>.Zero;
+    }
+
+    /// <summary>One vector of <see cref="QuantizeBlockVector"/>: the signed levels and the values they dequantise to.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Quantize4(Vector128<int> coefficients, Vector128<uint> q, Vector128<uint> iq, Vector128<uint> sharpen,
+        Vector128<uint> bias, Vector128<uint> zthresh, out Vector128<int> levels, out Vector128<int> values)
+    {
+        var sign = coefficients >> 31;
+        var coefficient = ((coefficients ^ sign) - sign).AsUInt32() + sharpen;
+        var level = Vector128.Min((coefficient * iq + bias) >> QFix, Vector128.Create((uint)MaxLevel));
+        level &= Vector128.GreaterThan(coefficient, zthresh);
+        levels = (level.AsInt32() ^ sign) - sign;
+        values = levels * q.AsInt32();
+    }
+
     /// <summary>Two consecutive blocks; bit 0 and bit 1 of the result say which have levels (Quantize2Blocks_C).</summary>
     public static int Quantize2Blocks(Span<short> input, Span<short> output, Vp8Matrix m) =>
         (QuantizeBlock(input, output, m) ? 1 : 0) | (QuantizeBlock(input[16..], output[16..], m) ? 2 : 0);
@@ -603,8 +918,27 @@ internal static class Vp8EncoderDsp
     /// <summary>
     /// True when the blocks have at most <paramref name="thresh"/> non-zero AC levels in all (IsFlat_C).
     /// </summary>
-    public static bool IsFlat(ReadOnlySpan<short> levels, int numBlocks, int thresh)
+    public static bool IsFlat(ReadOnlySpan<short> levels, int numBlocks, int thresh) =>
+        IsFlat(levels, numBlocks, thresh, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static bool IsFlat(ReadOnlySpan<short> levels, int numBlocks, int thresh, bool vectorised)
     {
+        if (vectorised)
+        {
+            // Count the non-zero levels of each block from two compares, the DC left out.
+            ref short first = ref MemoryMarshal.GetReference(levels[..(16 * numBlocks)]);
+            int count = 0;
+            for (int b = 0; b < numBlocks; b++)
+            {
+                uint zeros = Vector128.Equals(Vector128.LoadUnsafe(ref first, (nuint)(16 * b)), Vector128<short>.Zero).ExtractMostSignificantBits()
+                    | Vector128.Equals(Vector128.LoadUnsafe(ref first, (nuint)(16 * b + 8)), Vector128<short>.Zero).ExtractMostSignificantBits() << 8;
+                count += BitOperations.PopCount(~zeros & 0xFFFE);
+            }
+
+            return count <= thresh;
+        }
+
         int score = 0;
         for (int b = 0; b < numBlocks; b++)
         {
@@ -635,18 +969,27 @@ internal static class Vp8EncoderDsp
 /// <summary>Quantisation steps, reciprocals and rounding of one block type in one segment (VP8Matrix).</summary>
 internal sealed class Vp8Matrix
 {
-    public readonly ushort[] Q = new ushort[16];
-    public readonly ushort[] IQ = new ushort[16];
-    public readonly uint[] Bias = new uint[16];
-    public readonly uint[] ZThresh = new uint[16];
-    public readonly ushort[] Sharpen = new ushort[16];
+    // Held in the object itself, not in five arrays: an encoder has twelve of these.
+    public Sixteen<ushort> Q;
+    public Sixteen<ushort> IQ;
+    public Sixteen<uint> Bias;
+    public Sixteen<uint> ZThresh;
+    public Sixteen<ushort> Sharpen;
 
     public void CopyFrom(Vp8Matrix other)
     {
-        other.Q.CopyTo(Q, 0);
-        other.IQ.CopyTo(IQ, 0);
-        other.Bias.CopyTo(Bias, 0);
-        other.ZThresh.CopyTo(ZThresh, 0);
-        other.Sharpen.CopyTo(Sharpen, 0);
+        Q = other.Q;
+        IQ = other.IQ;
+        Bias = other.Bias;
+        ZThresh = other.ZThresh;
+        Sharpen = other.Sharpen;
+    }
+
+    /// <summary>Sixteen values, one per coefficient of a block.</summary>
+    [InlineArray(16)]
+    public struct Sixteen<T>
+        where T : unmanaged
+    {
+        private T _first;
     }
 }

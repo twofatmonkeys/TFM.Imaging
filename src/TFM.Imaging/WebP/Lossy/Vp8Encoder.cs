@@ -3,6 +3,7 @@
 // Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
 using System.Buffers;
+using TFM.Imaging.Internal;
 
 namespace TFM.Imaging.WebP.Lossy;
 
@@ -99,7 +100,8 @@ internal sealed partial class Vp8Encoder : IDisposable
 
     private int _maxI4HeaderBits;
 
-    public static byte[] Encode(ReadOnlySpan<byte> rgb, int width, int height, int quality)
+    /// <summary>Encodes to a VP8 frame in a pooled buffer, which the caller disposes.</summary>
+    public static PooledBuffer Encode(ReadOnlySpan<byte> rgb, int width, int height, int quality)
     {
         if (width <= 0)
             throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive.");
@@ -181,7 +183,15 @@ internal sealed partial class Vp8Encoder : IDisposable
         Return(ref _yTop);
         Return(ref _uvTop);
         Return(ref _topDerr);
+        Return(ref _yuv);
         _proba.Dispose();
+    }
+
+    private static byte[] RentCleared(int length)
+    {
+        byte[] array = ArrayPool<byte>.Shared.Rent(length);
+        array.AsSpan(0, length).Clear();
+        return array;
     }
 
     private static void Return<T>(ref T[] array)

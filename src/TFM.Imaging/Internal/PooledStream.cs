@@ -35,6 +35,9 @@ internal sealed class PooledStream(int capacity) : Stream
 
     public override void WriteByte(byte value) => Write([value]);
 
+    /// <summary>The bytes written so far; valid until the next write or dispose.</summary>
+    public ReadOnlySpan<byte> Written => _buffer.AsSpan(0, _length);
+
     /// <summary>The bytes written, in an array of exactly their length.</summary>
     public byte[] ToArray() => _buffer.AsSpan(0, _length).ToArray();
 

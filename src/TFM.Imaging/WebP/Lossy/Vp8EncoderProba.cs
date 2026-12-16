@@ -4,7 +4,10 @@
 // Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossy;
 
@@ -29,13 +32,14 @@ internal sealed class Vp8EncoderProba : IDisposable
     private const int FixedProbaBit = 1 << 14;
 
     /// <summary>Coefficient probabilities, [type][band][context][node] flattened.</summary>
-    public readonly byte[] Coeffs = new byte[CoeffCount];
+    public readonly byte[] Coeffs = ArrayPool<byte>.Shared.Rent(CoeffCount);
 
     // Per node: count of ones (low 16 bits) and total count (high 16 bits).
-    private readonly uint[] _stats = new uint[CoeffCount];
+    private readonly uint[] _stats = ArrayPool<uint>.Shared.Rent(CoeffCount);
 
     // [type][band][context][level 0..67] flattened.
-    private readonly ushort[] _levelCost = new ushort[NumTypes * NumBands * NumCtx * LevelCostSize];
+    private readonly ushort[] _levelCost = ArrayPool<ushort>.Shared.Rent(NumTypes * NumBands * NumCtx * LevelCostSize);
+    private bool _disposed;
     private bool _dirty;
 
     private ushort[] _tokens = [];
@@ -44,6 +48,7 @@ internal sealed class Vp8EncoderProba : IDisposable
     public Vp8EncoderProba()
     {
         Vp8Tables.DefaultCoeffProbs.CopyTo(Coeffs);
+        _stats.AsSpan(0, CoeffCount).Clear();
         _dirty = true;
     }
 
@@ -123,14 +128,18 @@ internal sealed class Vp8EncoderProba : IDisposable
 
         for (; n < last; n++)
         {
-            int v = Math.Abs((int)coeffs[n]);
+            // The magnitude from the sign mask: a level's sign is as good as random, and
+            // Math.Abs branches on it.
+            int level = coeffs[n];
+            int v = (level ^ (level >> 31)) - (level >> 31);
             int ctx = v >= 2 ? 2 : v;
             cost += LevelCost(t, v);
             t = LevelCostIndex(type, bands[n + 1], ctx);
         }
 
         // The last coefficient is always non-zero.
-        int lastV = Math.Abs((int)coeffs[n]);
+        int lastLevel = coeffs[n];
+        int lastV = (lastLevel ^ (lastLevel >> 31)) - (lastLevel >> 31);
         cost += LevelCost(t, lastV);
         if (n < 15)
         {
@@ -142,8 +151,21 @@ internal sealed class Vp8EncoderProba : IDisposable
     }
 
     /// <summary>The last non-zero position of a block, or -1 (SetResidualCoeffs_C).</summary>
-    public static int LastNonZero(ReadOnlySpan<short> coeffs)
+    public static int LastNonZero(ReadOnlySpan<short> coeffs) => LastNonZero(coeffs, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static int LastNonZero(ReadOnlySpan<short> coeffs, bool vectorised)
     {
+        if (vectorised)
+        {
+            // Two compares give a bit per level; the highest bit set is the answer, and none is -1.
+            // Looked for one level at a time, where the loop ends is anybody's guess.
+            ref short first = ref MemoryMarshal.GetReference(coeffs[..16]);
+            uint zeros = Vector128.Equals(Vector128.LoadUnsafe(ref first), Vector128<short>.Zero).ExtractMostSignificantBits()
+                | Vector128.Equals(Vector128.LoadUnsafe(ref first, 8), Vector128<short>.Zero).ExtractMostSignificantBits() << 8;
+            return 31 - BitOperations.LeadingZeroCount(~zeros & 0xFFFF);
+        }
+
         for (int n = 15; n >= 0; n--)
         {
             if (coeffs[n] != 0)
@@ -371,9 +393,15 @@ internal sealed class Vp8EncoderProba : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
         var tokens = _tokens;
         _tokens = [];
         if (tokens.Length > 0)
             ArrayPool<ushort>.Shared.Return(tokens);
+        ArrayPool<byte>.Shared.Return(Coeffs);
+        ArrayPool<uint>.Shared.Return(_stats);
+        ArrayPool<ushort>.Shared.Return(_levelCost);
     }
 }

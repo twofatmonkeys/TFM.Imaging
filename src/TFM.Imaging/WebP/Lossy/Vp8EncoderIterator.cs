@@ -12,7 +12,7 @@ internal sealed partial class Vp8Encoder
 {
     // Work buffer (libwebp's yuv_mem): source at InOff, two reconstruction buffers whose roles swap
     // (_outOff is the kept one, _out2Off the scratch), then the prediction cache at POff.
-    private readonly byte[] _yuv = new byte[3 * YuvSize + Vp8EncoderDsp.PredSize];
+    private byte[] _yuv = RentCleared(3 * YuvSize + Vp8EncoderDsp.PredSize);
     private int _outOff = YuvSize;
     private int _out2Off = 2 * YuvSize;
 

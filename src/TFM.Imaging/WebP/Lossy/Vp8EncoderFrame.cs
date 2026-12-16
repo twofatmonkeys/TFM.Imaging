@@ -3,6 +3,8 @@
 // (GeneratePartition0 and the frame header) and src/enc/tree_enc.c (VP8CodeIntraModes).
 // Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
+using TFM.Imaging.Internal;
+
 namespace TFM.Imaging.WebP.Lossy;
 
 /// <summary>
@@ -149,7 +151,7 @@ internal sealed partial class Vp8Encoder
     // ---------------------------------------------------------------- bitstream
 
     /// <summary>Assembles the VP8 frame: frame header, partition 0, the token partition.</summary>
-    private byte[] Write(Vp8BitWriter tokens)
+    private PooledBuffer Write(Vp8BitWriter tokens)
     {
         using var bw = new Vp8BitWriter(_mbW * _mbH * 7 / 8);
         GeneratePartition0(bw);
@@ -162,7 +164,8 @@ internal sealed partial class Vp8Encoder
         if (total > Array.MaxLength)
             throw ImagingException.LimitExceeded(ImageFormat.WebP, "The VP8 frame is too large to encode.");
 
-        var output = new byte[total];
+        var frame = PooledBuffer.Rent((int)total);
+        var output = frame.Span;
         // RFC 6386 section 9.1: key frame, profile, shown, then the partition 0 size.
         const int profile = 0;   // normal loop filter with bicubic reconstruction (libwebp's choice when filtering)
         uint bits = (uint)(0 | (profile << 1) | (1 << 4) | (size0 << 5));
@@ -176,9 +179,9 @@ internal sealed partial class Vp8Encoder
         output[7] = (byte)(_width >> 8);
         output[8] = (byte)_height;
         output[9] = (byte)(_height >> 8);
-        bw.Written.CopyTo(output.AsSpan(FrameHeaderSize));
-        tokens.Written.CopyTo(output.AsSpan(FrameHeaderSize + size0));
-        return output;
+        bw.Written.CopyTo(output[FrameHeaderSize..]);
+        tokens.Written.CopyTo(output[(FrameHeaderSize + size0)..]);
+        return frame;
     }
 
     private void GeneratePartition0(Vp8BitWriter bw)
