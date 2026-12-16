@@ -496,11 +496,77 @@ internal static class Vp8EncoderDsp
     }
 
     /// <summary>Texture distortion of a 4x4 block (Disto4x4_C).</summary>
-    public static int TDisto4x4(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w)
+    public static int TDisto4x4(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w) =>
+        TDisto4x4(a, aOff, b, bOff, w, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static int TDisto4x4(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w, bool vectorised)
     {
+        if (vectorised)
+            return TDisto4x4Vector(a, aOff, b, bOff, w);
+
         int sum1 = TTransform(a, aOff, w);
         int sum2 = TTransform(b, bOff, w);
         return Math.Abs(sum2 - sum1) >> 5;
+    }
+
+    /// <summary>
+    /// <see cref="TDisto4x4(ReadOnlySpan{byte}, int, ReadOnlySpan{byte}, int, ReadOnlySpan{ushort}, bool)"/>
+    /// with both blocks in one set of 16-bit lanes, the first block's row in the low four and the
+    /// second's in the high four. The Hadamard transform is exact in integers, so it is taken
+    /// down the columns first, where the rows are whole vectors, then along each row; and the
+    /// difference of the two weighted sums is the weighted sum of the differences.
+    /// </summary>
+    private static int TDisto4x4Vector(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff, ReadOnlySpan<ushort> w)
+    {
+        var row0 = TwoRows(a, aOff, b, bOff);
+        var row1 = TwoRows(a, aOff + Bps, b, bOff + Bps);
+        var row2 = TwoRows(a, aOff + 2 * Bps, b, bOff + 2 * Bps);
+        var row3 = TwoRows(a, aOff + 3 * Bps, b, bOff + 3 * Bps);
+
+        var a0 = row0 + row2;
+        var a1 = row1 + row3;
+        var a2 = row1 - row3;
+        var a3 = row0 - row2;
+
+        w = w[..16];
+        var sum = WeightedDifference(a0 + a1, w)
+            + WeightedDifference(a3 + a2, w[4..])
+            + WeightedDifference(a3 - a2, w[8..])
+            + WeightedDifference(a0 - a1, w[12..]);
+        return Math.Abs(Vector128.Sum(sum)) >> 5;
+    }
+
+    /// <summary>Four pixels of each of two blocks, widened: the first block's in the low lanes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> TwoRows(ReadOnlySpan<byte> a, int aOff, ReadOnlySpan<byte> b, int bOff)
+    {
+        ulong both = MemoryMarshal.Read<uint>(a.Slice(aOff, 4)) | (ulong)MemoryMarshal.Read<uint>(b.Slice(bOff, 4)) << 32;
+        return Vector128.WidenLower(Vector128.CreateScalarUnsafe(both).AsByte()).AsInt16();
+    }
+
+    /// <summary>
+    /// The row transform of one row of column sums of both blocks, then the weighted difference
+    /// of the absolute coefficients, second block less first. <paramref name="weights"/> starts
+    /// at the row's four weights.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<int> WeightedDifference(Vector128<short> row, ReadOnlySpan<ushort> weights)
+    {
+        // x0 + x2, x1 + x3, x0 - x2, x1 - x3 in each half: the row with its halves' pairs
+        // swapped, plus or minus the row.
+        var swapped = Vector128.Shuffle(row.AsByte(), Vector128.Create((byte)4, 5, 6, 7, 0, 1, 2, 3, 12, 13, 14, 15, 8, 9, 10, 11)).AsInt16();
+        var negateUpperPair = Vector128.Create((short)0, 0, -1, -1, 0, 0, -1, -1);
+        var pairs = swapped + ((row ^ negateUpperPair) - negateUpperPair);
+
+        // Then the sums and differences of neighbours: coefficients 0, 3, 1 and 2 of the row.
+        swapped = Vector128.Shuffle(pairs.AsByte(), Vector128.Create((byte)2, 3, 0, 1, 6, 7, 4, 5, 10, 11, 8, 9, 14, 15, 12, 13)).AsInt16();
+        var negateOdd = Vector128.Create((short)0, -1, 0, -1, 0, -1, 0, -1);
+        var coefficients = Vector128.Abs(swapped + ((pairs ^ negateOdd) - negateOdd));
+
+        var weight = Vector128.WidenLower(Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(MemoryMarshal.AsBytes(weights[..4]))).AsUInt16()).AsInt32();
+        weight = Vector128.Shuffle(weight, Vector128.Create(0, 3, 1, 2));
+        return (Vector128.WidenUpper(coefficients) - Vector128.WidenLower(coefficients)) * weight;
     }
 
     /// <summary>Texture distortion of a 16x16 block (Disto16x16_C).</summary>

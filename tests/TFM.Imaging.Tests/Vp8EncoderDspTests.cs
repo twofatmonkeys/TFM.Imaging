@@ -157,6 +157,42 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>The vector texture distortion must give the scalar one's value for any two blocks.</summary>
+    [Fact]
+    public void TextureDistortion_VectorMatchesScalar()
+    {
+        var random = new Random(70);
+        var a = new byte[4 * Bps + 8];
+        var b = new byte[4 * Bps + 8];
+        for (int round = 0; round < 20000; round++)
+        {
+            random.NextBytes(a);
+            random.NextBytes(b);
+            switch (round % 4)
+            {
+                case 1:
+                    // A reconstruction close to its source, as the encoder compares.
+                    for (int i = 0; i < a.Length; i++)
+                        b[i] = (byte)Math.Clamp(a[i] + random.Next(-6, 7), 0, 255);
+                    break;
+                case 2:
+                    // The largest coefficients: all 0 against all 255, and checkerboards.
+                    for (int i = 0; i < a.Length; i++)
+                    {
+                        a[i] = (byte)((i & 1) == 0 ? 255 : 0);
+                        b[i] = (byte)(round % 8 == 2 ? 255 : 0);
+                    }
+
+                    break;
+            }
+
+            int aOff = round % 5, bOff = round % 3;
+            int expected = Vp8EncoderDsp.TDisto4x4(a, aOff, b, bOff, Vp8EncoderDsp.WeightY, vectorised: false);
+            int actual = Vp8EncoderDsp.TDisto4x4(a, aOff, b, bOff, Vp8EncoderDsp.WeightY, vectorised: true);
+            Assert.Equal(expected, actual);
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {
