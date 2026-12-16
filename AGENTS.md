@@ -97,7 +97,10 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
 - Lossy WebP (the default of `EncodeWebP`, and `Encode(..., WebP, ...)`): `WebP/Lossy/Vp8Encoder*.cs`
   and `Vp8BitWriter.cs` port libwebp 1.6.0's VP8 encoder at method 4 (RGB to YUV import, segment
   analysis, intra 16/4/chroma mode decision with basic RD, filter level, token probabilities; no
-  trellis, no multi-pass, no sharp YUV), reusing the decoder's tables and DSP for reconstruction.
+  trellis, no multi-pass, no sharp YUV), reusing the decoder's tables. Its 4x4 kernels
+  (`Vp8EncoderDsp`: forward and inverse DCT, quantiser, texture distortion, squared error,
+  flatness; and `Vp8EncoderProba.LastNonZero`) have vector forms; the inverse DCT is the decoder's arithmetic, kept equal
+  by a paired test. `Vp8Encoder.Encode` returns the frame in a pooled buffer.
   Its frames equal libwebp's byte for byte on every case tried, but one step
   (`VP8SetSegmentParams`) uses `Math.Pow`, so `Vp8EncoderTests` hold it to libwebp's size (+15%)
   and PSNR (-0.5 dB) rather than to a hash. `WebPEncoder` writes an opaque image in the simple
@@ -150,7 +153,8 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - Every vector path sits behind a `vectorised` switch (a parameter or an internal overload) that
   production code sets from `Vector128.IsHardwareAccelerated`, so a test can run the vector and
   the scalar form on the same input and both stay covered: `PngFilterTests`, `Vp8LoopFilterTests`,
-  `Vp8YuvTests`, `Vp8LVectorTests`, `Vp8LPredictorEncoderTests`, `BmpRowsTests`, `JpegFdctTests`,
+  `Vp8YuvTests`, `Vp8LVectorTests`, `Vp8LPredictorEncoderTests`, `Vp8EncoderDspTests`, `BmpRowsTests`,
+  `JpegFdctTests`,
   `JpegEncoderRowsTests`. Test
   every length around a vector's width, since each path ends in a scalar tail.
 - A helper that takes or returns vectors and is called from a method holding many of them must be
