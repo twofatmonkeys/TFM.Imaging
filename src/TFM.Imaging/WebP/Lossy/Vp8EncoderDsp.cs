@@ -665,8 +665,9 @@ internal static class Vp8EncoderDsp
             FTransform(reference, refOff + scan[j], pred, predOff + scan[j], output);
             for (int k = 0; k < 16; k++)
             {
-                int v = Math.Abs(output[k]) >> 3;
-                distribution[v > MaxCoeffThresh ? MaxCoeffThresh : v]++;
+                int coefficient = output[k];
+                int v = ((coefficient ^ (coefficient >> 31)) - (coefficient >> 31)) >> 3;
+                distribution[Math.Min(v, MaxCoeffThresh)]++;
             }
         }
 

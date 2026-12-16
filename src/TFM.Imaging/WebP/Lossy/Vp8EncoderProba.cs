@@ -123,14 +123,18 @@ internal sealed class Vp8EncoderProba : IDisposable
 
         for (; n < last; n++)
         {
-            int v = Math.Abs((int)coeffs[n]);
+            // The magnitude from the sign mask: a level's sign is as good as random, and
+            // Math.Abs branches on it.
+            int level = coeffs[n];
+            int v = (level ^ (level >> 31)) - (level >> 31);
             int ctx = v >= 2 ? 2 : v;
             cost += LevelCost(t, v);
             t = LevelCostIndex(type, bands[n + 1], ctx);
         }
 
         // The last coefficient is always non-zero.
-        int lastV = Math.Abs((int)coeffs[n]);
+        int lastLevel = coeffs[n];
+        int lastV = (lastLevel ^ (lastLevel >> 31)) - (lastLevel >> 31);
         cost += LevelCost(t, lastV);
         if (n < 15)
         {
