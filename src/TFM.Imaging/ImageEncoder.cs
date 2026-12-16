@@ -1,3 +1,4 @@
+using TFM.Imaging.Internal;
 using TFM.Imaging.Jpeg;
 using TFM.Imaging.Png;
 using TFM.Imaging.WebP;
@@ -99,8 +100,12 @@ public static class ImageEncoder
     /// JFIF, the standard tables, byte for byte the same file as Pillow's.
     /// </summary>
     /// <exception cref="ImagingException"><see cref="ImagingErrorKind.LimitExceeded"/> for a side over 65,535 pixels.</exception>
-    public static byte[] EncodeJpeg(PixelImage image, JpegEncodeOptions? options = null) =>
-        ToArray(image, stream => EncodeJpeg(image, stream, options));
+    public static byte[] EncodeJpeg(PixelImage image, JpegEncodeOptions? options = null)
+    {
+        using var stream = NewStream(image);
+        EncodeJpeg(image, stream, options);
+        return stream.ToArray();
+    }
 
     /// <inheritdoc cref="EncodeJpeg(PixelImage, JpegEncodeOptions?)"/>
     public static void EncodeJpeg(PixelImage image, Stream destination, JpegEncodeOptions? options = null)
@@ -112,8 +117,12 @@ public static class ImageEncoder
     }
 
     /// <summary>PNG at 8 bits: grey, RGB or RGBA as the image holds it. Lossless.</summary>
-    public static byte[] EncodePng(PixelImage image, PngEncodeOptions? options = null) =>
-        ToArray(image, stream => EncodePng(image, stream, options));
+    public static byte[] EncodePng(PixelImage image, PngEncodeOptions? options = null)
+    {
+        using var stream = NewStream(image);
+        EncodePng(image, stream, options);
+        return stream.ToArray();
+    }
 
     /// <inheritdoc cref="EncodePng(PixelImage, PngEncodeOptions?)"/>
     public static void EncodePng(PixelImage image, Stream destination, PngEncodeOptions? options = null)
@@ -134,8 +143,12 @@ public static class ImageEncoder
     /// <see cref="ImagingErrorKind.Unsupported"/> when <see cref="WebPEncodeOptions.Lossless"/> is
     /// not set, as lossy WebP encoding is not available yet.
     /// </exception>
-    public static byte[] EncodeWebP(PixelImage image, WebPEncodeOptions? options = null) =>
-        ToArray(image, stream => EncodeWebP(image, stream, options));
+    public static byte[] EncodeWebP(PixelImage image, WebPEncodeOptions? options = null)
+    {
+        using var stream = NewStream(image);
+        EncodeWebP(image, stream, options);
+        return stream.ToArray();
+    }
 
     /// <inheritdoc cref="EncodeWebP(PixelImage, WebPEncodeOptions?)"/>
     public static void EncodeWebP(PixelImage image, Stream destination, WebPEncodeOptions? options = null)
@@ -166,11 +179,13 @@ public static class ImageEncoder
         _ = image.Pixels;
     }
 
-    private static byte[] ToArray(PixelImage image, Action<Stream> encode)
+    /// <summary>
+    /// The stream behind the <c>byte[]</c> overloads: pooled, so the returned array is the only
+    /// one allocated, and sized for a quarter of a byte per pixel to start with.
+    /// </summary>
+    private static PooledStream NewStream(PixelImage image)
     {
         ArgumentNullException.ThrowIfNull(image);
-        using var stream = new MemoryStream(Math.Max(1024, image.Width * image.Height / 4));
-        encode(stream);
-        return stream.ToArray();
+        return new PooledStream((int)Math.Min((long)image.Width * image.Height / 4, 1 << 24));
     }
 }

@@ -73,7 +73,12 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   libjpeg-turbo's compression path exactly (colour tables, h2v2 downsampling bias, edge expansion,
   dummy blocks with the previous block's DC, islow FDCT, reciprocal quantiser with 16-bit
   elements, standard Huffman tables, marker order), so its files equal libjpeg-turbo's byte for
-  byte; any change must keep `EncodeTests.Jpeg_IsByteForByteWhatLibjpegTurboWrites` passing. PNG
+  byte; any change must keep `EncodeTests.Jpeg_IsByteForByteWhatLibjpegTurboWrites` passing.
+  `JpegFdct` keeps a block in its own layout (rows as they are, columns 0, 4, 2, 6, 1, 3, 5, 7: the
+  order its vector row pass leaves, so no transpose is needed); the quantiser table from
+  `JpegFdct.Divisors` and the Huffman coder's index tables (`ZigzagToLayout`, `LayoutToZigzag`)
+  are the only things that know it. The `byte[]` overloads encode into `Internal/PooledStream`,
+  so the returned array is the only array they allocate. PNG
   filters each row with all five filters and keeps the smallest sum of absolute values; the
   encode direction lives in `PngFilter.Filter` beside the decoder's. No encoder writes metadata.
 - Lossless WebP: `WebP/WebPEncoder.cs` writes RIFF + one `VP8L` chunk (no VP8X, so no metadata;
@@ -145,8 +150,12 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
 - Every vector path sits behind a `vectorised` switch (a parameter or an internal overload) that
   production code sets from `Vector128.IsHardwareAccelerated`, so a test can run the vector and
   the scalar form on the same input and both stay covered: `PngFilterTests`, `Vp8LoopFilterTests`,
-  `Vp8YuvTests`, `Vp8LVectorTests`, `BmpRowsTests`. Test every length around a vector's width,
-  since each path ends in a scalar tail.
+  `Vp8YuvTests`, `Vp8LVectorTests`, `BmpRowsTests`, `JpegFdctTests`, `JpegEncoderRowsTests`. Test
+  every length around a vector's width, since each path ends in a scalar tail.
+- A helper that takes or returns vectors and is called from a method holding many of them must be
+  inlined (`MethodImplOptions.AggressiveInlining`) if the JIT leaves it as a call: each call spills
+  every live vector. The JPEG DCT's 256-bit column pass ran 12% to 19% slower than its 128-bit
+  form until its quantise helper was inlined.
 - Write a `Vector128.Shuffle` mask inline at the call. .NET 8 turns the shuffle into one
   instruction only when it sees the constant there; a mask held in a local runs slower than the
   scalar loop it replaces.
