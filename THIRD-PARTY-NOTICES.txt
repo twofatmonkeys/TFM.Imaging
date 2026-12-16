@@ -115,7 +115,10 @@ Vp8EncoderQuant.cs, Vp8EncoderFrame.cs, Vp8EncoderProba.cs, Vp8EncoderDsp.cs, Vp
 Vp8EncoderTables.cs, Vp8BitWriter.cs) is a C# port of libwebp's VP8 encoder at its methods 3 and 4:
 src/enc/analysis_enc.c, quant_enc.c, frame_enc.c, iterator_enc.c, tree_enc.c, token_enc.c,
 filter_enc.c, syntax_enc.c, cost_enc.c, picture_csp_enc.c (the RGB to YUV import),
-src/dsp/enc.c and the VP8 part of src/utils/bit_writer_utils.c. The original C
+picture_tools_enc.c (the clean-up of transparent areas), src/dsp/enc.c and the VP8 part of
+src/utils/bit_writer_utils.c. The alpha plane of a lossy file (src/TFM.Imaging/WebP/WebPAlpha.cs)
+is filtered and coded as src/enc/alpha_enc.c, src/utils/filters_utils.c and src/dsp/filters.c do.
+The original C
 files are not included; the port is restructured around spans and pooled buffers, and leaves out
 the branches that only other effort levels use. Each ported file says so in its header.
 

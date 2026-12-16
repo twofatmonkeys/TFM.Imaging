@@ -124,15 +124,22 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   Its frames equal libwebp's byte for byte on every case tried, but one step
   (`VP8SetSegmentParams`) uses `Math.Pow`, so `Vp8EncoderTests` hold it to libwebp's size (+15%)
   and PSNR (-0.5 dB) rather than to a hash, at each method. `WebPEncoder` writes an opaque image
-  in the simple format (`VP8 `) and one with transparency as VP8X + `ALPH` (filter none,
-  VP8L-compressed by `EncodeAlphaStream`, or raw when that is smaller) + `VP8 `. A file with
-  transparency is valid and verified by Pillow, not libwebp-exact, in three ways that have
-  nothing to do with the method: libwebp averages chroma weighted by alpha and, unless `exact`,
-  flattens fully transparent blocks before coding the frame; with its default `alpha_filtering`
-  it may filter the plane first (it picks one filter, and from method 4 also tries none); and it
-  counts the pad byte of an odd frame in the `VP8 ` chunk size where this writes the unpadded
-  size and then the pad. The `ALPH` stream itself is libwebp's whenever libwebp leaves the plane
-  unfiltered (`WebPEncodeTests.AlphaStream_IsWhatLibwebpWritesForThePlane`).
+  in the simple format (`VP8 `) and one with transparency as VP8X + `ALPH` + `VP8 `, as libwebp
+  does for Pillow with `exact` off and its default alpha settings. The frame:
+  `Vp8EncoderYuv.Convert` averages chroma weighted by alpha wherever a 2x2 block is partly
+  transparent, then `CleanupTransparentArea` works on the YUV planes (libwebp's order for a
+  picture handed over as ARGB: convert, then clean up), flattening fully transparent 8x8 blocks
+  and giving the hidden pixels of partly transparent ones the mean luma of the rest. So lossy
+  encoding does not keep the colour under alpha 0. The plane: `WebPAlpha.Encode` follows
+  `alpha_filtering` 1 (`ChooseFilter`: no filter up to 16 levels, else `EstimateBestFilter`'s;
+  the unfiltered plane is coded as well from method 4, or above 192 levels, and the smaller
+  kept), each VP8L-compressed by `EncodeAlphaStream` or stored raw when that came out larger.
+  Frames and `ALPH` chunks equalled libwebp's on every case tried (994 files with transparency
+  at each method, December 2026). `Vp8EncoderTests.WithAlpha_IsWhatLibwebpWrites` asserts the
+  `ALPH` chunk's hash (integer arithmetic throughout), holds the frame to size and PSNR as
+  above, and asserts the whole file wherever the frame is libwebp's. One difference is left on
+  purpose: libwebp counts the pad byte of an odd frame in the `VP8 ` chunk size, where this
+  writes the unpadded size and then the pad; compare files with that field normalised.
 - `ImageRenderer.Render`: `Identify`, box turned into stored axes when the orientation swaps them,
   `TargetSize` from `ResampledSize` so JPEG decodes reduced, Max and Exact sized from the full-size
   header (so a reduced decode cannot shift the size by a pixel), resize, `Orient` on the small
@@ -258,8 +265,11 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   4 values to make a change pass: they pin `HigherEffort`.
 - `tests/fixtures/webp-lossy-encode/` (`generate_webp_lossy_encode_refs.py`): photo sources with
   the size, PSNR and SHA-256 of libwebp's VP8 frame at qualities 50, 75 and 90, at method 4
-  (`references`) and method 3 (`defaultReferences`). `exact` because libwebp otherwise zeroes the colour of
-  transparent pixels, which this encoder never does. Before committing an encoder change, set
+  (`references`) and method 3 (`defaultReferences`). Sources marked `alpha` carry an alpha plane
+  (ramp, disc, cutout, columns, noise: between them libwebp keeps every filter, compressed and
+  raw) and are encoded as Pillow does by default, `exact` off; their references add the size and
+  hash of libwebp's `ALPH` chunk, its filter and compression, and the whole file's size and
+  hash, and their PSNR is over the pixels that are not fully transparent. Before committing an encoder change, set
   `TFM_IMAGING_ENCODE_DUMP` to an empty folder, run `EncodeTests`, and run
   `python tests/fixtures/verify_encoded.py <folder>`: Pillow must read every file to the pixels
   encoded.

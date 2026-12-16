@@ -7,8 +7,9 @@ namespace TFM.Imaging.WebP;
 /// <summary>
 /// Writes WebP files: lossless as the simple format (RIFF and one VP8L chunk); lossy as the
 /// simple format (one VP8 chunk) when the image is opaque, and otherwise as the extended format
-/// with VP8X, an ALPH chunk and the VP8 chunk, the alpha plane compressed with the lossless
-/// encoder, or stored raw when that is smaller, as libwebp does. No EXIF, XMP or ICCP chunk is
+/// with VP8X, an ALPH chunk and the VP8 chunk, the alpha plane filtered and compressed as libwebp
+/// does by default (<see cref="WebPAlpha.Encode"/>), and the frame made from colours weighted by
+/// alpha with transparent areas flattened, as libwebp makes it unless told <c>exact</c>. No EXIF, XMP or ICCP chunk is
 /// ever written, so no metadata reaches the output. The effort is libwebp's method: 3 for lossy
 /// and 0 for lossless, as Skia sets it, or 4 for both with
 /// <see cref="WebPEncodeOptions.HigherEffort"/>.
@@ -55,13 +56,15 @@ internal static class WebPEncoder
 
     /// <summary>
     /// A VP8 file at libwebp's <paramref name="method"/>, 3 or 4, with the alpha plane, when there
-    /// is one, coded at the same method, as libwebp's alpha effort is its method.
+    /// is one, coded at the same method, as libwebp's alpha effort is its method. An RGBA image
+    /// whose alpha is 255 throughout is written as an opaque one.
     /// </summary>
     private static void EncodeLossy(PixelImage image, int quality, int method, Stream destination)
     {
         int width = image.Width, height = image.Height, count = width * height;
         var pixels = image.Span;
         using var rgb = Internal.PooledBuffer.Rent(count * 3);
+        using var plane = Internal.PooledBuffer.Rent(image.Layout == PixelLayout.Rgba8 ? count : 0);
         var target = rgb.Span;
         bool alpha = false;
         switch (image.Layout)
@@ -74,33 +77,30 @@ internal static class WebPEncoder
                 pixels.CopyTo(target);
                 break;
             default:
+                var a = plane.Span;
                 for (int i = 0; i < count; i++)
                 {
                     target[3 * i] = pixels[4 * i];
                     target[3 * i + 1] = pixels[4 * i + 1];
                     target[3 * i + 2] = pixels[4 * i + 2];
-                    alpha |= pixels[4 * i + 3] != 255;
+                    a[i] = pixels[4 * i + 3];
                 }
+
+                alpha = a.ContainsAnyExcept((byte)255);
                 break;
         }
 
-        using var frame = Lossy.Vp8Encoder.Encode(target, width, height, quality, method);
         if (!alpha)
         {
-            WriteRiff(destination, 4 + ChunkLength(frame.Length));
-            WriteChunk(destination, "VP8 "u8, [], frame.Span);
+            using var opaque = Lossy.Vp8Encoder.Encode(target, width, height, quality, method);
+            WriteRiff(destination, 4 + ChunkLength(opaque.Length));
+            WriteChunk(destination, "VP8 "u8, opaque.Span);
             return;
         }
 
-        using var plane = Internal.PooledBuffer.Rent(count);
-        for (int i = 0; i < count; i++)
-            plane.Span[i] = pixels[4 * i + 3];
-
-        // ALPH header byte: preprocessing 0, filter 0 (none), compression 1 (lossless) or 0 (raw).
-        using var compressed = new Internal.PooledStream(count / 8);
-        int length = Vp8LEncoder.EncodeAlphaStream(plane.Span, width, height, method, compressed);
-        bool raw = length >= count;
-        ReadOnlySpan<byte> alphaData = raw ? plane.Span : compressed.Written;
+        // The plane shapes the frame too: chroma weighted by alpha, transparent areas flattened.
+        using var frame = Lossy.Vp8Encoder.Encode(target, plane.Span, width, height, quality, method);
+        using var alphaChunk = WebPAlpha.Encode(plane.Span, width, height, method);
 
         Span<byte> vp8x = stackalloc byte[10];
         vp8x.Clear();
@@ -108,10 +108,10 @@ internal static class WebPEncoder
         WriteUInt24(vp8x[4..], width - 1);
         WriteUInt24(vp8x[7..], height - 1);
 
-        WriteRiff(destination, 4 + ChunkLength(10) + ChunkLength(1 + alphaData.Length) + ChunkLength(frame.Length));
-        WriteChunk(destination, "VP8X"u8, [], vp8x);
-        WriteChunk(destination, "ALPH"u8, [(byte)(raw ? 0 : 1)], alphaData);
-        WriteChunk(destination, "VP8 "u8, [], frame.Span);
+        WriteRiff(destination, 4 + ChunkLength(10) + ChunkLength(alphaChunk.Written.Length) + ChunkLength(frame.Length));
+        WriteChunk(destination, "VP8X"u8, vp8x);
+        WriteChunk(destination, "ALPH"u8, alphaChunk.Written);
+        WriteChunk(destination, "VP8 "u8, frame.Span);
     }
 
     private static int ChunkLength(int payload) => 8 + payload + (payload & 1);
@@ -125,15 +125,14 @@ internal static class WebPEncoder
         destination.Write(header);
     }
 
-    /// <summary>A chunk whose payload is <paramref name="prefix"/> then <paramref name="data"/>, padded to even length.</summary>
-    private static void WriteChunk(Stream destination, ReadOnlySpan<byte> tag, ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> data)
+    /// <summary>A chunk whose payload is <paramref name="data"/>, padded to even length.</summary>
+    private static void WriteChunk(Stream destination, ReadOnlySpan<byte> tag, ReadOnlySpan<byte> data)
     {
-        int size = prefix.Length + data.Length;
+        int size = data.Length;
         Span<byte> header = stackalloc byte[8];
         tag.CopyTo(header);
         BinaryPrimitives.WriteUInt32LittleEndian(header[4..], (uint)size);
         destination.Write(header);
-        destination.Write(prefix);
         destination.Write(data);
         if ((size & 1) != 0)
             destination.WriteByte(0);

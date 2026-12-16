@@ -78,7 +78,9 @@ public sealed record WebPEncodeOptions
 
     /// <summary>
     /// Whether to encode losslessly (VP8L): the pixels, alpha included, come back exactly.
-    /// Defaults to <see langword="false"/>: lossy (VP8), with any alpha kept losslessly.
+    /// Defaults to <see langword="false"/>: lossy (VP8), with any alpha kept losslessly; the
+    /// colour of fully transparent pixels is not kept, as with libwebp unless it is told
+    /// <c>exact</c>.
     /// </summary>
     public bool Lossless { get; init; }
 
@@ -89,7 +91,8 @@ public sealed record WebPEncodeOptions
     /// Lossless, that takes several times as long for a file that is smaller by a sixth on a
     /// photograph and by much more on flat artwork; every pixel is kept exactly either way.
     /// Lossy, the two differ only in how texture is weighed when prediction modes are chosen: the
-    /// time is the same and the size within a percent or two.
+    /// time is the same and the size within a percent or two; an alpha plane may be coded twice,
+    /// filtered and not, to keep the smaller.
     /// </summary>
     public bool HigherEffort { get; init; }
 
@@ -150,7 +153,9 @@ public static class ImageEncoder
     /// for lossless), or at libwebp's own default (method 4) with
     /// <see cref="WebPEncodeOptions.HigherEffort"/>. Lossy (the default) writes one VP8
     /// chunk at <see cref="WebPEncodeOptions.Quality"/>, with alpha in a losslessly compressed ALPH
-    /// chunk under VP8X when the image has any. <see cref="WebPEncodeOptions.Lossless"/> writes a
+    /// chunk under VP8X when the image has any; the frame is then made as libwebp makes it by
+    /// default, chroma averaged weighted by alpha and fully transparent areas flattened, so
+    /// the colour under alpha 0 does not survive. <see cref="WebPEncodeOptions.Lossless"/> writes a
     /// single VP8L chunk: grey, RGB or RGBA kept exactly, the colour of fully transparent pixels included.
     /// </summary>
     /// <exception cref="ImagingException">

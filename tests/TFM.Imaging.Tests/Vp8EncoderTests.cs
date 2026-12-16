@@ -8,8 +8,16 @@ namespace TFM.Imaging.Tests;
 /// The VP8 (lossy WebP) encoder, a port of libwebp's at methods 3 (the default effort) and 4
 /// (<see cref="WebPEncodeOptions.HigherEffort"/>): its frames are decoded with the bit exact
 /// <see cref="Vp8Decoder"/> and held to libwebp's own size and quality at the same method on the
-/// same sources (tests/fixtures/generate_webp_lossy_encode_refs.py).
+/// same sources (tests/fixtures/generate_webp_lossy_encode_refs.py). Sources with transparency go
+/// through the public API, since the alpha plane shapes the frame and has a chunk of its own.
 /// </summary>
+/// <remarks>
+/// What is asserted exactly and what is not: the ALPH chunk must hash to libwebp's (it is integer
+/// arithmetic throughout); a frame is held to libwebp's size (+15%) and PSNR (-0.5 dB), because
+/// its quantisers go through a double precision pow(), and the tests write to their output
+/// whether it is libwebp's byte for byte; where it is, the whole file must be libwebp's too, bar
+/// the 'VP8 ' size field, which libwebp makes count the pad byte of an odd frame.
+/// </remarks>
 public class Vp8EncoderTests(ITestOutputHelper output)
 {
     private const string Folder = "webp-lossy-encode";
@@ -20,11 +28,17 @@ public class Vp8EncoderTests(ITestOutputHelper output)
     /// <summary>The manifest's list of libwebp's results at a method: "references" is method 4's.</summary>
     private static string ReferenceList(int method) => method == HigherEffortMethod ? "references" : "defaultReferences";
 
-    public static TheoryData<string, int, int> References()
+    public static TheoryData<string, int, int> References() => References(alpha: false);
+
+    public static TheoryData<string, int, int> AlphaReferences() => References(alpha: true);
+
+    private static TheoryData<string, int, int> References(bool alpha)
     {
         var data = new TheoryData<string, int, int>();
         foreach (var (file, entry) in Fixtures.Manifest(Folder).OrderBy(e => e.Key))
         {
+            if (entry.TryGetProperty("alpha", out _) != alpha)
+                continue;
             foreach (int method in new[] { DefaultMethod, HigherEffortMethod })
             {
                 foreach (var reference in entry.GetProperty(ReferenceList(method)).EnumerateArray())
@@ -67,6 +81,102 @@ public class Vp8EncoderTests(ITestOutputHelper output)
 
         Assert.True(psnr >= referencePsnr - 0.5, $"PSNR {psnr:F3} dB, libwebp {referencePsnr:F3} dB.");
         Assert.True(vp8.Length <= referenceSize * 1.15, $"{vp8.Length} bytes, libwebp {referenceSize}.");
+    }
+
+    /// <summary>
+    /// A source with transparency, through the public API at each effort. Exact: the ALPH chunk
+    /// (libwebp's filter choice and stream), and the whole file when the frame is libwebp's.
+    /// Bounded: the frame's size and the PSNR of the pixels that show.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AlphaReferences))]
+    public void WithAlpha_IsWhatLibwebpWrites(string file, int quality, int method)
+    {
+        var entry = Fixtures.Manifest(Folder)[file];
+        var reference = entry.GetProperty(ReferenceList(method)).EnumerateArray().Single(r => r.GetProperty("quality").GetInt32() == quality);
+        using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
+        Assert.Equal(PixelLayout.Rgba8, source.Layout);
+
+        byte[] webp = ImageEncoder.EncodeWebP(source, new WebPEncodeOptions { Quality = quality, HigherEffort = method == HigherEffortMethod });
+
+        var chunks = Chunks(webp);
+        Assert.Equal(["VP8X", "ALPH", "VP8 "], chunks.Select(c => c.Tag));
+        var (alph, vp8) = (chunks[1].Data, chunks[2].Data);
+
+        // Exact: the alpha chunk, header byte and all.
+        Assert.Equal(reference.GetProperty("alphaFilter").GetInt32(), WebP.WebPAlpha.FilterOf(alph));
+        Assert.Equal(reference.GetProperty("alphaCompression").GetInt32(), WebP.WebPAlpha.CompressionOf(alph));
+        Assert.Equal(reference.GetProperty("alphaSize").GetInt32(), alph.Length);
+        Assert.Equal(reference.GetProperty("alphaSha256").GetString(), Sha256(alph));
+
+        using var decoded = ImageDecoder.DecodePixels(webp);
+        EncodeTests.Dump($"webp_lossy_{Path.GetFileNameWithoutExtension(file)}_q{quality}_m{method}.webp", webp, decoded);
+        var wanted = source.Pixels.Span;
+        var got = decoded.Pixels.Span;
+        double sse = 0;
+        int samples = 0;
+        for (int i = 0; i < wanted.Length; i += 4)
+        {
+            Assert.Equal(wanted[i + 3], got[i + 3]);
+            if (wanted[i + 3] == 0)
+                continue;
+            for (int c = 0; c < 3; c++, samples++)
+                sse += (wanted[i + c] - got[i + c]) * (wanted[i + c] - got[i + c]);
+        }
+
+        double psnr = sse == 0 ? 99 : 10 * Math.Log10(255.0 * 255.0 * samples / sse);
+        int referenceSize = reference.GetProperty("size").GetInt32();
+        double referencePsnr = reference.GetProperty("psnr").GetDouble();
+        bool identical = Sha256(Padded(vp8)) == reference.GetProperty("sha256").GetString();
+        output.WriteLine($"{file} q{quality} method {method}: frame {vp8.Length} bytes against {referenceSize}, " +
+            $"{psnr:F3} dB over the visible pixels against {referencePsnr:F3} dB; {(identical ? "identical to" : "differs from")} libwebp's frame");
+
+        // Bounded: the frame.
+        Assert.True(psnr >= referencePsnr - 0.5, $"PSNR {psnr:F3} dB, libwebp {referencePsnr:F3} dB.");
+        Assert.True(vp8.Length <= referenceSize * 1.15, $"{vp8.Length} bytes, libwebp {referenceSize}.");
+
+        // Exact when the frame is: everything around it, once the frame's size field counts its
+        // pad byte as libwebp's does.
+        if (identical)
+        {
+            int sizeAt = webp.Length - Padded(vp8).Length - 4;
+            BitConverter.TryWriteBytes(webp.AsSpan(sizeAt), Padded(vp8).Length);
+            Assert.Equal(reference.GetProperty("fileSize").GetInt32(), webp.Length);
+            Assert.Equal(reference.GetProperty("fileSha256").GetString(), Sha256(webp));
+        }
+    }
+
+    [Fact]
+    public void AlphaReferences_CoverEveryFilterCompressedAndRaw()
+    {
+        var kept = Fixtures.Manifest(Folder).Values.Where(e => e.TryGetProperty("alpha", out _))
+            .SelectMany(e => e.GetProperty("references").EnumerateArray().Concat(e.GetProperty("defaultReferences").EnumerateArray()))
+            .Select(r => (Filter: r.GetProperty("alphaFilter").GetInt32(), Compression: r.GetProperty("alphaCompression").GetInt32()))
+            .ToHashSet();
+
+        Assert.Equal([0, 1, 2, 3], kept.Select(k => k.Filter).Distinct().Order());
+        Assert.Equal([0, 1], kept.Select(k => k.Compression).Distinct().Order());
+    }
+
+    [Fact]
+    public void WithAlpha_TransparentAreasCostLessThanTheColourUnderThem()
+    {
+        // Noise under a transparent half: flattened before coding, as libwebp does unless told
+        // to be exact, so the frame is much smaller than the same pixels made opaque.
+        using var image = new PixelImage(64, 64, PixelLayout.Rgba8);
+        var pixels = image.Pixels.Span;
+        new Random(12).NextBytes(pixels);
+        for (int i = 0; i < 64 * 64; i++)
+            pixels[4 * i + 3] = (byte)(i % 64 < 32 ? 0 : 255);
+        using var opaque = image.ConvertTo(PixelLayout.Rgb8);
+        opaque.Pixels.Span.Clear();
+        for (int i = 0; i < 64 * 64; i++)
+            pixels.Slice(4 * i, 3).CopyTo(opaque.Pixels.Span[(3 * i)..]);
+
+        int withAlpha = Chunks(ImageEncoder.EncodeWebP(image))[2].Data.Length;
+        int withoutAlpha = Chunks(ImageEncoder.EncodeWebP(opaque))[0].Data.Length;
+
+        Assert.True(withAlpha < withoutAlpha * 0.65, $"{withAlpha} bytes with the left half transparent, {withoutAlpha} opaque.");
     }
 
     public static TheoryData<string, int, int, int> EdgeCases() => new()
@@ -214,6 +324,20 @@ public class Vp8EncoderTests(ITestOutputHelper output)
         }
 
         return rgb;
+    }
+
+    /// <summary>The chunks of a WebP file: tag and payload, without the pad byte.</summary>
+    private static List<(string Tag, byte[] Data)> Chunks(byte[] webp)
+    {
+        var chunks = new List<(string, byte[])>();
+        for (int pos = 12; pos + 8 <= webp.Length;)
+        {
+            int size = BitConverter.ToInt32(webp, pos + 4);
+            chunks.Add((System.Text.Encoding.ASCII.GetString(webp, pos, 4), webp.AsSpan(pos + 8, size).ToArray()));
+            pos += 8 + size + (size & 1);
+        }
+
+        return chunks;
     }
 
     private static byte[] Padded(byte[] vp8) => (vp8.Length & 1) == 0 ? vp8 : [.. vp8, 0];

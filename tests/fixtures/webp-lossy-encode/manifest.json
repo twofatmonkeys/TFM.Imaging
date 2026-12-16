@@ -1,5 +1,600 @@
 [
   {
+    "file": "source_alpha_across_100x75.png",
+    "outcome": "decoded",
+    "width": 100,
+    "height": 75,
+    "alpha": true,
+    "seed": 36,
+    "references": [
+      {
+        "quality": 50,
+        "size": 960,
+        "psnr": 23.498,
+        "sha256": "3747a958f49dade311ad028beab42da3f1dc2a897edc35b11800ad2dc329467a",
+        "alphaSize": 37,
+        "alphaSha256": "190761cd048d40f8775ccd4b9fe4e8fb736835dde173631dcc23bd57341a071c",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 1044,
+        "fileSha256": "7f65cb3eef1c0a67e52a48709e2ba12a1a395a4143863b54cf6c6ca4fc4755a1"
+      },
+      {
+        "quality": 75,
+        "size": 1184,
+        "psnr": 23.738,
+        "sha256": "f05f8896abc7ca28988429862de5c4ec7055a912d5d3437f63e76a09b9b2b495",
+        "alphaSize": 37,
+        "alphaSha256": "190761cd048d40f8775ccd4b9fe4e8fb736835dde173631dcc23bd57341a071c",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 1268,
+        "fileSha256": "e9ea9ce70ec7c90c5d99f88d7e7ec229c3725cfe2dd76fca4a2c3946d7bdc723"
+      },
+      {
+        "quality": 90,
+        "size": 1976,
+        "psnr": 25.33,
+        "sha256": "bd629bdf1c90cdb7474dd59d21bd6dc5b57aa6c73dbc36521970d8cf496ba17a",
+        "alphaSize": 37,
+        "alphaSha256": "190761cd048d40f8775ccd4b9fe4e8fb736835dde173631dcc23bd57341a071c",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 2060,
+        "fileSha256": "2ab381ac0a58baac35be1894fecbb452a10db7589355a456dea675d05846af66"
+      }
+    ],
+    "defaultReferences": [
+      {
+        "quality": 50,
+        "size": 960,
+        "psnr": 23.5,
+        "sha256": "b6d4be2f3c20c3f943deaa8d708232754f87dd83aab0947e74d9c60f932eed6a",
+        "alphaSize": 37,
+        "alphaSha256": "190761cd048d40f8775ccd4b9fe4e8fb736835dde173631dcc23bd57341a071c",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 1044,
+        "fileSha256": "cafaad605b25743a026ded887d3c15dc70a0071931f8edc5d2a08d2ef872c341"
+      },
+      {
+        "quality": 75,
+        "size": 1190,
+        "psnr": 23.902,
+        "sha256": "7fccd7b6baa988fa9e831a5a426b38efaac0f9730eaafa1f54b4a36b84019a55",
+        "alphaSize": 37,
+        "alphaSha256": "190761cd048d40f8775ccd4b9fe4e8fb736835dde173631dcc23bd57341a071c",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 1274,
+        "fileSha256": "8978e0c7beff7fe778700c64402d5980e662bcc3588e8b02939db6f02a971f6a"
+      },
+      {
+        "quality": 90,
+        "size": 1964,
+        "psnr": 25.325,
+        "sha256": "ef756f853c6ab7a9748bcedb4e5ef1761c6d7efb64cf7e8089673f5a2dac29a0",
+        "alphaSize": 37,
+        "alphaSha256": "190761cd048d40f8775ccd4b9fe4e8fb736835dde173631dcc23bd57341a071c",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 2048,
+        "fileSha256": "96adedbf555c5333b7792a0c92c7f30f800ca2c695d36a5913552364e84285c9"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_alpha_blob_33x31.png",
+    "outcome": "decoded",
+    "width": 33,
+    "height": 31,
+    "alpha": true,
+    "seed": 33,
+    "references": [
+      {
+        "quality": 50,
+        "size": 360,
+        "psnr": 22.83,
+        "sha256": "4e3e8e5e8d68dc08cc158b706b8be3c367888ddc2fcbfb8cf79f08fca2778cdd",
+        "alphaSize": 305,
+        "alphaSha256": "c172203793764f5ad25e6b875ee0c34af55ec7d1cd3ab5eafc672888e6988eb4",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 712,
+        "fileSha256": "b5bcef438e4350dec839bc211e62e49e53ccfd9913cc80e2f4852b5957a2a8cb"
+      },
+      {
+        "quality": 75,
+        "size": 438,
+        "psnr": 23.493,
+        "sha256": "0b0ff079d732e6ac60182a2f7dbbf7e1ea10ea1bb103dc14beb48033f6347d81",
+        "alphaSize": 305,
+        "alphaSha256": "c172203793764f5ad25e6b875ee0c34af55ec7d1cd3ab5eafc672888e6988eb4",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 790,
+        "fileSha256": "3436a80ca001b13199482e0faada420e6234a22db3701cc484cd6f9acb665709"
+      },
+      {
+        "quality": 90,
+        "size": 640,
+        "psnr": 24.1,
+        "sha256": "4b093e610c6716db7f0d3316c22563b6b2e51be57a5d00fa2637827cf0fc7746",
+        "alphaSize": 305,
+        "alphaSha256": "c172203793764f5ad25e6b875ee0c34af55ec7d1cd3ab5eafc672888e6988eb4",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 992,
+        "fileSha256": "627f953c1f556871dac2dd7135b13aa981df8373ef9169524fdaa256ae686e04"
+      }
+    ],
+    "defaultReferences": [
+      {
+        "quality": 50,
+        "size": 360,
+        "psnr": 22.83,
+        "sha256": "4e3e8e5e8d68dc08cc158b706b8be3c367888ddc2fcbfb8cf79f08fca2778cdd",
+        "alphaSize": 368,
+        "alphaSha256": "4517a53c321e8b571ba6586d9c20063c8bb94b731d98998d5fd3237a09b4b713",
+        "alphaFilter": 3,
+        "alphaCompression": 1,
+        "fileSize": 774,
+        "fileSha256": "a11ebb8278701d806d25c1351085851f7c64885b9b8158adf23b1cf69d9153fc"
+      },
+      {
+        "quality": 75,
+        "size": 438,
+        "psnr": 23.493,
+        "sha256": "a624e4ac58fbc1495d3417da778e461ec1096fccd1d605142bd71b91f66bc7e9",
+        "alphaSize": 368,
+        "alphaSha256": "4517a53c321e8b571ba6586d9c20063c8bb94b731d98998d5fd3237a09b4b713",
+        "alphaFilter": 3,
+        "alphaCompression": 1,
+        "fileSize": 852,
+        "fileSha256": "3f3e458a571c10c1c4a4fc6a41569bd270663493993bd3405f549b9a2e86ba48"
+      },
+      {
+        "quality": 90,
+        "size": 640,
+        "psnr": 24.1,
+        "sha256": "fff6539e526609fd7de1acd0bcf42eb7f0cfb779b5006525c9e8f85f12167abe",
+        "alphaSize": 368,
+        "alphaSha256": "4517a53c321e8b571ba6586d9c20063c8bb94b731d98998d5fd3237a09b4b713",
+        "alphaFilter": 3,
+        "alphaCompression": 1,
+        "fileSize": 1054,
+        "fileSha256": "c8a2d67d797fbfdb0bace96728090dc67d7678798014685007909f5a2b64cfad"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_alpha_columns_80x56.png",
+    "outcome": "decoded",
+    "width": 80,
+    "height": 56,
+    "alpha": true,
+    "seed": 35,
+    "references": [
+      {
+        "quality": 50,
+        "size": 622,
+        "psnr": 24.522,
+        "sha256": "1a5cc3323e6fe0a06a453a1cb582a660303614d80652c6bb23fe00f8daea7208",
+        "alphaSize": 110,
+        "alphaSha256": "2cc01f298fa0883c9ee31ad331e4d4f5ad69f79887c8fc112d3b8329285f1945",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 778,
+        "fileSha256": "e489bbd79109f8a197192e69b4a164b49f726b276915d5dadc543ffdbbaef004"
+      },
+      {
+        "quality": 75,
+        "size": 746,
+        "psnr": 24.988,
+        "sha256": "2f87b484a3228f31ef80dbc3e2aa61a1ab6765970275104470f214ed791ee945",
+        "alphaSize": 110,
+        "alphaSha256": "2cc01f298fa0883c9ee31ad331e4d4f5ad69f79887c8fc112d3b8329285f1945",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 902,
+        "fileSha256": "9115e141aafd30039f3516f834d13fdfbb394088ebdc95bff8f5f72f8af3dc72"
+      },
+      {
+        "quality": 90,
+        "size": 1326,
+        "psnr": 25.625,
+        "sha256": "18e8ab0f92a0faaad524ebb7b471f87aaa592078e6b2a7f01d22e69433318ab5",
+        "alphaSize": 110,
+        "alphaSha256": "2cc01f298fa0883c9ee31ad331e4d4f5ad69f79887c8fc112d3b8329285f1945",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1482,
+        "fileSha256": "1bdb8315a70752be0f642c4ad2cb4afb3f2e58fe01ce1efd3c85ca014ae20a83"
+      }
+    ],
+    "defaultReferences": [
+      {
+        "quality": 50,
+        "size": 614,
+        "psnr": 24.536,
+        "sha256": "274231e044e1a0554ea2051a4b3c355a6c95152e67e0414ad4ba5e2542b1b08d",
+        "alphaSize": 112,
+        "alphaSha256": "4fa100b55e06c4b88dfdddf81035a36012a722aa84326deca92cc3c0fa822b72",
+        "alphaFilter": 2,
+        "alphaCompression": 1,
+        "fileSize": 772,
+        "fileSha256": "ce0fd352ea1e5c54e68295b700c43eaf64b7b2927b5e0ade2daa4a405c48652f"
+      },
+      {
+        "quality": 75,
+        "size": 732,
+        "psnr": 24.977,
+        "sha256": "bd20f787bf70f0f3923b08bdf7564615a39d2f2b213ab5cae642e78cca3e6b9d",
+        "alphaSize": 112,
+        "alphaSha256": "4fa100b55e06c4b88dfdddf81035a36012a722aa84326deca92cc3c0fa822b72",
+        "alphaFilter": 2,
+        "alphaCompression": 1,
+        "fileSize": 890,
+        "fileSha256": "3e692a824c252fabeaa3f7e8468b0761b8ba27de674c180be833122977ce66fc"
+      },
+      {
+        "quality": 90,
+        "size": 1314,
+        "psnr": 25.625,
+        "sha256": "254051dfe27909a6bda87da225e8e373c70c57cd42f1fe3702cc67a3490c4167",
+        "alphaSize": 112,
+        "alphaSha256": "4fa100b55e06c4b88dfdddf81035a36012a722aa84326deca92cc3c0fa822b72",
+        "alphaFilter": 2,
+        "alphaCompression": 1,
+        "fileSize": 1472,
+        "fileSha256": "4bb0b2eb94d6190402d267476facb991ef1dce1a8285c6869849b3ed8cbdde42"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_alpha_cutout_120x88.png",
+    "outcome": "decoded",
+    "width": 120,
+    "height": 88,
+    "alpha": true,
+    "seed": 34,
+    "references": [
+      {
+        "quality": 50,
+        "size": 1024,
+        "psnr": 22.732,
+        "sha256": "af34c7525b91b24311f49ce2e4c7b620cf5307187a19d9124fddefae4b551c8f",
+        "alphaSize": 34,
+        "alphaSha256": "3d8c760b98ba3512cd8f34f2877ee994c6615326c70b7b56e8019dbfaf9980fe",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1104,
+        "fileSha256": "166d660d3fe5d0b6cef7fa3bee62cf1bf443b6c45c35967a418f9660dbcc9359"
+      },
+      {
+        "quality": 75,
+        "size": 1278,
+        "psnr": 22.881,
+        "sha256": "57246420d52ca40fb819baf2e6dc1f57aab21a3357ae071a16d7526485de61ae",
+        "alphaSize": 34,
+        "alphaSha256": "3d8c760b98ba3512cd8f34f2877ee994c6615326c70b7b56e8019dbfaf9980fe",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1358,
+        "fileSha256": "c71f8c25b7b3b5eae48f3b3fd40d06d8155b0096c7d6a5b2865dffad1fc54346"
+      },
+      {
+        "quality": 90,
+        "size": 2002,
+        "psnr": 24.33,
+        "sha256": "ed98826a04468b80cbeacafa913804f981f4dc99508966de4e78b26d81255d51",
+        "alphaSize": 34,
+        "alphaSha256": "3d8c760b98ba3512cd8f34f2877ee994c6615326c70b7b56e8019dbfaf9980fe",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 2082,
+        "fileSha256": "bd75090e56727541f4bc4e2e1d791daab4980f45a72b3020a030064d64d1bb6f"
+      }
+    ],
+    "defaultReferences": [
+      {
+        "quality": 50,
+        "size": 1024,
+        "psnr": 22.725,
+        "sha256": "e6740da619cea47d91b676fb9a666c50d3f50e245be07295583dd0d4be99f673",
+        "alphaSize": 46,
+        "alphaSha256": "f5c1026889a078ff61ef43068bf0b6f679ba5561157069bffeb786edafa18d20",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1116,
+        "fileSha256": "7b5a6a8a73f1e097ad016f1eb832ba6d4d8b6c17f0d9681fccfeb19c55233cb2"
+      },
+      {
+        "quality": 75,
+        "size": 1272,
+        "psnr": 22.865,
+        "sha256": "48c0d12b1cb61d3dd859f7cedd3c1434553ed7660ceb9c38f7d860e6b7edc542",
+        "alphaSize": 46,
+        "alphaSha256": "f5c1026889a078ff61ef43068bf0b6f679ba5561157069bffeb786edafa18d20",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1364,
+        "fileSha256": "111703f742327239042499621ed5dafe7caff15a56bc3059a4f64dc22663334d"
+      },
+      {
+        "quality": 90,
+        "size": 1996,
+        "psnr": 24.333,
+        "sha256": "d4bd65982791eb344682b6fe7792d74d5007f7e97880691b7209f0afc29cd866",
+        "alphaSize": 46,
+        "alphaSha256": "f5c1026889a078ff61ef43068bf0b6f679ba5561157069bffeb786edafa18d20",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 2088,
+        "fileSha256": "8e70a0986130e9ccaa7c8225dc9ebe748d73d3fbed1d46cbf8bb1e079169fc52"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_alpha_disc_97x61.png",
+    "outcome": "decoded",
+    "width": 97,
+    "height": 61,
+    "alpha": true,
+    "seed": 32,
+    "references": [
+      {
+        "quality": 50,
+        "size": 730,
+        "psnr": 26.715,
+        "sha256": "e18cf96474342869bb187cceec935af51132cf1a85c90b71d17b906727bc3ab6",
+        "alphaSize": 636,
+        "alphaSha256": "d493cb8bb2e08f11a9dea89966d2d735445f6fdeaebbeb814a25cbc6ed3c2df4",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1412,
+        "fileSha256": "21271c60e8e000f1d73f2294252b2c689e98f05e807ac8558f3cdae545db079d"
+      },
+      {
+        "quality": 75,
+        "size": 890,
+        "psnr": 27.735,
+        "sha256": "b39efc1dae4bfc6a5414c25b0e81e718437e4cba8131ae10583bf1f940462522",
+        "alphaSize": 636,
+        "alphaSha256": "d493cb8bb2e08f11a9dea89966d2d735445f6fdeaebbeb814a25cbc6ed3c2df4",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1572,
+        "fileSha256": "90f635cf78b577529bb3cfe21582a767d695a336ba7a5e43244f069a51074374"
+      },
+      {
+        "quality": 90,
+        "size": 1314,
+        "psnr": 28.582,
+        "sha256": "b7e9be17feb1a4f4da4a56df489c6a59709a7f2af968fccd033413c066220769",
+        "alphaSize": 636,
+        "alphaSha256": "d493cb8bb2e08f11a9dea89966d2d735445f6fdeaebbeb814a25cbc6ed3c2df4",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 1996,
+        "fileSha256": "9cf656e13908527bf617344235b1d48d5f1895149df6a24878dda259c8700e76"
+      }
+    ],
+    "defaultReferences": [
+      {
+        "quality": 50,
+        "size": 732,
+        "psnr": 26.715,
+        "sha256": "83ddba9fe8be608cf70222b6b7f2f521879ab91b7ab946d6252ce55e44c66d30",
+        "alphaSize": 804,
+        "alphaSha256": "98052b5a5f528954f79383a7f3c3d8677670d4682624d875817dd687733318aa",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 1582,
+        "fileSha256": "471c2e26c7f50c13f24c83281c7c099197ce6ca68db7393ac0635c487e2ec52e"
+      },
+      {
+        "quality": 75,
+        "size": 880,
+        "psnr": 27.76,
+        "sha256": "370a347328d5b8bb5a8000997037cb663b8cb80f01d2d511f1fe7f8dc20bea71",
+        "alphaSize": 804,
+        "alphaSha256": "98052b5a5f528954f79383a7f3c3d8677670d4682624d875817dd687733318aa",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 1730,
+        "fileSha256": "3e1ef8f92d7758dbee7f78ae94400befabbada213d714445b7ebbc27b6643c54"
+      },
+      {
+        "quality": 90,
+        "size": 1312,
+        "psnr": 28.611,
+        "sha256": "69c671ba6dd5c2e8b1d7b7c85c9c58a2d390673040fa3a31607202a9d5ee2a0f",
+        "alphaSize": 804,
+        "alphaSha256": "98052b5a5f528954f79383a7f3c3d8677670d4682624d875817dd687733318aa",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 2162,
+        "fileSha256": "63c43872983b597aa850ffa07fef7d2b09211607891f9266423cfd3ce3c9f4c3"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_alpha_noise_40x30.png",
+    "outcome": "decoded",
+    "width": 40,
+    "height": 30,
+    "alpha": true,
+    "seed": 37,
+    "references": [
+      {
+        "quality": 50,
+        "size": 366,
+        "psnr": 22.479,
+        "sha256": "aab6a6fede9ca3bdf238eac46f64016acdb37a67232e2a2bc8cb99d96b45c0b6",
+        "alphaSize": 1201,
+        "alphaSha256": "59fb832ddd293d6211d662914ef006e078ed43b021227bd8e44af7a0651b1c86",
+        "alphaFilter": 0,
+        "alphaCompression": 0,
+        "fileSize": 1614,
+        "fileSha256": "bfbc3904b57ff6d61b17afcbefbdee330bca05e994e77f3005f4e94885baeb08"
+      },
+      {
+        "quality": 75,
+        "size": 448,
+        "psnr": 23.037,
+        "sha256": "0731650630a6ec356d59162fd713ea2056ea9d8415f7fcf9debfeb1e2fe79149",
+        "alphaSize": 1201,
+        "alphaSha256": "59fb832ddd293d6211d662914ef006e078ed43b021227bd8e44af7a0651b1c86",
+        "alphaFilter": 0,
+        "alphaCompression": 0,
+        "fileSize": 1696,
+        "fileSha256": "562a0fa901f4d4d203c5adb985631394e7d58b0aafec7f801ae2a5fb77f28a4e"
+      },
+      {
+        "quality": 90,
+        "size": 676,
+        "psnr": 23.131,
+        "sha256": "9cd1b09146ede143be3783018c70fbe0ed6c3a97da0a2a096b89e4eb7865b8c6",
+        "alphaSize": 1201,
+        "alphaSha256": "59fb832ddd293d6211d662914ef006e078ed43b021227bd8e44af7a0651b1c86",
+        "alphaFilter": 0,
+        "alphaCompression": 0,
+        "fileSize": 1924,
+        "fileSha256": "3d41b3146a0b885b5cafd8dd84248c23da07126d926d94c4bab639c85c0dfd92"
+      }
+    ],
+    "defaultReferences": [
+      {
+        "quality": 50,
+        "size": 366,
+        "psnr": 22.486,
+        "sha256": "93e79512e9e5a7f1d01853ad00c2c6263c4a463dc8f368825f6c10a2c3f2d1b0",
+        "alphaSize": 1201,
+        "alphaSha256": "59fb832ddd293d6211d662914ef006e078ed43b021227bd8e44af7a0651b1c86",
+        "alphaFilter": 0,
+        "alphaCompression": 0,
+        "fileSize": 1614,
+        "fileSha256": "c5ea86a9de0f3fc83bba6311175f72f5fc777aed0297ff0d49e0806dacdea94b"
+      },
+      {
+        "quality": 75,
+        "size": 446,
+        "psnr": 23.036,
+        "sha256": "3bd3d7bbcc393305e075859af141ef32bd8ab7bbfb046bc98d4e1eb2e6c3338a",
+        "alphaSize": 1201,
+        "alphaSha256": "59fb832ddd293d6211d662914ef006e078ed43b021227bd8e44af7a0651b1c86",
+        "alphaFilter": 0,
+        "alphaCompression": 0,
+        "fileSize": 1694,
+        "fileSha256": "1607b222078ef8ca1d07cadf798137af6274c1985555a875d7e85860c77f4da4"
+      },
+      {
+        "quality": 90,
+        "size": 676,
+        "psnr": 23.131,
+        "sha256": "9cd1b09146ede143be3783018c70fbe0ed6c3a97da0a2a096b89e4eb7865b8c6",
+        "alphaSize": 1201,
+        "alphaSha256": "59fb832ddd293d6211d662914ef006e078ed43b021227bd8e44af7a0651b1c86",
+        "alphaFilter": 0,
+        "alphaCompression": 0,
+        "fileSize": 1924,
+        "fileSha256": "3d41b3146a0b885b5cafd8dd84248c23da07126d926d94c4bab639c85c0dfd92"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
+    "file": "source_alpha_ramp_64x48.png",
+    "outcome": "decoded",
+    "width": 64,
+    "height": 48,
+    "alpha": true,
+    "seed": 31,
+    "references": [
+      {
+        "quality": 50,
+        "size": 482,
+        "psnr": 24.072,
+        "sha256": "8a540d88dff907df40523aa416b1f254423ade0bd1c863b16462fa173cf43a27",
+        "alphaSize": 35,
+        "alphaSha256": "4b4d15c4efb808d2c099cd072d1b36530f9c271619c847b14656cb4a0c8f3b98",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 564,
+        "fileSha256": "1f9ee94b754ee58975bbf811ed583298f7ae11a22feae00ac25ac304bde82f43"
+      },
+      {
+        "quality": 75,
+        "size": 564,
+        "psnr": 24.527,
+        "sha256": "35b70c32363a41a8fa09068e283ebb1609898a01a387b0e9818d44ae42f5f038",
+        "alphaSize": 35,
+        "alphaSha256": "4b4d15c4efb808d2c099cd072d1b36530f9c271619c847b14656cb4a0c8f3b98",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 646,
+        "fileSha256": "175c9d39648751692519651b34031aab1344c90e3e0bea0796c8c9ece0d92c74"
+      },
+      {
+        "quality": 90,
+        "size": 914,
+        "psnr": 24.789,
+        "sha256": "cae19ddbf4fc4135b10e5f0ba7d161217dc818bea50bcdef739da65cabd87f1e",
+        "alphaSize": 35,
+        "alphaSha256": "4b4d15c4efb808d2c099cd072d1b36530f9c271619c847b14656cb4a0c8f3b98",
+        "alphaFilter": 0,
+        "alphaCompression": 1,
+        "fileSize": 996,
+        "fileSha256": "bc6da771cc38303e24150996d6d84697a3d5a235fe31f0cd2cdce323eb363c68"
+      }
+    ],
+    "defaultReferences": [
+      {
+        "quality": 50,
+        "size": 482,
+        "psnr": 24.085,
+        "sha256": "912811928da4b44dc35c32930cc6c30723db09de6e748961a3372fb6739a1535",
+        "alphaSize": 47,
+        "alphaSha256": "8bddf0165fd64e22ca7b291a5f5a6d9b783c024775cab8ae017c552d402f5109",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 576,
+        "fileSha256": "d7d8bf8cf352d2e9012f32c4ee6dbe952fa81b73152c6a75762db01366bb371b"
+      },
+      {
+        "quality": 75,
+        "size": 564,
+        "psnr": 24.529,
+        "sha256": "c92436a614c25274f18a7c34e66488a5374cfecb8879de981e2b221e3bae8938",
+        "alphaSize": 47,
+        "alphaSha256": "8bddf0165fd64e22ca7b291a5f5a6d9b783c024775cab8ae017c552d402f5109",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 658,
+        "fileSha256": "395f3d10294b49e367fee25122d01dbc4abe37595618139e1a645ba9b77ad1a4"
+      },
+      {
+        "quality": 90,
+        "size": 908,
+        "psnr": 24.795,
+        "sha256": "fbc392e6c1a4928ab88a47a26c399822f398a301eac62cdc2a9a9099d04323f5",
+        "alphaSize": 47,
+        "alphaSha256": "8bddf0165fd64e22ca7b291a5f5a6d9b783c024775cab8ae017c552d402f5109",
+        "alphaFilter": 1,
+        "alphaCompression": 1,
+        "fileSize": 1002,
+        "fileSha256": "28e2ae04d568d357fb3b864ba5a08e0f911a850449ef7330701331bfc15e9d1d"
+      }
+    ],
+    "encodedBy": "Pillow 13.0.0, libwebp 1.6.0"
+  },
+  {
     "file": "source_photo_1024x768.png",
     "outcome": "decoded",
     "width": 1024,

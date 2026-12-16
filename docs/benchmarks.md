@@ -386,7 +386,8 @@ optimised; the first ten take 245 ms against 359 ms in total.
 
 SkiaSharp 3.119 encodes lossy WebP at libwebp's method 3 and lossless at method 0 (read from
 Skia's `SkWebpEncoderImpl.cpp`). TFM.Imaging now does the same by default, byte for byte what
-libwebp writes at those methods (lossy frames of opaque images; every lossless file), with
+libwebp writes at those methods (lossy frames, of opaque images at that commit and of images
+with transparency since; every lossless file), with
 method 4 behind `WebPEncodeOptions.HigherEffort` and `RenderOptions.WebPHigherEffort`. Same
 `--job short` run, encode and thumbnail classes only, at `bbcf346`, ms. Raw:
 [webp-effort](../benchmarks/results/webp-effort/).
@@ -405,6 +406,37 @@ method 4 behind `WebPEncodeOptions.HigherEffort` and `RenderOptions.WebPHigherEf
   is weighed, so the files are within a percent of each other. The remaining 1.4x is tuning.
 - An alpha plane can take longer at method 3 than at method 4 (M/photo_rgba.png lossy q80, 347 ms
   against 287 ms, measured by alternation outside this run), for a smaller ALPH chunk.
+
+### Lossy WebP with transparency as libwebp writes it
+
+Since then a lossy file of an image with transparency is made as libwebp makes it by default:
+chroma averaged weighted by alpha, transparent areas flattened, and the alpha plane filtered when
+libwebp's estimate says so (two codings of the plane at method 4, or above 192 alpha levels).
+Before and after, lossy quality 80, the two builds alternated in one process on .NET 10, median
+ms and bytes. PSNR is over the opaque pixels within 2 pixels of any transparency, against the
+source, in dB.
+
+| Case | Method | Before ms | After ms | Before B | After B | Edge PSNR before | after |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| M/photo_rgba.png 1024x768 | 3 | 368.6 | 354.3 | 42,516 | 42,914 | 38.33 | 38.44 |
+| M/photo_rgba.png 1024x768 | 4 | 277.6 | 267.2 | 43,214 | 43,548 | 38.36 | 38.51 |
+| source_alpha_disc_97x61.png | 3 | 4.07 | 3.77 | 2,100 | 1,832 | 34.15 | 34.90 |
+| source_alpha_disc_97x61.png | 4 | 4.80 | 6.45 | 2,006 | 1,666 | 34.38 | 34.90 |
+| source_alpha_cutout_120x88.png | 3 | 4.84 | 4.39 | 1,460 | 1,558 | 24.26 | 25.62 |
+| source_alpha_cutout_120x88.png | 4 | 4.81 | 4.42 | 1,470 | 1,560 | 24.27 | 25.62 |
+| source_rgba_alpha_ramp_96x64.png | 3 | 3.46 | 2.66 | 1,012 | 942 | 20.13 | 20.35 |
+| source_rgba_alpha_ramp_96x64.png | 4 | 3.91 | 4.33 | 1,016 | 950 | 20.17 | 20.41 |
+
+The last three are test fixtures (`tests/fixtures/webp-lossy-encode`, `webp-lossless`).
+
+- Time is within a few percent either way on the photograph. A second coding of the plane at
+  method 4 shows on small images with many alpha levels (the 97 x 61 disc, 34% longer).
+- Size moves both ways, by up to a sixth on the small images and under 1% on the photograph: a
+  filtered plane and flattened transparent areas save bytes, while weighted chroma keeps edges
+  that the plain average blurred into the hidden colour, which costs some.
+- Edges next to transparency are better in every case here. Over partly transparent pixels
+  alone, counted without regard to how transparent they are, the 97 x 61 disc lost 0.25 dB
+  while its file shrank by 13% to 17%; the other cases gained.
 
 ## Reproduce
 

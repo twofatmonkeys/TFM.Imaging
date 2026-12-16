@@ -8,8 +8,8 @@ using TFM.Imaging.Internal;
 namespace TFM.Imaging.WebP.Lossy;
 
 /// <summary>
-/// Encodes RGB to a VP8 key frame, the payload of a lossy WebP's 'VP8 ' chunk, as libwebp 1.6.0
-/// does with its default configuration at method 3 (what Skia asks for) or method 4
+/// Encodes RGB, weighed by an alpha plane when there is one, to a VP8 key frame, the payload of a
+/// lossy WebP's 'VP8 ' chunk, as libwebp 1.6.0 does with its default configuration at method 3 (what Skia asks for) or method 4
 /// (what cwebp and Pillow use unless told otherwise): four segments from a susceptibility
 /// analysis, rate-distortion chosen intra 16x16, intra 4x4 and chroma modes without trellis
 /// quantisation, chroma DC error diffusion below quality 99, probabilities refreshed from token
@@ -108,6 +108,16 @@ internal sealed partial class Vp8Encoder : IDisposable
     /// <paramref name="method"/> is libwebp's: 3 or 4.
     /// </summary>
     public static PooledBuffer Encode(ReadOnlySpan<byte> rgb, int width, int height, int quality, int method)
+        => Encode(rgb, [], width, height, quality, method);
+
+    /// <summary>
+    /// As the other overload, for an image with transparency: <paramref name="alpha"/> is its
+    /// alpha plane, one byte a pixel, or empty for an opaque image. The plane is not coded here
+    /// (it goes in an ALPH chunk); it shapes the frame as libwebp lets it with <c>exact</c> off:
+    /// chroma is averaged weighted by alpha and transparent areas are flattened
+    /// (<see cref="Vp8EncoderYuv.Convert(ReadOnlySpan{byte}, ReadOnlySpan{byte}, int, int, Span{byte}, Span{byte}, Span{byte})"/>).
+    /// </summary>
+    public static PooledBuffer Encode(ReadOnlySpan<byte> rgb, ReadOnlySpan<byte> alpha, int width, int height, int quality, int method)
     {
         if (method is not (3 or 4))
             throw new ArgumentOutOfRangeException(nameof(method), method, "The lossy encoder ports libwebp's methods 3 and 4.");
@@ -121,9 +131,11 @@ internal sealed partial class Vp8Encoder : IDisposable
             throw new ArgumentOutOfRangeException(nameof(quality), quality, "The quality must be from 1 to 100.");
         if (rgb.Length != (long)width * height * 3)
             throw new ArgumentException($"The RGB buffer must be {(long)width * height * 3} bytes for {width}x{height}, not {rgb.Length}.", nameof(rgb));
+        if (!alpha.IsEmpty && alpha.Length != width * height)
+            throw new ArgumentException($"The alpha plane must be {width * height} bytes for {width}x{height}, not {alpha.Length}.", nameof(alpha));
 
         using var encoder = new Vp8Encoder(width, height, quality, method);
-        Vp8EncoderYuv.Convert(rgb, width, height,
+        Vp8EncoderYuv.Convert(rgb, alpha, width, height,
             encoder._yPlane.AsSpan(0, width * height),
             encoder._uPlane.AsSpan(0, encoder._uvStride * ((height + 1) >> 1)),
             encoder._vPlane.AsSpan(0, encoder._uvStride * ((height + 1) >> 1)));

@@ -16,6 +16,22 @@ libwebp's padded payload, recorded for reference only: the encoder's quantiser c
 double precision pow(), so its bytes are not tested for identity.
 
 The encoder is held to PSNR >= reference - 0.5 dB and size <= reference + 15%.
+
+Sources with transparency ("alpha": true) are the same photo content under an alpha plane, RGBA
+PNGs, encoded as Pillow does by default: exact off, so libwebp averages chroma weighted by alpha
+and flattens fully transparent blocks before coding the frame, and alpha_filtering 1 (fast), so it
+may filter the plane. The planes are chosen so that libwebp keeps each filter somewhere: none,
+horizontal, vertical and gradient, compressed and raw ("alphaFilter", "alphaCompression", read from
+the first byte of libwebp's ALPH chunk). Their references add:
+
+  "alphaSize", "alphaSha256"  the ALPH chunk's payload, header byte included, unpadded. Integer
+                              arithmetic throughout, so the C# test holds the encoder to this hash.
+  "fileSize", "fileSha256"    Pillow's whole file. The C# test compares its own file with it, with
+                              the 'VP8 ' size field made to count the pad byte as libwebp does,
+                              whenever its frame is libwebp's (it reports whether it is).
+
+and their "psnr" is over the RGB samples of the pixels that are not fully transparent, since the
+colour under alpha 0 is not kept.
 """
 import io
 import math
@@ -23,13 +39,56 @@ import math
 import PIL
 from PIL import Image, features
 
-from common import photo_rgb, sha256, write_bytes, write_manifest
+from common import alpha_ramp, lcg, photo_rgb, rgba_from_rgb, sha256, write_bytes, write_manifest
 
 FOLDER = "webp-lossy-encode"
 ENCODED_BY = f"Pillow {PIL.__version__}, libwebp {features.version('webp')}"
 QUALITIES = (50, 75, 90)
 SOURCES = [(64, 48, 21), (257, 129, 22), (1024, 768, 23)]
 entries = []
+
+
+def clamp(v):
+    return max(0, min(255, int(v)))
+
+
+def disc(w, h, inner, slope):
+    """Opaque in the middle, fading to transparent corners."""
+    return bytes(clamp(255 * (inner - slope * math.hypot(x - w / 2, y - h / 2) / (min(w, h) / 2)))
+                 for y in range(h) for x in range(w))
+
+
+def cutout(w, h):
+    """Two levels: fully transparent rectangles covering whole 8x8 blocks, the rest opaque."""
+    return bytes(0 if (x % 32 < 17 and y % 24 < 16) else 255 for y in range(h) for x in range(w))
+
+
+def columns(w, h):
+    """Every column its own level, the same down the image: the vertical filter predicts it."""
+    levels = lcg(5)
+    column = [next(levels) for _ in range(w)]
+    return bytes(column[x] for y in range(h) for x in range(w))
+
+
+def across(w, h):
+    return bytes(x * 255 // (w - 1) for y in range(h) for x in range(w))
+
+
+def noise(w, h):
+    values = lcg(9)
+    return bytes(next(values) for _ in range(w * h))
+
+
+# (name, width, height, seed, alpha plane)
+ALPHA_SOURCES = [
+    ("ramp", 64, 48, 31, alpha_ramp),
+    ("disc", 97, 61, 32, lambda w, h: disc(w, h, 1.35, 1.7)),
+    ("blob", 33, 31, 33, lambda w, h: disc(w, h, 1.3, 1.6)),
+    ("cutout", 120, 88, 34, cutout),
+    ("columns", 80, 56, 35, columns),
+    ("across", 100, 75, 36, across),
+    ("noise", 40, 30, 37, noise),
+]
 
 
 def png(image):
@@ -80,8 +139,42 @@ for width, height, seed in SOURCES:
     entries.append({"file": source_file, "outcome": "decoded", "width": width, "height": height,
                     "seed": seed, "references": by_method[4], "defaultReferences": by_method[3], "encodedBy": ENCODED_BY})
 
+for name, width, height, seed, plane in ALPHA_SOURCES:
+    alpha = plane(width, height)
+    rgba = rgba_from_rgb(photo_rgb(width, height, seed=seed), alpha)
+    image = Image.frombytes("RGBA", (width, height), rgba)
+    source_file = f"source_alpha_{name}_{width}x{height}.png"
+    write_bytes(FOLDER, source_file, png(image))
+    visible = [i for i in range(width * height) if alpha[i] != 0]
+    wanted = bytes(rgba[4 * i + c] for i in visible for c in range(3))
+    by_method = {}
+    for method in (4, 3):
+        references = by_method[method] = []
+        for quality in QUALITIES:
+            buf = io.BytesIO()
+            image.save(buf, "WEBP", quality=quality, method=method)
+            webp = buf.getvalue()
+            parts = chunks(webp)
+            assert [p[0] for p in parts] == [b"VP8X", b"ALPH", b"VP8 "], [p[0] for p in parts]
+            alph, vp8 = parts[1][1], parts[2][1]
+            assert len(vp8) % 2 == 0, "libwebp counts the pad byte of an odd frame in the chunk size"
+            decoded = Image.open(io.BytesIO(webp)).convert("RGBA").tobytes()
+            assert decoded[3::4] == alpha
+            got = bytes(decoded[4 * i + c] for i in visible for c in range(3))
+            references.append({"quality": quality, "size": len(vp8), "psnr": psnr(wanted, got), "sha256": sha256(vp8),
+                               "alphaSize": len(alph), "alphaSha256": sha256(alph),
+                               "alphaFilter": alph[0] >> 2 & 3, "alphaCompression": alph[0] & 3,
+                               "fileSize": len(webp), "fileSha256": sha256(webp)})
+    entries.append({"file": source_file, "outcome": "decoded", "width": width, "height": height, "alpha": True,
+                    "seed": seed, "references": by_method[4], "defaultReferences": by_method[3], "encodedBy": ENCODED_BY})
+
+kept = {(r["alphaFilter"], r["alphaCompression"]) for e in entries if e.get("alpha")
+        for r in e["references"] + e["defaultReferences"]}
+assert {f for f, _ in kept} == {0, 1, 2, 3} and {c for _, c in kept} == {0, 1}, kept
+
 write_manifest(FOLDER, entries)
 print(len(entries), "sources,", ENCODED_BY)
 for e in entries:
-    print(e["file"], "method 4", [(r["quality"], r["size"], r["psnr"]) for r in e["references"]])
-    print(e["file"], "method 3", [(r["quality"], r["size"], r["psnr"]) for r in e["defaultReferences"]])
+    extra = (lambda r: (r["alphaFilter"], r["alphaCompression"], r["alphaSize"])) if e.get("alpha") else (lambda r: ())
+    print(e["file"], "method 4", [(r["quality"], r["size"], r["psnr"]) + extra(r) for r in e["references"]])
+    print(e["file"], "method 3", [(r["quality"], r["size"], r["psnr"]) + extra(r) for r in e["defaultReferences"]])
