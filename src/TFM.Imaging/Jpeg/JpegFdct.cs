@@ -125,6 +125,8 @@ internal static class JpegFdct
     private static void RowsVector(ReadOnlySpan<byte> samples, int stride, Span<int> data)
     {
         const int round = 1 << (ConstBits - Pass1Bits - 1);
+        // The slices check the lengths once; the loads and stores below go unchecked.
+        ref int first = ref MemoryMarshal.GetReference(data[..64]);
         for (int r = 0; r < 8; r++)
         {
             var row = Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(samples.Slice(r * stride, 8))).AsByte();
@@ -144,7 +146,7 @@ internal static class JpegFdct
             // by 2^ConstBits that the descale takes back.
             ((even * Vector128.Create(1 << ConstBits, -(1 << ConstBits), Fix0541196100 + Fix0765366865, Fix0541196100 - Fix1847759065)
                 + Vector128.Shuffle(even, Vector128.Create(1, 0, 3, 2)) * Vector128.Create(1 << ConstBits, 1 << ConstBits, Fix0541196100, Fix0541196100)
-                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).CopyTo(data.Slice(r * 8, 4));
+                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).StoreUnsafe(ref first, (nuint)(r * 8));
 
             // Columns 1, 3, 5 and 7, each from tmp7, tmp6, tmp5 and tmp4.
             ((Vector128.Shuffle(differences, Vector128.Create(0, 0, 0, 0)) * Vector128.Create(
@@ -155,7 +157,7 @@ internal static class JpegFdct
                     Fix1175875602 - Fix0390180644, Fix1175875602 - Fix2562915447, Fix2053119869 - Fix2562915447 - Fix0390180644 + Fix1175875602, Fix1175875602)
                 + Vector128.Shuffle(differences, Vector128.Create(3, 3, 3, 3)) * Vector128.Create(
                     Fix1175875602 - Fix0899976223, Fix1175875602 - Fix1961570560, Fix1175875602, Fix0298631336 - Fix0899976223 - Fix1961570560 + Fix1175875602)
-                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).CopyTo(data.Slice(r * 8 + 4, 4));
+                + Vector128.Create(round)) >> (ConstBits - Pass1Bits)).StoreUnsafe(ref first, (nuint)(r * 8 + 4));
         }
     }
 
@@ -218,16 +220,20 @@ internal static class JpegFdct
     /// <summary><see cref="ColumnsQuantiseScalar"/> with four columns in a vector.</summary>
     private static ulong ColumnsQuantiseVector(Span<int> data, ReadOnlySpan<uint> divisors, Span<short> output)
     {
+        // The slices check the lengths once; the loads and stores below go unchecked.
+        ref int first = ref MemoryMarshal.GetReference(data[..64]);
+        ref uint table = ref MemoryMarshal.GetReference(divisors[..DivisorsLength]);
+        ref short target = ref MemoryMarshal.GetReference(output[..64]);
         for (int c = 0; c < 8; c += 4)
         {
-            var d0 = Vector128.Create<int>(data.Slice(c, 4));
-            var d1 = Vector128.Create<int>(data.Slice(8 + c, 4));
-            var d2 = Vector128.Create<int>(data.Slice(16 + c, 4));
-            var d3 = Vector128.Create<int>(data.Slice(24 + c, 4));
-            var d4 = Vector128.Create<int>(data.Slice(32 + c, 4));
-            var d5 = Vector128.Create<int>(data.Slice(40 + c, 4));
-            var d6 = Vector128.Create<int>(data.Slice(48 + c, 4));
-            var d7 = Vector128.Create<int>(data.Slice(56 + c, 4));
+            var d0 = Vector128.LoadUnsafe(ref first, (nuint)(c));
+            var d1 = Vector128.LoadUnsafe(ref first, (nuint)(8 + c));
+            var d2 = Vector128.LoadUnsafe(ref first, (nuint)(16 + c));
+            var d3 = Vector128.LoadUnsafe(ref first, (nuint)(24 + c));
+            var d4 = Vector128.LoadUnsafe(ref first, (nuint)(32 + c));
+            var d5 = Vector128.LoadUnsafe(ref first, (nuint)(40 + c));
+            var d6 = Vector128.LoadUnsafe(ref first, (nuint)(48 + c));
+            var d7 = Vector128.LoadUnsafe(ref first, (nuint)(56 + c));
 
             var tmp0 = d0 + d7;
             var tmp7 = d0 - d7;
@@ -246,11 +252,11 @@ internal static class JpegFdct
             // The rounding term of each descale, added once on the way.
             var roundEven = Vector128.Create(1 << (Pass1Bits - 1));
             var round = Vector128.Create(1 << (ConstBits + Pass1Bits - 1));
-            Quantise((tmp10 + tmp11 + roundEven) >> Pass1Bits, divisors, c, data);
-            Quantise((tmp10 - tmp11 + roundEven) >> Pass1Bits, divisors, 32 + c, data);
+            Quantise((tmp10 + tmp11 + roundEven) >> Pass1Bits, ref table, c, ref first);
+            Quantise((tmp10 - tmp11 + roundEven) >> Pass1Bits, ref table, 32 + c, ref first);
             var z1 = (tmp12 + tmp13) * Fix0541196100 + round;
-            Quantise((z1 + tmp13 * Fix0765366865) >> (ConstBits + Pass1Bits), divisors, 16 + c, data);
-            Quantise((z1 + tmp12 * -Fix1847759065) >> (ConstBits + Pass1Bits), divisors, 48 + c, data);
+            Quantise((z1 + tmp13 * Fix0765366865) >> (ConstBits + Pass1Bits), ref table, 16 + c, ref first);
+            Quantise((z1 + tmp12 * -Fix1847759065) >> (ConstBits + Pass1Bits), ref table, 48 + c, ref first);
 
             var z2 = tmp5 + tmp6;
             var z3 = tmp4 + tmp6;
@@ -262,31 +268,31 @@ internal static class JpegFdct
             z3 = z3 * -Fix1961570560 + z5;
             z4 = z4 * -Fix0390180644 + z5;
 
-            Quantise((tmp4 * Fix0298631336 + z1 + z3) >> (ConstBits + Pass1Bits), divisors, 56 + c, data);
-            Quantise((tmp5 * Fix2053119869 + z2 + z4) >> (ConstBits + Pass1Bits), divisors, 40 + c, data);
-            Quantise((tmp6 * Fix3072711026 + z2 + z3) >> (ConstBits + Pass1Bits), divisors, 24 + c, data);
-            Quantise((tmp7 * Fix1501321110 + z1 + z4) >> (ConstBits + Pass1Bits), divisors, 8 + c, data);
+            Quantise((tmp4 * Fix0298631336 + z1 + z3) >> (ConstBits + Pass1Bits), ref table, 56 + c, ref first);
+            Quantise((tmp5 * Fix2053119869 + z2 + z4) >> (ConstBits + Pass1Bits), ref table, 40 + c, ref first);
+            Quantise((tmp6 * Fix3072711026 + z2 + z3) >> (ConstBits + Pass1Bits), ref table, 24 + c, ref first);
+            Quantise((tmp7 * Fix1501321110 + z1 + z4) >> (ConstBits + Pass1Bits), ref table, 8 + c, ref first);
         }
 
         ulong nonZero = 0;
         for (int r = 0; r < 8; r++)
         {
-            var row = Vector128.Narrow(Vector128.Create<int>(data.Slice(r * 8, 4)), Vector128.Create<int>(data.Slice(r * 8 + 4, 4)));
-            row.CopyTo(output.Slice(r * 8, 8));
+            var row = Vector128.Narrow(Vector128.LoadUnsafe(ref first, (nuint)(r * 8)), Vector128.LoadUnsafe(ref first, (nuint)(r * 8 + 4)));
+            row.StoreUnsafe(ref target, (nuint)(r * 8));
             nonZero |= (ulong)(~Vector128.Equals(row, Vector128<short>.Zero).ExtractMostSignificantBits() & 0xFF) << (r * 8);
         }
 
         return nonZero;
     }
 
-    /// <summary>Quantises the four coefficients from place <paramref name="at"/> of the block and puts them back in <paramref name="data"/>.</summary>
-    private static void Quantise(Vector128<int> values, ReadOnlySpan<uint> divisors, int at, Span<int> data)
+    /// <summary>Quantises the four coefficients from place <paramref name="at"/> of the block and puts them back there: <paramref name="first"/> is the block, <paramref name="table"/> the divisors.</summary>
+    private static void Quantise(Vector128<int> values, ref uint table, int at, ref int first)
     {
         var sign = values >> 31;
-        var magnitude = ((values ^ sign) - sign).AsUInt32() + Vector128.Create<uint>(divisors.Slice(64 + at, 4));
-        magnitude = (magnitude * Vector128.Create<uint>(divisors.Slice(at, 4))) >> 16;
-        magnitude = (magnitude * Vector128.Create<uint>(divisors.Slice(128 + at, 4))) >> 16;
-        ((magnitude.AsInt32() ^ sign) - sign).CopyTo(data.Slice(at, 4));
+        var magnitude = ((values ^ sign) - sign).AsUInt32() + Vector128.LoadUnsafe(ref table, (nuint)(64 + at));
+        magnitude = (magnitude * Vector128.LoadUnsafe(ref table, (nuint)(at))) >> 16;
+        magnitude = (magnitude * Vector128.LoadUnsafe(ref table, (nuint)(128 + at))) >> 16;
+        ((magnitude.AsInt32() ^ sign) - sign).StoreUnsafe(ref first, (nuint)(at));
     }
 
     /// <summary>
