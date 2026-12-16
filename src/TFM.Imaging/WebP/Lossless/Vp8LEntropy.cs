@@ -71,7 +71,8 @@ internal static class Vp8LEntropy
 
     public static int Log2Floor(uint n) => BitOperations.Log2(n);
 
-    /// <summary>a / b rounded half away from zero.</summary>
+    /// <summary>a / b rounded half away from zero. Inlined so that a constant divisor becomes a multiply: as a call it is a 64-bit division each time.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static long DivRound(long a, long b) => (a < 0) == (b < 0) ? (a + b / 2) / b : (a - b / 2) / b;
 
     /// <summary>Each channel's difference modulo 256.</summary>
@@ -192,30 +193,56 @@ internal static class Vp8LEntropy
         return FastSLog2(sum) - result;
     }
 
-    /// <summary>The entropy of {X} plus that of {X + Y}, for 256-entry populations.</summary>
-    public static ulong CombinedShannonEntropy(ReadOnlySpan<uint> x, ReadOnlySpan<uint> y)
+    /// <summary>
+    /// What <see cref="CombinedShannonEntropy"/> needs of its second population, which its
+    /// callers hold fixed while they try many first populations against it: each count's
+    /// v * log2(v) in <paramref name="slog"/>, their total, and the sum of the counts.
+    /// </summary>
+    public static void PrepareCombined(ReadOnlySpan<uint> y, Span<ulong> slog, out ulong total, out uint sum)
     {
-        ulong result = 0;
-        uint sumX = 0, sumXY = 0;
+        total = 0;
+        sum = 0;
         for (int i = 0; i < 256; i++)
         {
-            uint xi = x[i];
-            if (xi != 0)
-            {
-                uint xy = xi + y[i];
-                sumX += xi;
-                result += FastSLog2(xi);
-                sumXY += xy;
-                result += FastSLog2(xy);
-            }
-            else if (y[i] != 0)
-            {
-                sumXY += y[i];
-                result += FastSLog2(y[i]);
-            }
+            ulong v = FastSLog2(y[i]);
+            slog[i] = v;
+            total += v;
+            sum += y[i];
+        }
+    }
+
+    /// <summary>
+    /// The entropy of {X} plus that of {X + Y}, for 256-entry populations: libwebp's
+    /// CombinedShannonEntropy, with Y's terms taken from <see cref="PrepareCombined"/> so that
+    /// only the symbols <paramref name="x"/> holds cost a logarithm. A symbol X lacks adds Y's
+    /// own term in libwebp's sum, which is in the total already; every term is an integer, so
+    /// the number is the same.
+    /// </summary>
+    public static ulong CombinedShannonEntropy(ReadOnlySpan<uint> x, ReadOnlySpan<uint> y, ReadOnlySpan<ulong> slogY, ulong totalY, uint sumY)
+    {
+        x = x[..256];
+        y = y[..256];
+        slogY = slogY[..256];
+        // The symbols x holds are listed first, without a branch: which counts are zero is
+        // different for every population, and a test of each count is mispredicted often.
+        Span<byte> held = stackalloc byte[256];
+        int count = 0;
+        for (int i = 0; i < x.Length; i++)
+        {
+            held[count] = (byte)i;
+            count += x[i] != 0 ? 1 : 0;
         }
 
-        return FastSLog2(sumX) + FastSLog2(sumXY) - result;
+        ulong result = totalY;
+        uint sumX = 0;
+        foreach (byte i in held[..count])
+        {
+            uint xi = x[i];
+            sumX += xi;
+            result += FastSLog2(xi) + FastSLog2(xi + y[i]) - slogY[i];
+        }
+
+        return FastSLog2(sumX) + FastSLog2(sumX + sumY) - result;
     }
 
     public static BitEntropy BitsEntropyUnrefined(ReadOnlySpan<uint> array)

@@ -36,22 +36,40 @@ internal sealed class Vp8LHistogram
 {
     public const int LiteralIndex = 0, RedIndex = 1, BlueIndex = 2, AlphaIndex = 3, DistanceIndex = 4;
 
-    private const int RedOffset = 0;
-    private const int BlueOffset = 256;
-    private const int AlphaOffset = 512;
-    private const int DistanceOffset = 768;
-    private const int LiteralOffset = DistanceOffset + Vp8LEntropy.DistanceCodes;
+    // Where each population starts in a histogram's block, for code that counts into blocks directly.
+    public const int RedOffset = 0;
+    public const int BlueOffset = 256;
+    public const int AlphaOffset = 512;
+    public const int DistanceOffset = 768;
+    public const int LiteralOffset = DistanceOffset + Vp8LEntropy.DistanceCodes;
 
-    private readonly uint[] _data;
-    private readonly int _offset;
-    private readonly int _capacityBits;
+    private uint[] _data = [];
+    private int _offset;
+    private int _capacityBits;
 
-    public Vp8LHistogram(uint[] data, int offset, int cacheBits)
+    /// <summary>A histogram with no counts yet: <see cref="Bind"/> gives it its block.</summary>
+    public Vp8LHistogram()
+    {
+    }
+
+    public Vp8LHistogram(uint[] data, int offset, int cacheBits) => Bind(data, offset, cacheBits);
+
+    /// <summary>
+    /// Points the histogram at its block of counts and resets every statistic, leaving it as a
+    /// new one would be. A set keeps its histogram objects from one encode to the next and binds
+    /// them again, so that an encode does not allocate thousands of them.
+    /// </summary>
+    public void Bind(uint[] data, int offset, int cacheBits)
     {
         _data = data;
         _offset = offset;
         _capacityBits = cacheBits;
         PaletteCodeBits = cacheBits;
+        BitCost = 0;
+        Costs = default;
+        TrivialSymbol = default;
+        IsUsed = default;
+        BinId = 0;
     }
 
     /// <summary>The uints one histogram with <paramref name="cacheBits"/> of colour cache needs.</summary>
@@ -207,10 +225,17 @@ internal sealed class Vp8LHistogram
 /// shrunk by clustering; <see cref="Clear"/> restores every histogram, as libwebp's
 /// VP8LHistogramSetClear resets its pointers.
 /// </summary>
+/// <remarks>
+/// The histogram objects are pooled with the array that holds them: that array goes back to
+/// <see cref="ArrayPool{T}.Shared"/> with its objects still in it, and the next set to rent it
+/// binds them to its own counts, making only the ones that are missing. <see cref="Histograms"/>
+/// is emptied before it goes back, since clustering leaves it holding some objects twice and one
+/// that belongs to the caller, so no object is ever in two pooled arrays.
+/// </remarks>
 internal sealed class Vp8LHistogramSet : IDisposable
 {
     private uint[]? _data;
-    private readonly Vp8LHistogram[] _all;
+    private Vp8LHistogram[] _all;
     private readonly int _cacheBits;
 
     public Vp8LHistogramSet(int size, int cacheBits)
@@ -218,20 +243,22 @@ internal sealed class Vp8LHistogramSet : IDisposable
         _cacheBits = cacheBits;
         int block = Vp8LHistogram.BlockSize(cacheBits);
         _data = ArrayPool<uint>.Shared.Rent(block * size);
-        _all = new Vp8LHistogram[size];
-        Histograms = new Vp8LHistogram[size];
+        _all = ArrayPool<Vp8LHistogram>.Shared.Rent(size);
+        Histograms = ArrayPool<Vp8LHistogram>.Shared.Rent(size);
         for (int i = 0; i < size; i++)
         {
-            _all[i] = new Vp8LHistogram(_data, i * block, cacheBits);
-            _all[i].ClearStats();
-            Histograms[i] = _all[i];
+            var histogram = _all[i] ??= new Vp8LHistogram();
+            histogram.Bind(_data, i * block, cacheBits);
+            histogram.ClearStats();
+            Histograms[i] = histogram;
         }
 
         MaxSize = size;
         Size = size;
     }
 
-    public Vp8LHistogram[] Histograms { get; }
+    /// <summary>The histograms in use, in the first <see cref="Size"/> places; the array may be longer than <see cref="MaxSize"/>.</summary>
+    public Vp8LHistogram[] Histograms { get; private set; }
     public int Size { get; set; }
     public int MaxSize { get; }
 
@@ -255,9 +282,17 @@ internal sealed class Vp8LHistogramSet : IDisposable
 
     public void Dispose()
     {
-        if (_data is not null)
-            ArrayPool<uint>.Shared.Return(_data);
+        if (_data is null)
+            return;
+        ArrayPool<uint>.Shared.Return(_data);
         _data = null;
+
+        // The histograms must not be used past here: their counts have gone back to the pool.
+        Histograms.AsSpan(0, MaxSize).Clear();
+        ArrayPool<Vp8LHistogram>.Shared.Return(Histograms);
+        ArrayPool<Vp8LHistogram>.Shared.Return(_all);
+        Histograms = [];
+        _all = [];
     }
 }
 

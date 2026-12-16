@@ -7,6 +7,8 @@
 
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossless;
 
@@ -39,12 +41,16 @@ internal static class Vp8LPredictorEncoder
             var residuals = histograms.AsSpan(NumPredModes * HistoSize + HistoSize, 1 << MaxTransformBits);
             histos.Clear();
             accumulated.Clear();
+
+            // The entropy terms of the accumulated histogram, kept up with it: every mode of a
+            // tile is costed against the same one.
+            var combined = new AccumulatedTerms();
             for (int tileY = 0; tileY < tilesPerCol; tileY++)
             {
                 for (int tileX = 0; tileX < tilesPerRow; tileX++)
                 {
                     TileResidualHistograms(width, height, tileX, tileY, bits, argb, histos, residuals);
-                    BestPredictorForTile(histos, accumulated, modes, tileX, tileY, tilesPerRow);
+                    BestPredictorForTile(histos, accumulated, ref combined, modes, tileX, tileY, tilesPerRow);
                     histos.Clear();
                 }
             }
@@ -76,7 +82,7 @@ internal static class Vp8LPredictorEncoder
             {
                 var current = argb.Slice(y * width);
                 var upper = y > 0 ? argb.Slice((y - 1) * width) : default;
-                Residuals(mode, current, upper, y, startX, output);
+                Residuals(mode, current, upper, y, startX, output, Vector128.IsHardwareAccelerated);
                 foreach (uint r in output)
                     UpdateHisto(histo, r);
             }
@@ -92,7 +98,26 @@ internal static class Vp8LPredictorEncoder
         histo[768 + (int)(argb & 0xFF)]++;
     }
 
-    private static void BestPredictorForTile(ReadOnlySpan<uint> histos, Span<uint> accumulated, Span<uint> modes, int tileX, int tileY, int tilesPerRow)
+    /// <summary>
+    /// For each of the four channels of the accumulated histogram, what
+    /// <see cref="Vp8LEntropy.PrepareCombined"/> gives: v * log2(v) of every count, their total
+    /// and the sum of the counts.
+    /// </summary>
+    [InlineArray(HistoSize)]
+    private struct SLogs
+    {
+        private ulong _first;
+    }
+
+    private struct AccumulatedTerms
+    {
+        public SLogs SLog;
+        public ulong Total0, Total1, Total2, Total3;
+        public uint Sum0, Sum1, Sum2, Sum3;
+    }
+
+    private static void BestPredictorForTile(ReadOnlySpan<uint> histos, Span<uint> accumulated, ref AccumulatedTerms combined, Span<uint> modes,
+        int tileX, int tileY, int tilesPerRow)
     {
         int leftMode = tileX > 0 ? (int)(modes[tileY * tilesPerRow + tileX - 1] >> 8) & 0xFF : 0xFF;
         int aboveMode = tileY > 0 ? (int)(modes[(tileY - 1) * tilesPerRow + tileX] >> 8) & 0xFF : 0xFF;
@@ -100,7 +125,7 @@ internal static class Vp8LPredictorEncoder
         int bestMode = 0;
         for (int mode = 0; mode < NumPredModes; mode++)
         {
-            long diff = SpatialHistogramCost(accumulated, histos.Slice(mode * HistoSize, HistoSize), mode, leftMode, aboveMode);
+            long diff = SpatialHistogramCost(accumulated, in combined, histos.Slice(mode * HistoSize, HistoSize), mode, leftMode, aboveMode);
             if (diff < bestDiff)
             {
                 bestDiff = diff;
@@ -109,18 +134,38 @@ internal static class Vp8LPredictorEncoder
         }
 
         var best = histos.Slice(bestMode * HistoSize, HistoSize);
+        Span<ulong> slog = combined.SLog;
+        Span<ulong> totals = [combined.Total0, combined.Total1, combined.Total2, combined.Total3];
+        Span<uint> sums = [combined.Sum0, combined.Sum1, combined.Sum2, combined.Sum3];
         for (int i = 0; i < HistoSize; i++)
-            accumulated[i] += best[i];
+        {
+            uint added = best[i];
+            if (added == 0)
+                continue;
+            accumulated[i] += added;
+            ulong term = Vp8LEntropy.FastSLog2(accumulated[i]);
+            totals[i >> 8] += term - slog[i];
+            sums[i >> 8] += added;
+            slog[i] = term;
+        }
+
+        (combined.Total0, combined.Total1, combined.Total2, combined.Total3) = (totals[0], totals[1], totals[2], totals[3]);
+        (combined.Sum0, combined.Sum1, combined.Sum2, combined.Sum3) = (sums[0], sums[1], sums[2], sums[3]);
         modes[tileY * tilesPerRow + tileX] = Black | ((uint)bestMode << 8);
     }
 
-    private static long SpatialHistogramCost(ReadOnlySpan<uint> accumulated, ReadOnlySpan<uint> tile, int mode, int leftMode, int aboveMode)
+    private static long SpatialHistogramCost(ReadOnlySpan<uint> accumulated, in AccumulatedTerms combined, ReadOnlySpan<uint> tile, int mode,
+        int leftMode, int aboveMode)
     {
+        ReadOnlySpan<ulong> slog = combined.SLog;
+        ReadOnlySpan<ulong> totals = [combined.Total0, combined.Total1, combined.Total2, combined.Total3];
+        ReadOnlySpan<uint> sums = [combined.Sum0, combined.Sum1, combined.Sum2, combined.Sum3];
         long result = 0;
         for (int i = 0; i < 4; i++)
         {
             result += PredictionCostBias(tile.Slice(i * 256, 256), 1, 94);
-            result += (long)Vp8LEntropy.CombinedShannonEntropy(tile.Slice(i * 256, 256), accumulated.Slice(i * 256, 256));
+            result += (long)Vp8LEntropy.CombinedShannonEntropy(tile.Slice(i * 256, 256), accumulated.Slice(i * 256, 256),
+                slog.Slice(i * 256, 256), totals[i], sums[i]);
         }
 
         if (mode == leftMode)
@@ -171,7 +216,7 @@ internal static class Vp8LPredictorEncoder
                 {
                     int mode = (int)(modes[(y >> bits) * tilesPerRow + (x >> bits)] >> 8) & 0xFF;
                     int end = Math.Min(x + (1 << bits), width);
-                    Residuals(mode, current, upper, y, x, output[x..end]);
+                    Residuals(mode, current, upper, y, x, output[x..end], Vector128.IsHardwareAccelerated);
                     x = end;
                 }
             }
@@ -186,8 +231,10 @@ internal static class Vp8LPredictorEncoder
     /// The residuals of one run of a row: the first pixel of the image against black, the rest
     /// of the first row against the left, the first column against the top, everything else
     /// against <paramref name="mode"/>. <paramref name="upper"/> reaches one pixel past the row.
+    /// Every predictor comes from the source rows, so <paramref name="vectorised"/> takes four
+    /// pixels a step, a channel to a byte lane, and leaves the tail to the scalar loops.
     /// </summary>
-    private static void Residuals(int mode, ReadOnlySpan<uint> current, ReadOnlySpan<uint> upper, int y, int xStart, Span<uint> output)
+    internal static void Residuals(int mode, ReadOnlySpan<uint> current, ReadOnlySpan<uint> upper, int y, int xStart, Span<uint> output, bool vectorised)
     {
         int x = xStart;
         int end = xStart + output.Length;
@@ -203,6 +250,39 @@ internal static class Vp8LPredictorEncoder
             for (; x < end; x++)
                 output[o++] = Vp8LEntropy.SubPixels(current[x], current[x - 1]);
             return;
+        }
+
+        if (vectorised && end - x >= Vector128<uint>.Count)
+        {
+            // The slices check once that every load and store below is inside its span.
+            ref uint row = ref MemoryMarshal.GetReference(current[..end]);
+            ref uint above = ref MemoryMarshal.GetReference(upper[..(end + 1)]);
+            ref uint target = ref MemoryMarshal.GetReference(output);
+            for (; x <= end - Vector128<uint>.Count; x += Vector128<uint>.Count, o += Vector128<uint>.Count)
+            {
+                var left = Vector128.LoadUnsafe(ref row, (nuint)(x - 1)).AsByte();
+                var top = Vector128.LoadUnsafe(ref above, (nuint)x).AsByte();
+                var topLeft = Vector128.LoadUnsafe(ref above, (nuint)(x - 1)).AsByte();
+                var topRight = Vector128.LoadUnsafe(ref above, (nuint)(x + 1)).AsByte();
+                var predicted = mode switch
+                {
+                    0 => Vector128.Create(Black).AsByte(),
+                    1 => left,
+                    2 => top,
+                    3 => topRight,
+                    4 => topLeft,
+                    5 => Average2(Average2(left, topRight), top),
+                    6 => Average2(left, topLeft),
+                    7 => Average2(left, top),
+                    8 => Average2(topLeft, top),
+                    9 => Average2(top, topRight),
+                    10 => Average2(Average2(left, topLeft), Average2(top, topRight)),
+                    11 => Select(top, left, topLeft),
+                    12 => ClampAddSubtractFull(left, top, topLeft),
+                    _ => ClampAddSubtractHalf(Average2(left, top), topLeft)
+                };
+                (Vector128.LoadUnsafe(ref row, (nuint)x).AsByte() - predicted).AsUInt32().StoreUnsafe(ref target, (nuint)o);
+            }
         }
 
         switch (mode)
@@ -273,6 +353,56 @@ internal static class Vp8LPredictorEncoder
                 break;
         }
     }
+
+    /// <summary>Each channel's mean, rounded down: <see cref="Vp8LTransforms.Average2"/> on four pixels.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> Average2(Vector128<byte> a, Vector128<byte> b) => (a & b) + ((a ^ b) >> 1);
+
+    /// <summary><see cref="Vp8LTransforms.Select"/> on four pixels: top where it is no further than left from left + top - top-left.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> Select(Vector128<byte> top, Vector128<byte> left, Vector128<byte> topLeft)
+    {
+        var takeTop = Vector128.LessThanOrEqual(ChannelDistance(left, topLeft), ChannelDistance(top, topLeft));
+        return Vector128.ConditionalSelect(takeTop.AsByte(), top, left);
+    }
+
+    /// <summary>The sum over the four channels of each pixel of |a - b|.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<uint> ChannelDistance(Vector128<byte> a, Vector128<byte> b)
+    {
+        var pairs = (Vector128.Max(a, b) - Vector128.Min(a, b)).AsUInt16();
+        var sums = ((pairs & Vector128.Create((ushort)0xFF)) + (pairs >> 8)).AsUInt32();
+        return (sums & Vector128.Create(0xFFFFu)) + (sums >> 16);
+    }
+
+    /// <summary><see cref="Vp8LTransforms.ClampAddSubtractFull"/> on four pixels: a + b - c in each channel, held to a byte.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> ClampAddSubtractFull(Vector128<byte> a, Vector128<byte> b, Vector128<byte> c)
+    {
+        var low = Vector128.WidenLower(a).AsInt16() + Vector128.WidenLower(b).AsInt16() - Vector128.WidenLower(c).AsInt16();
+        var high = Vector128.WidenUpper(a).AsInt16() + Vector128.WidenUpper(b).AsInt16() - Vector128.WidenUpper(c).AsInt16();
+        return Vector128.Narrow(ClampToByte(low), ClampToByte(high)).AsByte();
+    }
+
+    /// <summary><see cref="Vp8LTransforms.ClampAddSubtractHalf"/> on four pixels: a + (a - c) / 2 in each channel, the division towards zero, held to a byte.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> ClampAddSubtractHalf(Vector128<byte> average, Vector128<byte> c)
+    {
+        return Vector128.Narrow(
+            ClampToByte(AddHalfDifference(Vector128.WidenLower(average).AsInt16(), Vector128.WidenLower(c).AsInt16())),
+            ClampToByte(AddHalfDifference(Vector128.WidenUpper(average).AsInt16(), Vector128.WidenUpper(c).AsInt16()))).AsByte();
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> AddHalfDifference(Vector128<short> a, Vector128<short> c)
+    {
+        // A negative difference gains 1 before the shift, which makes the shift round towards zero.
+        var difference = a - c;
+        return a + ((difference - (difference >> 15)) >> 1);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<short> ClampToByte(Vector128<short> v) => Vector128.Min(Vector128.Max(v, Vector128<short>.Zero), Vector128.Create((short)255));
 
     /// <summary>
     /// Finds the largest power of two blocks of tiles that all hold the same value and, if larger
@@ -371,6 +501,8 @@ internal static class Vp8LPredictorEncoder
         Span<uint> accumulatedRed = stackalloc uint[256];
         Span<uint> accumulatedBlue = stackalloc uint[256];
         Span<uint> histo = stackalloc uint[256];
+        Span<ulong> slogRed = stackalloc ulong[256];
+        Span<ulong> slogBlue = stackalloc ulong[256];
         accumulatedRed.Clear();
         accumulatedBlue.Clear();
         Multipliers previousX = default, previousY = default;
@@ -389,9 +521,12 @@ internal static class Vp8LPredictorEncoder
                 var tile = argb[(tileYOffset * width + tileXOffset)..];
                 int tileWidth = allXMax - tileXOffset;
                 int tileHeight = allYMax - tileYOffset;
+                // Every candidate of the tile is costed against the same accumulated histograms.
+                var red = new Accumulated(accumulatedRed, slogRed);
+                var blue = new Accumulated(accumulatedBlue, slogBlue);
                 Multipliers best = default;
-                best.GreenToRed = BestGreenToRed(tile, width, tileWidth, tileHeight, previousX, previousY, quality, accumulatedRed, histo);
-                BestGreenRedToBlue(tile, width, tileWidth, tileHeight, previousX, previousY, quality, accumulatedBlue, histo, ref best);
+                best.GreenToRed = BestGreenToRed(tile, width, tileWidth, tileHeight, previousX, previousY, quality, red, histo);
+                BestGreenRedToBlue(tile, width, tileWidth, tileHeight, previousX, previousY, quality, blue, histo, ref best);
                 previousX = best;
                 image[offset] = Black | ((uint)best.RedToBlue << 16) | ((uint)best.GreenToBlue << 8) | best.GreenToRed;
 
@@ -448,23 +583,32 @@ internal static class Vp8LPredictorEncoder
         }
     }
 
-    private static long CrossColourCost(ReadOnlySpan<uint> accumulated, ReadOnlySpan<uint> counts) =>
-        (long)Vp8LEntropy.CombinedShannonEntropy(counts, accumulated) + PredictionCostBias(counts, 3, 240);
+    /// <summary>An accumulated histogram with its entropy terms from <see cref="Vp8LEntropy.PrepareCombined"/>.</summary>
+    private readonly ref struct Accumulated
+    {
+        public readonly ReadOnlySpan<uint> Counts;
+        public readonly ReadOnlySpan<ulong> SLog;
+        public readonly ulong Total;
+        public readonly uint Sum;
+
+        public Accumulated(ReadOnlySpan<uint> counts, Span<ulong> slog)
+        {
+            Counts = counts;
+            Vp8LEntropy.PrepareCombined(counts, slog, out Total, out Sum);
+            SLog = slog;
+        }
+    }
+
+    private static long CrossColourCost(in Accumulated accumulated, ReadOnlySpan<uint> counts) =>
+        (long)Vp8LEntropy.CombinedShannonEntropy(counts, accumulated.Counts, accumulated.SLog, accumulated.Total, accumulated.Sum)
+        + PredictionCostBias(counts, 3, 240);
 
     private static long RedCost(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int greenToRed, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+        int greenToRed, in Accumulated accumulated, Span<uint> histo)
     {
         histo.Clear();
-        sbyte g2r = (sbyte)greenToRed;
         for (int y = 0; y < tileHeight; y++)
-        {
-            var row = tile.Slice(y * stride, tileWidth);
-            foreach (uint argb in row)
-            {
-                int newRed = (int)(argb >> 16) - ColourTransformDelta(g2r, (sbyte)(argb >> 8));
-                histo[newRed & 0xFF]++;
-            }
-        }
+            CollectRed(tile.Slice(y * stride, tileWidth), (sbyte)greenToRed, histo, Vector128.IsHardwareAccelerated);
 
         long cost = CrossColourCost(accumulated, histo);
         const long bonus = 3L << Vp8LEntropy.PrecisionBits;
@@ -477,8 +621,84 @@ internal static class Vp8LPredictorEncoder
         return cost;
     }
 
+    /// <summary>
+    /// Counts into <paramref name="histo"/> (256 counts) the red each pixel of <paramref name="row"/>
+    /// would keep with the multiplier <paramref name="greenToRed"/>: libwebp's
+    /// VP8LCollectColorRedTransforms for one row. <paramref name="vectorised"/> works the values
+    /// out four pixels a step; the counting stays a pixel at a time.
+    /// </summary>
+    internal static void CollectRed(ReadOnlySpan<uint> row, sbyte greenToRed, Span<uint> histo, bool vectorised)
+    {
+        histo = histo[..256];
+        int x = 0;
+        if (vectorised)
+        {
+            ref uint source = ref MemoryMarshal.GetReference(row);
+            var multiplier = Vector128.Create((short)greenToRed);
+            for (; x <= row.Length - Vector128<uint>.Count; x += Vector128<uint>.Count)
+            {
+                var pixels = Vector128.LoadUnsafe(ref source, (nuint)x);
+
+                // Green, sign extended, in the low 16 bits of each pixel's lane: the product fits
+                // 16 bits, and only the low byte of the difference is kept.
+                var green = ((pixels.AsInt32() << 16) >> 24).AsInt16();
+                var red = (pixels >> 16).AsInt16() - ((green * multiplier) >> 5);
+                uint four = Vector128.Shuffle(red.AsByte(), Vector128.Create((byte)0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80)).AsUInt32().ToScalar();
+                histo[(int)(four & 0xFF)]++;
+                histo[(int)(four >> 8 & 0xFF)]++;
+                histo[(int)(four >> 16 & 0xFF)]++;
+                histo[(int)(four >> 24)]++;
+            }
+        }
+
+        for (; x < row.Length; x++)
+        {
+            uint argb = row[x];
+            int newRed = (int)(argb >> 16) - ColourTransformDelta(greenToRed, (sbyte)(argb >> 8));
+            histo[newRed & 0xFF]++;
+        }
+    }
+
+    /// <summary>
+    /// As <see cref="CollectRed"/>, for the blue each pixel would keep with the multipliers
+    /// <paramref name="greenToBlue"/> and <paramref name="redToBlue"/>: libwebp's
+    /// VP8LCollectColorBlueTransforms for one row.
+    /// </summary>
+    internal static void CollectBlue(ReadOnlySpan<uint> row, sbyte greenToBlue, sbyte redToBlue, Span<uint> histo, bool vectorised)
+    {
+        histo = histo[..256];
+        int x = 0;
+        if (vectorised)
+        {
+            ref uint source = ref MemoryMarshal.GetReference(row);
+            var greenMultiplier = Vector128.Create((short)greenToBlue);
+            var redMultiplier = Vector128.Create((short)redToBlue);
+            for (; x <= row.Length - Vector128<uint>.Count; x += Vector128<uint>.Count)
+            {
+                var pixels = Vector128.LoadUnsafe(ref source, (nuint)x);
+                var green = ((pixels.AsInt32() << 16) >> 24).AsInt16();
+                var red = ((pixels.AsInt32() << 8) >> 24).AsInt16();
+                var blue = pixels.AsInt16() - ((green * greenMultiplier) >> 5) - ((red * redMultiplier) >> 5);
+                uint four = Vector128.Shuffle(blue.AsByte(), Vector128.Create((byte)0, 4, 8, 12, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80)).AsUInt32().ToScalar();
+                histo[(int)(four & 0xFF)]++;
+                histo[(int)(four >> 8 & 0xFF)]++;
+                histo[(int)(four >> 16 & 0xFF)]++;
+                histo[(int)(four >> 24)]++;
+            }
+        }
+
+        for (; x < row.Length; x++)
+        {
+            uint argb = row[x];
+            int newBlue = (int)(argb & 0xFF);
+            newBlue -= ColourTransformDelta(greenToBlue, (sbyte)(argb >> 8));
+            newBlue -= ColourTransformDelta(redToBlue, (sbyte)(argb >> 16));
+            histo[newBlue & 0xFF]++;
+        }
+    }
+
     private static byte BestGreenToRed(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int quality, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+        int quality, in Accumulated accumulated, Span<uint> histo)
     {
         int maxIters = 4 + ((7 * quality) >> 8);
         int best = 0;
@@ -503,22 +723,11 @@ internal static class Vp8LPredictorEncoder
     }
 
     private static long BlueCost(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int greenToBlue, int redToBlue, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+        int greenToBlue, int redToBlue, in Accumulated accumulated, Span<uint> histo)
     {
         histo.Clear();
-        sbyte g2b = (sbyte)greenToBlue;
-        sbyte r2b = (sbyte)redToBlue;
         for (int y = 0; y < tileHeight; y++)
-        {
-            var row = tile.Slice(y * stride, tileWidth);
-            foreach (uint argb in row)
-            {
-                int newBlue = (int)(argb & 0xFF);
-                newBlue -= ColourTransformDelta(g2b, (sbyte)(argb >> 8));
-                newBlue -= ColourTransformDelta(r2b, (sbyte)(argb >> 16));
-                histo[newBlue & 0xFF]++;
-            }
-        }
+            CollectBlue(tile.Slice(y * stride, tileWidth), (sbyte)greenToBlue, (sbyte)redToBlue, histo, Vector128.IsHardwareAccelerated);
 
         long cost = CrossColourCost(accumulated, histo);
         const long bonus = 3L << Vp8LEntropy.PrecisionBits;
@@ -538,13 +747,22 @@ internal static class Vp8LPredictorEncoder
     }
 
     private static void BestGreenRedToBlue(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int quality, ReadOnlySpan<uint> accumulated, Span<uint> histo, ref Multipliers best)
+        int quality, in Accumulated accumulated, Span<uint> histo, ref Multipliers best)
     {
         ReadOnlySpan<sbyte> offsets = [0, -1, 0, 1, -1, 0, 1, 0, -1, -1, -1, 1, 1, -1, 1, 1];
         ReadOnlySpan<byte> deltas = [16, 16, 8, 4, 2, 2, 2];
         int iters = quality < 25 ? 1 : quality > 50 ? deltas.Length : 4;
         int greenToBlueBest = 0, redToBlueBest = 0;
         long bestDiff = BlueCost(tile, stride, tileWidth, tileHeight, previousX, previousY, 0, 0, accumulated, histo);
+
+        // The search comes back to pairs it has costed: the steps repeat (16 twice, 2 three
+        // times), so a round that moved nothing is followed by the same round again. A pair
+        // costed before cannot win now, since it did not beat a best that has only got better
+        // since, so it is skipped. The steps sum to 50, so both multipliers stay within 64 of 0.
+        const int seenSide = 128;
+        Span<ulong> seen = stackalloc ulong[seenSide * seenSide / 64];
+        seen.Clear();
+        seen[(64 * seenSide + 64) >> 6] |= 1UL << ((64 * seenSide + 64) & 63);
         for (int iter = 0; iter < iters; iter++)
         {
             int delta = deltas[iter];
@@ -552,6 +770,10 @@ internal static class Vp8LPredictorEncoder
             {
                 int greenToBlue = offsets[2 * axis] * delta + greenToBlueBest;
                 int redToBlue = offsets[2 * axis + 1] * delta + redToBlueBest;
+                int pair = (greenToBlue + 64) * seenSide + redToBlue + 64;
+                if ((seen[pair >> 6] >> (pair & 63) & 1) != 0)
+                    continue;
+                seen[pair >> 6] |= 1UL << (pair & 63);
                 long diff = BlueCost(tile, stride, tileWidth, tileHeight, previousX, previousY, greenToBlue, redToBlue, accumulated, histo);
                 if (diff < bestDiff)
                 {
