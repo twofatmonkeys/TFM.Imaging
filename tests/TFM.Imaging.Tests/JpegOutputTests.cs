@@ -68,6 +68,67 @@ public class JpegOutputTests
         Assert.Equal((0, 0, 254), (rgb[3 * 258], rgb[3 * 258 + 1], rgb[3 * 258 + 2]));
     }
 
+    [Fact]
+    public void FancyUpsampling_VectorMatchesScalar_AtEveryWidth()
+    {
+        var random = new Random(50);
+        for (int round = 0; round < 12; round++)
+        {
+            for (int width = 1; width <= 70; width++)
+            {
+                byte[] input = Samples(random, width, round), near = Samples(random, width, round);
+
+                // Guard bytes after each row show a store that runs past it.
+                byte[] expected = Guarded(2 * width), actual = Guarded(2 * width);
+                JpegOutput.UpsampleH2V1(input, expected.AsSpan(0, 2 * width), vectorised: false);
+                JpegOutput.UpsampleH2V1(input, actual.AsSpan(0, 2 * width), vectorised: true);
+                Assert.True(expected.AsSpan().SequenceEqual(actual), $"2:1 across, width {width}, round {round}");
+
+                expected = Guarded(2 * width);
+                actual = Guarded(2 * width);
+                JpegOutput.UpsampleH2V2(input, near, expected.AsSpan(0, 2 * width), vectorised: false);
+                JpegOutput.UpsampleH2V2(input, near, actual.AsSpan(0, 2 * width), vectorised: true);
+                Assert.True(expected.AsSpan().SequenceEqual(actual), $"2:1 both ways, width {width}, round {round}");
+
+                foreach (int bias in (int[])[1, 2])
+                {
+                    expected = Guarded(width);
+                    actual = Guarded(width);
+                    JpegOutput.UpsampleH1V2(input, near, bias, expected.AsSpan(0, width), vectorised: false);
+                    JpegOutput.UpsampleH1V2(input, near, bias, actual.AsSpan(0, width), vectorised: true);
+                    Assert.True(expected.AsSpan().SequenceEqual(actual), $"2:1 down, width {width}, bias {bias}, round {round}");
+                }
+            }
+        }
+    }
+
+    /// <summary>A flat row stays flat, and the ends repeat themselves: no value outside the input's range appears.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FancyUpsampling_OfAFlatRow_IsFlat(bool vectorised)
+    {
+        foreach (int level in (int[])[0, 1, 127, 254, 255])
+        {
+            var input = new byte[40];
+            input.AsSpan().Fill((byte)level);
+            var output = new byte[80];
+            JpegOutput.UpsampleH2V1(input, output, vectorised);
+            Assert.True(output.AsSpan().IndexOfAnyExcept((byte)level) < 0);
+            JpegOutput.UpsampleH2V2(input, input, output, vectorised);
+            Assert.True(output.AsSpan().IndexOfAnyExcept((byte)level) < 0);
+            JpegOutput.UpsampleH1V2(input, input, 1, output.AsSpan(0, 40), vectorised);
+            Assert.True(output.AsSpan(0, 40).IndexOfAnyExcept((byte)level) < 0);
+        }
+    }
+
+    private static byte[] Guarded(int length)
+    {
+        var buffer = new byte[length + 16];
+        buffer.AsSpan(length).Fill(0xA5);
+        return buffer;
+    }
+
     /// <summary>Random samples; some rounds use only values near 0 and 255, where the conversion clips.</summary>
     private static byte[] Samples(Random random, int count, int round)
     {

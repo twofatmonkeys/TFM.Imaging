@@ -59,8 +59,7 @@ internal static class JpegOutput
         try
         {
             using var rows = PooledBuffer.Rent(rowLength * count);
-            using var sums = PooledBuffer.Rent(rowLength * sizeof(int));
-            var colSums = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, int>(sums.Span);
+            bool vectorised = Vector128.IsHardwareAccelerated;
             var output = pixels.Span;
             for (int y = 0; y < height; y++)
             {
@@ -69,7 +68,7 @@ internal static class JpegOutput
                 var c2 = count > 2 ? rows.Span.Slice(2 * rowLength, rowLength) : default;
                 var d = count > 3 ? rows.Span.Slice(3 * rowLength, rowLength) : default;
 
-                var r0 = Row(components[0], methods[0], hExpand[0], vExpand[0], y, a, colSums);
+                var r0 = Row(components[0], methods[0], hExpand[0], vExpand[0], y, a, vectorised);
                 var target = output.Slice(y * width * count, width * count);
                 switch (count)
                 {
@@ -78,8 +77,8 @@ internal static class JpegOutput
                         break;
                     case 3:
                     {
-                        var r1 = Row(components[1], methods[1], hExpand[1], vExpand[1], y, b, colSums);
-                        var r2 = Row(components[2], methods[2], hExpand[2], vExpand[2], y, c2, colSums);
+                        var r1 = Row(components[1], methods[1], hExpand[1], vExpand[1], y, b, vectorised);
+                        var r2 = Row(components[2], methods[2], hExpand[2], vExpand[2], y, c2, vectorised);
                         if (space == JpegColourSpace.Rgb)
                             Interleave(r0, r1, r2, target, width);
                         else
@@ -88,9 +87,9 @@ internal static class JpegOutput
                     }
                     default:
                     {
-                        var r1 = Row(components[1], methods[1], hExpand[1], vExpand[1], y, b, colSums);
-                        var r2 = Row(components[2], methods[2], hExpand[2], vExpand[2], y, c2, colSums);
-                        var r3 = Row(components[3], methods[3], hExpand[3], vExpand[3], y, d, colSums);
+                        var r1 = Row(components[1], methods[1], hExpand[1], vExpand[1], y, b, vectorised);
+                        var r2 = Row(components[2], methods[2], hExpand[2], vExpand[2], y, c2, vectorised);
+                        var r3 = Row(components[3], methods[3], hExpand[3], vExpand[3], y, d, vectorised);
                         FourComponents(r0, r1, r2, r3, target, width, space);
                         break;
                     }
@@ -144,7 +143,7 @@ internal static class JpegOutput
     /// below the last repeat them, as libjpeg's context rows do.
     /// </summary>
     private static ReadOnlySpan<byte> Row(JpegComponent c, Upsampling method, int hExpand, int vExpand, int y,
-        Span<byte> scratch, Span<int> colSums)
+        Span<byte> scratch, bool vectorised)
     {
         var plane = c.Plane!.Span;
         int stride = c.PlaneStride, w = c.Width, last = c.Height - 1;
@@ -156,14 +155,7 @@ internal static class JpegOutput
 
             case Upsampling.H2V1Fancy:
             {
-                var input = plane.Slice(y * stride, w);
-                for (int x = 0; x < w; x++)
-                {
-                    int here = input[x] * 3;
-                    scratch[2 * x] = (byte)((here + input[Math.Max(x - 1, 0)] + 1) >> 2);
-                    scratch[2 * x + 1] = (byte)((here + input[Math.Min(x + 1, w - 1)] + 2) >> 2);
-                }
-
+                UpsampleH2V1(plane.Slice(y * stride, w), scratch, vectorised);
                 return scratch;
             }
 
@@ -173,9 +165,7 @@ internal static class JpegOutput
                 bool below = (y & 1) != 0;
                 var input = plane.Slice(iy * stride, w);
                 var near = plane.Slice((below ? Math.Min(iy + 1, last) : Math.Max(iy - 1, 0)) * stride, w);
-                int bias = below ? 2 : 1;
-                for (int x = 0; x < w; x++)
-                    scratch[x] = (byte)((input[x] * 3 + near[x] + bias) >> 2);
+                UpsampleH1V2(input, near, below ? 2 : 1, scratch, vectorised);
                 return scratch;
             }
 
@@ -185,15 +175,7 @@ internal static class JpegOutput
                 bool below = (y & 1) != 0;
                 var input = plane.Slice(iy * stride, w);
                 var near = plane.Slice((below ? Math.Min(iy + 1, last) : Math.Max(iy - 1, 0)) * stride, w);
-                for (int x = 0; x < w; x++)
-                    colSums[x] = input[x] * 3 + near[x];
-                for (int x = 0; x < w; x++)
-                {
-                    int here = colSums[x] * 3;
-                    scratch[2 * x] = (byte)((here + colSums[Math.Max(x - 1, 0)] + 8) >> 4);
-                    scratch[2 * x + 1] = (byte)((here + colSums[Math.Min(x + 1, w - 1)] + 7) >> 4);
-                }
-
+                UpsampleH2V2(input, near, scratch, vectorised);
                 return scratch;
             }
 
@@ -211,6 +193,124 @@ internal static class JpegOutput
             }
         }
     }
+
+    /// <summary>
+    /// jdsample.c, h2v1_fancy_upsample: each sample becomes two, three quarters itself and a
+    /// quarter the neighbour on that side; the ends have themselves for a neighbour.
+    /// <paramref name="vectorised"/> takes sixteen samples a step between the ends.
+    /// </summary>
+    internal static void UpsampleH2V1(ReadOnlySpan<byte> input, Span<byte> output, bool vectorised)
+    {
+        int w = input.Length;
+        output = output[..(2 * w)];
+        int x = 0;
+        if (vectorised && w > Vector128<byte>.Count + 2)
+        {
+            H2V1(input, output, 0);
+            for (x = 1; x + Vector128<byte>.Count < w; x += Vector128<byte>.Count)
+            {
+                var here = Vector128.Create<byte>(input.Slice(x, 16));
+                var left = Vector128.Create<byte>(input.Slice(x - 1, 16));
+                var right = Vector128.Create<byte>(input.Slice(x + 1, 16));
+                Pairs(Blend(Vector128.WidenLower(here), Vector128.WidenLower(left), 1, 2), Blend(Vector128.WidenLower(here), Vector128.WidenLower(right), 2, 2))
+                    .CopyTo(output.Slice(2 * x, 16));
+                Pairs(Blend(Vector128.WidenUpper(here), Vector128.WidenUpper(left), 1, 2), Blend(Vector128.WidenUpper(here), Vector128.WidenUpper(right), 2, 2))
+                    .CopyTo(output.Slice(2 * x + 16, 16));
+            }
+        }
+
+        for (; x < w; x++)
+            H2V1(input, output, x);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void H2V1(ReadOnlySpan<byte> input, Span<byte> output, int x)
+    {
+        int here = input[x] * 3;
+        output[2 * x] = (byte)((here + input[Math.Max(x - 1, 0)] + 1) >> 2);
+        output[2 * x + 1] = (byte)((here + input[Math.Min(x + 1, input.Length - 1)] + 2) >> 2);
+    }
+
+    /// <summary>
+    /// jdsample.c, h1v2_fancy_upsample: three quarters the row and a quarter the nearer
+    /// neighbouring row, with libjpeg's bias of 1 above and 2 below.
+    /// </summary>
+    internal static void UpsampleH1V2(ReadOnlySpan<byte> input, ReadOnlySpan<byte> near, int bias, Span<byte> output, bool vectorised)
+    {
+        int w = input.Length;
+        near = near[..w];
+        output = output[..w];
+        int x = 0;
+        if (vectorised)
+        {
+            for (; x + Vector128<byte>.Count <= w; x += Vector128<byte>.Count)
+            {
+                var here = Vector128.Create<byte>(input.Slice(x, 16));
+                var other = Vector128.Create<byte>(near.Slice(x, 16));
+                Vector128.Narrow(Blend(Vector128.WidenLower(here), Vector128.WidenLower(other), bias, 2), Blend(Vector128.WidenUpper(here), Vector128.WidenUpper(other), bias, 2))
+                    .CopyTo(output.Slice(x, 16));
+            }
+        }
+
+        for (; x < w; x++)
+            output[x] = (byte)((input[x] * 3 + near[x] + bias) >> 2);
+    }
+
+    /// <summary>
+    /// jdsample.c, h2v2_fancy_upsample: the row and its nearer neighbour blended three to one
+    /// down each column, then each of those sums three to one with the sum on either side.
+    /// </summary>
+    internal static void UpsampleH2V2(ReadOnlySpan<byte> input, ReadOnlySpan<byte> near, Span<byte> output, bool vectorised)
+    {
+        int w = input.Length;
+        near = near[..w];
+        output = output[..(2 * w)];
+        int x = 0;
+        if (vectorised && w > Vector128<byte>.Count + 2)
+        {
+            H2V2(input, near, output, 0);
+            for (x = 1; x + Vector128<byte>.Count < w; x += Vector128<byte>.Count)
+            {
+                var here = Vector128.Create<byte>(input.Slice(x, 16));
+                var left = Vector128.Create<byte>(input.Slice(x - 1, 16));
+                var right = Vector128.Create<byte>(input.Slice(x + 1, 16));
+                var nearHere = Vector128.Create<byte>(near.Slice(x, 16));
+                var nearLeft = Vector128.Create<byte>(near.Slice(x - 1, 16));
+                var nearRight = Vector128.Create<byte>(near.Slice(x + 1, 16));
+
+                var sum = Vector128.WidenLower(here) * 3 + Vector128.WidenLower(nearHere);
+                var sumLeft = Vector128.WidenLower(left) * 3 + Vector128.WidenLower(nearLeft);
+                var sumRight = Vector128.WidenLower(right) * 3 + Vector128.WidenLower(nearRight);
+                Pairs(Blend(sum, sumLeft, 8, 4), Blend(sum, sumRight, 7, 4)).CopyTo(output.Slice(2 * x, 16));
+
+                sum = Vector128.WidenUpper(here) * 3 + Vector128.WidenUpper(nearHere);
+                sumLeft = Vector128.WidenUpper(left) * 3 + Vector128.WidenUpper(nearLeft);
+                sumRight = Vector128.WidenUpper(right) * 3 + Vector128.WidenUpper(nearRight);
+                Pairs(Blend(sum, sumLeft, 8, 4), Blend(sum, sumRight, 7, 4)).CopyTo(output.Slice(2 * x + 16, 16));
+            }
+        }
+
+        for (; x < w; x++)
+            H2V2(input, near, output, x);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void H2V2(ReadOnlySpan<byte> input, ReadOnlySpan<byte> near, Span<byte> output, int x)
+    {
+        int l = Math.Max(x - 1, 0), r = Math.Min(x + 1, input.Length - 1);
+        int here = (input[x] * 3 + near[x]) * 3;
+        output[2 * x] = (byte)((here + input[l] * 3 + near[l] + 8) >> 4);
+        output[2 * x + 1] = (byte)((here + input[r] * 3 + near[r] + 7) >> 4);
+    }
+
+    /// <summary>(3 * a + b + bias) >> shift in each 16-bit lane.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<ushort> Blend(Vector128<ushort> a, Vector128<ushort> b, int bias, int shift) =>
+        (a * 3 + b + Vector128.Create((ushort)bias)) >> shift;
+
+    /// <summary>Two rows of eight values under 256 as sixteen bytes, alternating first and second.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector128<byte> Pairs(Vector128<ushort> first, Vector128<ushort> second) => (first | second << 8).AsByte();
 
     private static void Interleave(ReadOnlySpan<byte> r, ReadOnlySpan<byte> g, ReadOnlySpan<byte> b, Span<byte> target, int width)
     {
