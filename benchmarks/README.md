@@ -115,10 +115,10 @@ pass-through formats.
 | Method | Work |
 |---|---|
 | `ImageSharp` | `Image.Load<Rgba32>`, then the copy into RGB24 rows and an alpha plane that TFM.Scryber.Core's ImageSharp classes do before writing a PDF image stream. The baseline. |
-| `ImageSharpIdentify` | `Image.Identify`: header only. The fair comparison for JPEG, whose samples TFM.Imaging never decodes. |
+| `ImageSharpIdentify` | `Image.Identify`: header only. The fair comparison for JPEG against `TfmImaging`, which passes JPEG through undecoded by default. |
 | `Skia` | `SKCodec.Create` and `SKBitmap.Decode`, to SkiaSharp's native 32-bit layout. -1 (a few microseconds) for TIFF, which SkiaSharp has no codec for. |
 | `TfmImaging` | `ImageDecoder.Decode` with default options: PDF-ready samples, or the data still encoded where a PDF can embed it as is (JPEG, most PNGs, single-strip CCITT). |
-| `TfmImagingSamples` | The same with `AllowEncoded = false`, forcing a full decode, to show the decoders themselves. JPEG reports an error here by design. |
+| `TfmImagingSamples` | The same with `AllowEncoded = false`, forcing a full decode, to show the decoders themselves. For JPEG this is the sample decode (phase 2 onwards). |
 
 The processing classes have a `Skia` baseline row doing what server-side pipelines do with
 SkiaSharp today (`SkiaBaseline.cs`: linear filtering with linear mipmaps, fit inside a box without
