@@ -41,12 +41,16 @@ internal static class Vp8LPredictorEncoder
             var residuals = histograms.AsSpan(NumPredModes * HistoSize + HistoSize, 1 << MaxTransformBits);
             histos.Clear();
             accumulated.Clear();
+
+            // The entropy terms of the accumulated histogram, kept up with it: every mode of a
+            // tile is costed against the same one.
+            var combined = new AccumulatedTerms();
             for (int tileY = 0; tileY < tilesPerCol; tileY++)
             {
                 for (int tileX = 0; tileX < tilesPerRow; tileX++)
                 {
                     TileResidualHistograms(width, height, tileX, tileY, bits, argb, histos, residuals);
-                    BestPredictorForTile(histos, accumulated, modes, tileX, tileY, tilesPerRow);
+                    BestPredictorForTile(histos, accumulated, ref combined, modes, tileX, tileY, tilesPerRow);
                     histos.Clear();
                 }
             }
@@ -94,7 +98,26 @@ internal static class Vp8LPredictorEncoder
         histo[768 + (int)(argb & 0xFF)]++;
     }
 
-    private static void BestPredictorForTile(ReadOnlySpan<uint> histos, Span<uint> accumulated, Span<uint> modes, int tileX, int tileY, int tilesPerRow)
+    /// <summary>
+    /// For each of the four channels of the accumulated histogram, what
+    /// <see cref="Vp8LEntropy.PrepareCombined"/> gives: v * log2(v) of every count, their total
+    /// and the sum of the counts.
+    /// </summary>
+    [InlineArray(HistoSize)]
+    private struct SLogs
+    {
+        private ulong _first;
+    }
+
+    private struct AccumulatedTerms
+    {
+        public SLogs SLog;
+        public ulong Total0, Total1, Total2, Total3;
+        public uint Sum0, Sum1, Sum2, Sum3;
+    }
+
+    private static void BestPredictorForTile(ReadOnlySpan<uint> histos, Span<uint> accumulated, ref AccumulatedTerms combined, Span<uint> modes,
+        int tileX, int tileY, int tilesPerRow)
     {
         int leftMode = tileX > 0 ? (int)(modes[tileY * tilesPerRow + tileX - 1] >> 8) & 0xFF : 0xFF;
         int aboveMode = tileY > 0 ? (int)(modes[(tileY - 1) * tilesPerRow + tileX] >> 8) & 0xFF : 0xFF;
@@ -102,7 +125,7 @@ internal static class Vp8LPredictorEncoder
         int bestMode = 0;
         for (int mode = 0; mode < NumPredModes; mode++)
         {
-            long diff = SpatialHistogramCost(accumulated, histos.Slice(mode * HistoSize, HistoSize), mode, leftMode, aboveMode);
+            long diff = SpatialHistogramCost(accumulated, in combined, histos.Slice(mode * HistoSize, HistoSize), mode, leftMode, aboveMode);
             if (diff < bestDiff)
             {
                 bestDiff = diff;
@@ -111,18 +134,38 @@ internal static class Vp8LPredictorEncoder
         }
 
         var best = histos.Slice(bestMode * HistoSize, HistoSize);
+        Span<ulong> slog = combined.SLog;
+        Span<ulong> totals = [combined.Total0, combined.Total1, combined.Total2, combined.Total3];
+        Span<uint> sums = [combined.Sum0, combined.Sum1, combined.Sum2, combined.Sum3];
         for (int i = 0; i < HistoSize; i++)
-            accumulated[i] += best[i];
+        {
+            uint added = best[i];
+            if (added == 0)
+                continue;
+            accumulated[i] += added;
+            ulong term = Vp8LEntropy.FastSLog2(accumulated[i]);
+            totals[i >> 8] += term - slog[i];
+            sums[i >> 8] += added;
+            slog[i] = term;
+        }
+
+        (combined.Total0, combined.Total1, combined.Total2, combined.Total3) = (totals[0], totals[1], totals[2], totals[3]);
+        (combined.Sum0, combined.Sum1, combined.Sum2, combined.Sum3) = (sums[0], sums[1], sums[2], sums[3]);
         modes[tileY * tilesPerRow + tileX] = Black | ((uint)bestMode << 8);
     }
 
-    private static long SpatialHistogramCost(ReadOnlySpan<uint> accumulated, ReadOnlySpan<uint> tile, int mode, int leftMode, int aboveMode)
+    private static long SpatialHistogramCost(ReadOnlySpan<uint> accumulated, in AccumulatedTerms combined, ReadOnlySpan<uint> tile, int mode,
+        int leftMode, int aboveMode)
     {
+        ReadOnlySpan<ulong> slog = combined.SLog;
+        ReadOnlySpan<ulong> totals = [combined.Total0, combined.Total1, combined.Total2, combined.Total3];
+        ReadOnlySpan<uint> sums = [combined.Sum0, combined.Sum1, combined.Sum2, combined.Sum3];
         long result = 0;
         for (int i = 0; i < 4; i++)
         {
             result += PredictionCostBias(tile.Slice(i * 256, 256), 1, 94);
-            result += (long)Vp8LEntropy.CombinedShannonEntropy(tile.Slice(i * 256, 256), accumulated.Slice(i * 256, 256));
+            result += (long)Vp8LEntropy.CombinedShannonEntropy(tile.Slice(i * 256, 256), accumulated.Slice(i * 256, 256),
+                slog.Slice(i * 256, 256), totals[i], sums[i]);
         }
 
         if (mode == leftMode)
@@ -458,6 +501,8 @@ internal static class Vp8LPredictorEncoder
         Span<uint> accumulatedRed = stackalloc uint[256];
         Span<uint> accumulatedBlue = stackalloc uint[256];
         Span<uint> histo = stackalloc uint[256];
+        Span<ulong> slogRed = stackalloc ulong[256];
+        Span<ulong> slogBlue = stackalloc ulong[256];
         accumulatedRed.Clear();
         accumulatedBlue.Clear();
         Multipliers previousX = default, previousY = default;
@@ -476,9 +521,12 @@ internal static class Vp8LPredictorEncoder
                 var tile = argb[(tileYOffset * width + tileXOffset)..];
                 int tileWidth = allXMax - tileXOffset;
                 int tileHeight = allYMax - tileYOffset;
+                // Every candidate of the tile is costed against the same accumulated histograms.
+                var red = new Accumulated(accumulatedRed, slogRed);
+                var blue = new Accumulated(accumulatedBlue, slogBlue);
                 Multipliers best = default;
-                best.GreenToRed = BestGreenToRed(tile, width, tileWidth, tileHeight, previousX, previousY, quality, accumulatedRed, histo);
-                BestGreenRedToBlue(tile, width, tileWidth, tileHeight, previousX, previousY, quality, accumulatedBlue, histo, ref best);
+                best.GreenToRed = BestGreenToRed(tile, width, tileWidth, tileHeight, previousX, previousY, quality, red, histo);
+                BestGreenRedToBlue(tile, width, tileWidth, tileHeight, previousX, previousY, quality, blue, histo, ref best);
                 previousX = best;
                 image[offset] = Black | ((uint)best.RedToBlue << 16) | ((uint)best.GreenToBlue << 8) | best.GreenToRed;
 
@@ -535,11 +583,28 @@ internal static class Vp8LPredictorEncoder
         }
     }
 
-    private static long CrossColourCost(ReadOnlySpan<uint> accumulated, ReadOnlySpan<uint> counts) =>
-        (long)Vp8LEntropy.CombinedShannonEntropy(counts, accumulated) + PredictionCostBias(counts, 3, 240);
+    /// <summary>An accumulated histogram with its entropy terms from <see cref="Vp8LEntropy.PrepareCombined"/>.</summary>
+    private readonly ref struct Accumulated
+    {
+        public readonly ReadOnlySpan<uint> Counts;
+        public readonly ReadOnlySpan<ulong> SLog;
+        public readonly ulong Total;
+        public readonly uint Sum;
+
+        public Accumulated(ReadOnlySpan<uint> counts, Span<ulong> slog)
+        {
+            Counts = counts;
+            Vp8LEntropy.PrepareCombined(counts, slog, out Total, out Sum);
+            SLog = slog;
+        }
+    }
+
+    private static long CrossColourCost(in Accumulated accumulated, ReadOnlySpan<uint> counts) =>
+        (long)Vp8LEntropy.CombinedShannonEntropy(counts, accumulated.Counts, accumulated.SLog, accumulated.Total, accumulated.Sum)
+        + PredictionCostBias(counts, 3, 240);
 
     private static long RedCost(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int greenToRed, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+        int greenToRed, in Accumulated accumulated, Span<uint> histo)
     {
         histo.Clear();
         for (int y = 0; y < tileHeight; y++)
@@ -633,7 +698,7 @@ internal static class Vp8LPredictorEncoder
     }
 
     private static byte BestGreenToRed(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int quality, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+        int quality, in Accumulated accumulated, Span<uint> histo)
     {
         int maxIters = 4 + ((7 * quality) >> 8);
         int best = 0;
@@ -658,7 +723,7 @@ internal static class Vp8LPredictorEncoder
     }
 
     private static long BlueCost(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int greenToBlue, int redToBlue, ReadOnlySpan<uint> accumulated, Span<uint> histo)
+        int greenToBlue, int redToBlue, in Accumulated accumulated, Span<uint> histo)
     {
         histo.Clear();
         for (int y = 0; y < tileHeight; y++)
@@ -682,7 +747,7 @@ internal static class Vp8LPredictorEncoder
     }
 
     private static void BestGreenRedToBlue(ReadOnlySpan<uint> tile, int stride, int tileWidth, int tileHeight, Multipliers previousX, Multipliers previousY,
-        int quality, ReadOnlySpan<uint> accumulated, Span<uint> histo, ref Multipliers best)
+        int quality, in Accumulated accumulated, Span<uint> histo, ref Multipliers best)
     {
         ReadOnlySpan<sbyte> offsets = [0, -1, 0, 1, -1, 0, 1, 0, -1, -1, -1, 1, 1, -1, 1, 1];
         ReadOnlySpan<byte> deltas = [16, 16, 8, 4, 2, 2, 2];
