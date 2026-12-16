@@ -768,7 +768,9 @@ internal static class Vp8LPredictorEncoder
         // The search comes back to pairs it has costed: the steps repeat (16 twice, 2 three
         // times), so a round that moved nothing is followed by the same round again. A pair
         // costed before cannot win now, since it did not beat a best that has only got better
-        // since, so it is skipped. The steps sum to 50, so both multipliers stay within 64 of 0.
+        // since, so it is skipped. The best moves within a round as well as between rounds, so
+        // on noisy tiles a multiplier can travel past 64 from 0; a pair out there is costed
+        // without being remembered.
         const int seenSide = 128;
         Span<ulong> seen = stackalloc ulong[seenSide * seenSide / 64];
         seen.Clear();
@@ -780,10 +782,14 @@ internal static class Vp8LPredictorEncoder
             {
                 int greenToBlue = offsets[2 * axis] * delta + greenToBlueBest;
                 int redToBlue = offsets[2 * axis + 1] * delta + redToBlueBest;
-                int pair = (greenToBlue + 64) * seenSide + redToBlue + 64;
-                if ((seen[pair >> 6] >> (pair & 63) & 1) != 0)
-                    continue;
-                seen[pair >> 6] |= 1UL << (pair & 63);
+                if ((uint)(greenToBlue + 64) < seenSide && (uint)(redToBlue + 64) < seenSide)
+                {
+                    int pair = (greenToBlue + 64) * seenSide + redToBlue + 64;
+                    if ((seen[pair >> 6] >> (pair & 63) & 1) != 0)
+                        continue;
+                    seen[pair >> 6] |= 1UL << (pair & 63);
+                }
+
                 long diff = BlueCost(tile, stride, tileWidth, tileHeight, previousX, previousY, greenToBlue, redToBlue, accumulated, histo);
                 if (diff < bestDiff)
                 {
