@@ -40,3 +40,6 @@ __pycache__/
 # Benchmark corpus and results, generated on demand
 benchmarks/corpus/out/
 BenchmarkDotNet.Artifacts/
+
+# Real photographs downloaded by benchmarks/corpus/generate_corpus.py; never committed
+benchmarks/corpus/cache/

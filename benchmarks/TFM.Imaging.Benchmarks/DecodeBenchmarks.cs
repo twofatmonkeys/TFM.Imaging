@@ -27,7 +27,17 @@ public class DecodeBenchmarks
     [ParamsSource(nameof(Files))]
     public string File { get; set; } = string.Empty;
 
-    public static IEnumerable<string> Files() => Corpus.Files();
+    /// <summary>
+    /// Every generated file, and of the four real photographs the two furthest apart: the lake
+    /// (smooth sky) and the foliage (detail everywhere). All four would add 60 rows for little news.
+    /// </summary>
+    public static IEnumerable<string> Files() => Corpus.Files().Where(f =>
+    {
+        string name = f[(f.IndexOf('/') + 1)..];
+        return !name.StartsWith("real_", StringComparison.Ordinal)
+            || name.StartsWith("real_lake", StringComparison.Ordinal)
+            || name.StartsWith("real_foliage", StringComparison.Ordinal);
+    });
 
     [GlobalSetup]
     public void Setup()

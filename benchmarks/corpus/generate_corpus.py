@@ -3,20 +3,68 @@
 Generated on demand (it is large and gitignored):  python generate_corpus.py
 Writes benchmarks/corpus/out/<size>/<name>.<ext>. Content is deterministic.
 
-Three kinds of content, because they exercise decoders differently:
-  photo   - smooth multi-scale texture with noise, compresses like a photograph
+Four kinds of content, because they exercise decoders differently:
+  photo   - smooth multi-scale texture with noise, standing in for a photograph
   diagram - flat colour regions and thin lines, like charts, logos and screenshots in documents
   lineart - black and white, like scanned or faxed pages
+  real    - real photographs (REAL_PHOTOS), because noise does not compress or filter the way a
+            camera's picture does. They are downloaded into benchmarks/corpus/cache (gitignored),
+            never committed, and checked against a pinned SHA-256. Without a network the script
+            says so and writes the rest of the corpus. Sources and licences: PHOTO-SOURCES.md.
 """
+import hashlib
+import http.client
 import io
 import os
 import random
+import sys
+import urllib.request
 
-from PIL import Image, ImageDraw, ImageFilter, TiffImagePlugin
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, TiffImagePlugin
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(HERE, "cache")
 SIZES = {"M": (1024, 768), "L": (3000, 2000)}
+PHONE_SIZE = (4032, 3024)
 R = TiffImagePlugin.IFDRational
+USER_AGENT = "benchmark-corpus-generator/1.0 (generate_corpus.py; python-urllib)"
+
+# Real photographs, each dedicated to the public domain by its photographer under CC0 1.0 on
+# Wikimedia Commons (own work, no attribution required). Keep PHOTO-SOURCES.md in step with this
+# list. A new upload over a file on Commons changes its bytes, and the pinned hash then refuses it.
+COMMONS = "https://commons.wikimedia.org/wiki/File:"
+UPLOAD = "https://upload.wikimedia.org/wikipedia/commons/"
+REAL_PHOTOS = [
+    {   # Landscape with a sky gradient; a phone photo at exactly PHONE_SIZE.
+        "name": "lake",
+        "page": COMMONS + "Jenny_Lake_under_summer_clouds_from_the_hillside_above_its_west_shore,_Grand_Teton_National_Park.jpg",
+        "url": UPLOAD + "3/3d/Jenny_Lake_under_summer_clouds_from_the_hillside_above_its_west_shore%2C_Grand_Teton_National_Park.jpg",
+        "sha256": "b2f4845398783e8cdda53ce175470bff3c5666476150f591c57cbb62e73f459b",
+    },
+    {   # Dense foliage and dry grass: fine detail everywhere.
+        "name": "foliage",
+        "page": COMMONS + "Yellow_foliage_in_July,_La_P%C3%A2ture,_Ren%C3%A9dale,_2026.jpg",
+        "url": UPLOAD + "4/48/Yellow_foliage_in_July%2C_La_P%C3%A2ture%2C_Ren%C3%A9dale%2C_2026.jpg",
+        "sha256": "e209ff2a4dc5814728b227824acaa28558ed1e18fe31445303bc48d39ba808bb",
+    },
+    {   # Indoors, by window light, from a phone.
+        "name": "room",
+        "page": COMMONS + "Empty_Lecture_Room_Interior.jpg",
+        "url": UPLOAD + "1/1e/Empty_Lecture_Room_Interior.jpg",
+        "sha256": "3b646d241cc5a13fb334246628e7a8195a27a18ee5a2322aa8143fce816bd2b4",
+    },
+    {   # Hard edges: steel truss, rivets and deck grating against cloud.
+        "name": "bridge",
+        "page": COMMONS + "Columbia_River_seen_through_the_steel_truss,_Bridge_of_the_Gods.jpg",
+        "url": UPLOAD + "8/88/Columbia_River_seen_through_the_steel_truss%2C_Bridge_of_the_Gods.jpg",
+        "sha256": "9e817491b9af39335188498cbf2b7a8f8efb270beebe786d2afaab7797bae01a",
+    },
+]
+PHONE_PHOTO = "lake"
+
+
+class HashMismatch(Exception):
+    pass
 
 
 def photo(w, h, seed=7):
@@ -80,6 +128,90 @@ def camera_exif():
     gps = exif.get_ifd(0x8825)
     gps[1], gps[2], gps[3], gps[4] = "N", (R(51, 1), R(30, 1), R(2664, 100)), "W", (R(0, 1), R(7, 1), R(3972, 100))
     return exif.tobytes()
+
+
+def sha256_of(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def fetch(photo):
+    """The cached source file of a real photo, downloaded on first use. Raises HashMismatch for a
+    file that is not the pinned one, OSError or HTTPException when it cannot be downloaded."""
+    path = os.path.join(CACHE, photo["name"] + ".jpg")
+    if os.path.exists(path):
+        actual = sha256_of(path)
+        if actual != photo["sha256"]:
+            raise HashMismatch("%s has SHA-256 %s, expected %s. Delete it to download it again."
+                               % (path, actual, photo["sha256"]))
+        return path
+
+    os.makedirs(CACHE, exist_ok=True)
+    part = path + ".part"
+    request = urllib.request.Request(photo["url"], headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response, open(part, "wb") as f:
+            for block in iter(lambda: response.read(1 << 20), b""):
+                f.write(block)
+        actual = sha256_of(part)
+        if actual != photo["sha256"]:
+            raise HashMismatch("%s returned a file with SHA-256 %s, expected %s. The file on the "
+                               "server has changed; it was not kept." % (photo["url"], actual, photo["sha256"]))
+        os.replace(part, path)
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+    return path
+
+
+def real_photo(source, w, h):
+    """A real photo cut to the aspect ratio about its centre and reduced to the size, without the
+    source's EXIF or colour profile, so every library decodes plain 8-bit RGB as it does for the
+    generated content."""
+    with Image.open(source) as img:
+        fitted = ImageOps.fit(img.convert("RGB"), (w, h), Image.LANCZOS)
+    fitted.info.clear()
+    return fitted
+
+
+def real_photos():
+    """Writes the real photo files beside the generated ones. Returns False only when a file was
+    refused for its hash; a failed download is reported and skipped."""
+    ok = True
+    for photo in REAL_PHOTOS:
+        name = photo["name"]
+        try:
+            source = fetch(photo)
+        except HashMismatch as e:
+            print("REFUSED real photo '%s': %s" % (name, e))
+            ok = False
+            continue
+        except (OSError, http.client.HTTPException) as e:
+            print("SKIPPED real photo '%s': could not download %s (%s). Offline? The rest of the "
+                  "corpus is complete; run again with a network for the real_%s files."
+                  % (name, photo["url"], e, name))
+            continue
+
+        for size, (w, h) in SIZES.items():
+            folder = os.path.join(HERE, "out", size)
+            p = real_photo(source, w, h)
+            save(p, folder, "real_%s.png" % name, "PNG")
+            save(p, folder, "real_%s.jpg" % name, "JPEG", quality=88)
+            save(p, folder, "real_%s_progressive.jpg" % name, "JPEG", quality=88, progressive=True)
+
+        if name == PHONE_PHOTO:
+            # Stored like phone_orient6.jpg. The source is already PHONE_SIZE, so these are the
+            # camera's own pixels, not resampled ones.
+            exif = Image.Exif()
+            exif[0x010F] = "Acme"
+            exif[0x0112] = 6
+            save(real_photo(source, *PHONE_SIZE), os.path.join(HERE, "out", "Phone"), "real_%s_orient6.jpg" % name,
+                 "JPEG", quality=88, exif=exif.tobytes())
+        print("real photo '%s' done" % name)
+    return ok
 
 
 def save(img, folder, name, fmt, **kw):
@@ -152,9 +284,12 @@ def main():
     exif = Image.Exif()
     exif[0x010F] = "Acme"
     exif[0x0112] = 6
-    save(photo(4032, 3024), folder, "phone_orient6.jpg", "JPEG", quality=88, exif=exif.tobytes())
+    save(photo(*PHONE_SIZE), folder, "phone_orient6.jpg", "JPEG", quality=88, exif=exif.tobytes())
     print("Phone done:", len(os.listdir(folder)), "files")
+
+    # Last, so that nothing above depends on the network.
+    return real_photos()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

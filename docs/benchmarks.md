@@ -11,6 +11,11 @@ are in [benchmarks/results](../benchmarks/results); the harness is described in
 BenchmarkDotNet, `--job short`, mean ms, steady state. The corpus is generated: photo, diagram and
 line art content at 1024x768 (M) and 3000x2000 (L).
 
+The `photo` files are a noise texture, not photographs, and a real photograph can behave
+differently (PNG in particular). Runs from December 2026 on also include real photographs, the
+`real_` rows; every table on this page predates them. See
+[benchmarks/README.md](../benchmarks/README.md#corpus).
+
 - **ImageSharp**: `Image.Load<Rgba32>`, then the copy into RGB rows and an alpha plane that a PDF
   image stream needs.
 - **Samples**: `ImageDecoder.Decode` with `AllowEncoded = false`, decoding every image.

@@ -15,7 +15,13 @@ internal static class Corpus
             .Order(StringComparer.Ordinal);
     }
 
-    public static byte[] Load(string file) => File.ReadAllBytes(Path.Combine(Root, file));
+    public static byte[] Load(string file)
+    {
+        string path = Path.Combine(Root, file);
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"The corpus has no {file}. Run: python benchmarks/corpus/generate_corpus.py (the real_ files need a network the first time).", path);
+        return File.ReadAllBytes(path);
+    }
 
     private static string Locate()
     {

@@ -1,16 +1,18 @@
 # Benchmarks
 
 Measures TFM.Imaging against SixLabors.ImageSharp 3.1.12 (the version TFM.Scryber.Core shipped) and
-SkiaSharp 3.119.2 (the version server-side image pipelines use) on a generated corpus. Results:
-[docs/benchmarks.md](../docs/benchmarks.md) and `results/`.
+SkiaSharp 3.119.2 (the version server-side image pipelines use) on a generated corpus that also
+holds four real photographs. Results: [docs/benchmarks.md](../docs/benchmarks.md) and `results/`.
 
 ## Run
 
 ```powershell
-# 1. Generate the corpus once (about 30 seconds, about 200 MB, gitignored)
+# 1. Generate the corpus once (about a minute, about 250 MB, gitignored). The first run downloads
+#    the real photographs (25 MB) into benchmarks/corpus/cache, gitignored too.
 python benchmarks/corpus/generate_corpus.py
 
-# 2. Run everything (about 25 minutes on a quiet machine; the committed results use this job)
+# 2. Run everything (about 25 minutes on a quiet machine before the real photographs added about
+#    a quarter more rows; the committed results use this job)
 dotnet run -c Release --project benchmarks/TFM.Imaging.Benchmarks -- --filter '*' --job short
 
 # One file, or one size, with CORPUS_FILTER (a substring of "SIZE/name.ext")
@@ -20,6 +22,49 @@ dotnet run -c Release --project benchmarks/TFM.Imaging.Benchmarks -- --filter '*
 
 Results land in `BenchmarkDotNet.Artifacts/results/`. Measure on a machine doing nothing else, and
 read a change against the `ImageSharp` row of the same run: a laptop drifts between runs.
+
+## Corpus
+
+`generate_corpus.py` (Python with Pillow) writes `corpus/out/<size>/<name>.<ext>` at M (1024x768)
+and L (3000x2000), plus `Phone/` at 4032x3024. Four kinds of content:
+
+| Prefix | Content |
+|---|---|
+| `photo_` | Generated: blurred noise at several scales with fine grain. It stands in for a photograph in every format and colour model, and the tables up to December 2026 use only it. |
+| `diagram_` | Generated: flat colour regions, thin lines and text, like charts and screenshots. |
+| `lineart_` | Generated: black and white, like scanned or faxed pages. |
+| `real_` | Real photographs. Noise does not behave like a camera's picture (PNG filtering and deflate in particular), so results on `photo_` files do not stand for uploads. |
+
+### Real photographs
+
+Four photographs from Wikimedia Commons, each dedicated to the public domain by its photographer
+under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (own work, no attribution
+required). They are not in the repository. The generator downloads them on first use into
+`benchmarks/corpus/cache` (gitignored) and uses a file only when its SHA-256 equals the one pinned
+in the script. The source pages, authors, licence statements and hashes are listed in
+[corpus/PHOTO-SOURCES.md](corpus/PHOTO-SOURCES.md).
+
+| Name | Scene | Source size |
+|---|---|---|
+| `lake` | Lake and hills under a deep blue sky: smooth gradients. Taken on a phone. | 4032x3024 |
+| `foliage` | Trees and dry grass: fine detail everywhere. | 5568x3712 |
+| `room` | An empty lecture room by window light, taken on a phone. | 4080x3072 |
+| `bridge` | A steel truss, rivets and deck grating against cloud: hard edges. | 4032x3024 |
+
+Each is cut to the target's aspect ratio about its centre, reduced with Lanczos, and written
+without the source's EXIF or colour profile:
+
+- `M/` and `L/`: `real_<name>.png` (RGB), `real_<name>.jpg` (baseline, q88, 4:2:0) and
+  `real_<name>_progressive.jpg`.
+- `Phone/real_lake_orient6.jpg`: the lake at its own 4032x3024 pixels, not resampled, with EXIF
+  orientation 6, stored the way `phone_orient6.jpg` is.
+
+Without a network the generator says which photographs it skipped, writes the rest of the corpus
+and exits 0; run it again later for the `real_` files. The benchmark cases that name a missing
+`real_` file fail with a message saying so, and the others run. A file whose hash differs (a new
+upload over the original on Commons, or a damaged cache file) is refused with both hashes printed,
+the rest of the corpus is still written, and the script exits 1. To clear a damaged cache file,
+delete it and run again.
 
 ## Cold start
 
@@ -64,7 +109,8 @@ pass-through formats.
 
 ## What each method measures
 
-`DecodeBenchmarks` runs every corpus file:
+`DecodeBenchmarks` runs every generated corpus file and the `real_lake` and `real_foliage` files
+(the smoothest and the most detailed of the four; all four would add 60 rows):
 
 | Method | Work |
 |---|---|
@@ -80,12 +126,15 @@ enlarging). TFM.Imaging rows are added as each capability ships.
 
 | Class | Cases |
 |---|---|
-| `ResizeBenchmarks` | Decoded pixels to fit 1600, 400 and 160 pixel boxes |
-| `EncodeBenchmarks` | Decoded M and L photos to JPEG q85, PNG, WebP q80, lossless WebP |
-| `ThumbnailBenchmarks` | Bytes to bytes: JPEG to a 400 JPEG thumbnail; the 12 megapixel phone photo rotated upright to a 600 JPEG; PNG to a 1280 WebP rendition; PNG with alpha flattened onto white as JPEG |
+| `ResizeBenchmarks` | Decoded pixels to fit 1600, 400 and 160 pixel boxes; `L/real_bridge.png` to 1600 and `L/real_foliage.png` to 400 |
+| `EncodeBenchmarks` | Decoded M and L photos, and `L/real_lake.png` and `L/real_foliage.png`, to JPEG q85, PNG, WebP q80, lossless WebP |
+| `ThumbnailBenchmarks` | Bytes to bytes: JPEG to a 400 JPEG thumbnail; the 12 megapixel phone photo rotated upright to a 600 JPEG; PNG to a 1280 WebP rendition; PNG with alpha flattened onto white as JPEG. The first three again on real photographs: `L/real_bridge.jpg`, `Phone/real_lake_orient6.jpg`, `L/real_room.png` |
 
-The corpus `Phone/phone_orient6.jpg` is 4032x3024 with EXIF orientation 6, as phones store a
-portrait photo.
+The real-photo cases sit beside the generated ones and replace none of them, so earlier results
+stay comparable.
+
+The corpus `Phone/phone_orient6.jpg` and `Phone/real_lake_orient6.jpg` are 4032x3024 with EXIF
+orientation 6, as phones store a portrait photo.
 
 ImageSharp allocates pixel memory from its own pool outside the managed heap, so BenchmarkDotNet's
 "Allocated" column understates it; compare allocation only between TFM.Imaging runs.

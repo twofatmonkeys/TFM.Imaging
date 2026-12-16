@@ -10,7 +10,8 @@ public class EncodeBenchmarks
     private SKBitmap _skiaSource = null!;
     private PixelImage _tfmSource = null!;
 
-    [Params("M/photo_rgb.png", "L/photo_rgb.png")]
+    /// <summary>The generated photo at both sizes, then two real photographs: smooth sky, and detail everywhere.</summary>
+    [Params("M/photo_rgb.png", "L/photo_rgb.png", "L/real_lake.png", "L/real_foliage.png")]
     public string File { get; set; } = string.Empty;
 
     [Params("Jpeg q85", "Png", "WebP q80", "WebP lossless")]

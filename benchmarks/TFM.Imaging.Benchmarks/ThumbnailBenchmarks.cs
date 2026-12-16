@@ -15,29 +15,34 @@ public class ThumbnailBenchmarks
     public const string Rendition = "L/photo_rgb.png to 1280 WebP q75";
     public const string Flatten = "M/photo_rgba.png flattened to JPEG q80";
 
+    // The same shapes of work on real photographs.
+    public const string RealThumbnail = "L/real_bridge.jpg to 400 JPEG q85";
+    public const string RealPhoneThumbnail = "Phone/real_lake_orient6.jpg oriented to 600 JPEG q85";
+    public const string RealRendition = "L/real_room.png to 1280 WebP q75";
+
     private byte[] _data = [];
 
-    [Params(Thumbnail, PhoneThumbnail, Rendition, Flatten)]
+    [Params(Thumbnail, PhoneThumbnail, Rendition, Flatten, RealThumbnail, RealPhoneThumbnail, RealRendition)]
     public string Case { get; set; } = string.Empty;
 
     [GlobalSetup]
     public void Setup()
     {
         _data = Corpus.Load(Case[..Case.IndexOf(' ')]);
-        if (Case == PhoneThumbnail)
+        if (Case is PhoneThumbnail or RealPhoneThumbnail)
         {
             using var codec = SKCodec.Create(SKData.CreateCopy(_data));
             if (codec.EncodedOrigin != SKEncodedOrigin.RightTop)
-                throw new InvalidOperationException($"The phone corpus file has origin {codec.EncodedOrigin}, not RightTop (EXIF 6). Regenerate the corpus.");
+                throw new InvalidOperationException($"The phone corpus file of '{Case}' has origin {codec.EncodedOrigin}, not RightTop (EXIF 6). Regenerate the corpus.");
         }
     }
 
     [Benchmark(Baseline = true)]
     public long Skia() => Case switch
     {
-        Thumbnail => SkiaResizeEncode(_data, 400, SKEncodedImageFormat.Jpeg, 85),
-        PhoneThumbnail => SkiaPhoneThumbnail(_data),
-        Rendition => SkiaResizeEncode(_data, 1280, SKEncodedImageFormat.Webp, 75),
+        Thumbnail or RealThumbnail => SkiaResizeEncode(_data, 400, SKEncodedImageFormat.Jpeg, 85),
+        PhoneThumbnail or RealPhoneThumbnail => SkiaPhoneThumbnail(_data),
+        Rendition or RealRendition => SkiaResizeEncode(_data, 1280, SKEncodedImageFormat.Webp, 75),
         Flatten => SkiaFlatten(_data),
         _ => throw new ArgumentOutOfRangeException(nameof(Case), Case, "Unknown case."),
     };
@@ -46,9 +51,9 @@ public class ThumbnailBenchmarks
     [Benchmark]
     public long TfmImaging() => Case switch
     {
-        Thumbnail => Render(400, ImageFormat.Jpeg, 85),
-        PhoneThumbnail => Render(600, ImageFormat.Jpeg, 85),
-        Rendition => Render(1280, ImageFormat.WebP, 75),
+        Thumbnail or RealThumbnail => Render(400, ImageFormat.Jpeg, 85),
+        PhoneThumbnail or RealPhoneThumbnail => Render(600, ImageFormat.Jpeg, 85),
+        Rendition or RealRendition => Render(1280, ImageFormat.WebP, 75),
         Flatten => ImageRenderer.Render(_data, new RenderOptions { Quality = 80 }).Bytes.Length,
         _ => throw new ArgumentOutOfRangeException(nameof(Case), Case, "Unknown case."),
     };

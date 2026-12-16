@@ -15,7 +15,12 @@ public class ResizeBenchmarks
     [ParamsSource(nameof(Cases))]
     public string Case { get; set; } = string.Empty;
 
-    public static IEnumerable<string> Cases() => ["L/photo_rgb.png to 1600", "L/photo_rgb.png to 400", "M/photo_rgb.png to 160"];
+    public static IEnumerable<string> Cases() =>
+    [
+        "L/photo_rgb.png to 1600", "L/photo_rgb.png to 400", "M/photo_rgb.png to 160",
+        // Real photographs.
+        "L/real_bridge.png to 1600", "L/real_foliage.png to 400",
+    ];
 
     [GlobalSetup]
     public void Setup()
