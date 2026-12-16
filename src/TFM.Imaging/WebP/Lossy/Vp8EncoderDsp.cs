@@ -2,6 +2,8 @@
 // Copyright 2011 Google Inc. BSD-3-Clause, see THIRD-PARTY-NOTICES.txt at the repository root.
 
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace TFM.Imaging.WebP.Lossy;
 
@@ -564,8 +566,15 @@ internal static class Vp8EncoderDsp
     /// <paramref name="input"/> with the dequantised values. Returns true when any level is non-zero
     /// (QuantizeBlock_C).
     /// </summary>
-    public static bool QuantizeBlock(Span<short> input, Span<short> output, Vp8Matrix m)
+    public static bool QuantizeBlock(Span<short> input, Span<short> output, Vp8Matrix m) =>
+        QuantizeBlock(input, output, m, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static bool QuantizeBlock(Span<short> input, Span<short> output, Vp8Matrix m, bool vectorised)
     {
+        if (vectorised)
+            return QuantizeBlockVector(input, output, m);
+
         var zigzag = Vp8Tables.Zigzag;
         int last = -1;
         for (int n = 0; n < 16; n++)
@@ -594,6 +603,63 @@ internal static class Vp8EncoderDsp
         }
 
         return last >= 0;
+    }
+
+    /// <summary>
+    /// <see cref="QuantizeBlock(Span{short}, Span{short}, Vp8Matrix, bool)"/> with four
+    /// coefficients to a vector of 32-bit lanes, where the scalar form's products fit as they do
+    /// there. Whether a coefficient passes its threshold is a mask, not a branch.
+    /// </summary>
+    private static bool QuantizeBlockVector(Span<short> input, Span<short> output, Vp8Matrix m)
+    {
+        // The slices check the lengths once; the loads and stores below go unchecked.
+        ref short coefficients = ref MemoryMarshal.GetReference(input[..16]);
+        ref short levels = ref MemoryMarshal.GetReference(output[..16]);
+        ref ushort q = ref MemoryMarshal.GetReference(m.Q.AsSpan(0, 16));
+        ref ushort iq = ref MemoryMarshal.GetReference(m.IQ.AsSpan(0, 16));
+        ref ushort sharpen = ref MemoryMarshal.GetReference(m.Sharpen.AsSpan(0, 16));
+        ref uint bias = ref MemoryMarshal.GetReference(m.Bias.AsSpan(0, 16));
+        ref uint zthresh = ref MemoryMarshal.GetReference(m.ZThresh.AsSpan(0, 16));
+
+        Quantize4(Vector128.WidenLower(Vector128.LoadUnsafe(ref coefficients)), Vector128.WidenLower(Vector128.LoadUnsafe(ref q)),
+            Vector128.WidenLower(Vector128.LoadUnsafe(ref iq)), Vector128.WidenLower(Vector128.LoadUnsafe(ref sharpen)),
+            Vector128.LoadUnsafe(ref bias), Vector128.LoadUnsafe(ref zthresh), out var level0, out var value0);
+        Quantize4(Vector128.WidenUpper(Vector128.LoadUnsafe(ref coefficients)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref q)),
+            Vector128.WidenUpper(Vector128.LoadUnsafe(ref iq)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref sharpen)),
+            Vector128.LoadUnsafe(ref bias, 4), Vector128.LoadUnsafe(ref zthresh, 4), out var level1, out var value1);
+        Quantize4(Vector128.WidenLower(Vector128.LoadUnsafe(ref coefficients, 8)), Vector128.WidenLower(Vector128.LoadUnsafe(ref q, 8)),
+            Vector128.WidenLower(Vector128.LoadUnsafe(ref iq, 8)), Vector128.WidenLower(Vector128.LoadUnsafe(ref sharpen, 8)),
+            Vector128.LoadUnsafe(ref bias, 8), Vector128.LoadUnsafe(ref zthresh, 8), out var level2, out var value2);
+        Quantize4(Vector128.WidenUpper(Vector128.LoadUnsafe(ref coefficients, 8)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref q, 8)),
+            Vector128.WidenUpper(Vector128.LoadUnsafe(ref iq, 8)), Vector128.WidenUpper(Vector128.LoadUnsafe(ref sharpen, 8)),
+            Vector128.LoadUnsafe(ref bias, 12), Vector128.LoadUnsafe(ref zthresh, 12), out var level3, out var value3);
+
+        // The dequantised values go back in place; the levels go out in zigzag order.
+        Vector128.Narrow(value0, value1).StoreUnsafe(ref coefficients);
+        Vector128.Narrow(value2, value3).StoreUnsafe(ref coefficients, 8);
+        var low = Vector128.Narrow(level0, level1);
+        var high = Vector128.Narrow(level2, level3);
+
+        // Zigzag is 0, 1, 4, 8, 5, 2, 3, 6, then 9, 12, 13, 10, 7, 11, 14, 15: each half comes
+        // from its own half of the block but for one level, 8 in the first and 7 in the second.
+        Vector128.Shuffle(low.AsByte(), Vector128.Create((byte)0, 1, 2, 3, 8, 9, 0x80, 0x80, 10, 11, 4, 5, 6, 7, 12, 13)).AsInt16()
+            .WithElement(3, high.GetElement(0)).StoreUnsafe(ref levels);
+        Vector128.Shuffle(high.AsByte(), Vector128.Create((byte)2, 3, 8, 9, 10, 11, 4, 5, 0x80, 0x80, 6, 7, 12, 13, 14, 15)).AsInt16()
+            .WithElement(4, low.GetElement(7)).StoreUnsafe(ref levels, 8);
+        return (low | high) != Vector128<short>.Zero;
+    }
+
+    /// <summary>One vector of <see cref="QuantizeBlockVector"/>: the signed levels and the values they dequantise to.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Quantize4(Vector128<int> coefficients, Vector128<uint> q, Vector128<uint> iq, Vector128<uint> sharpen,
+        Vector128<uint> bias, Vector128<uint> zthresh, out Vector128<int> levels, out Vector128<int> values)
+    {
+        var sign = coefficients >> 31;
+        var coefficient = ((coefficients ^ sign) - sign).AsUInt32() + sharpen;
+        var level = Vector128.Min((coefficient * iq + bias) >> QFix, Vector128.Create((uint)MaxLevel));
+        level &= Vector128.GreaterThan(coefficient, zthresh);
+        levels = (level.AsInt32() ^ sign) - sign;
+        values = levels * q.AsInt32();
     }
 
     /// <summary>Two consecutive blocks; bit 0 and bit 1 of the result say which have levels (Quantize2Blocks_C).</summary>

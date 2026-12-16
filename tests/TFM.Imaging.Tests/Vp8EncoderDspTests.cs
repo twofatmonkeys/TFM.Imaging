@@ -103,6 +103,60 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>
+    /// The vector quantiser must give the scalar one's levels (zigzag order), dequantised values
+    /// and "has levels" answer for every matrix and coefficient, the short range's ends included.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Quantiser_VectorMatchesScalar(int type)
+    {
+        var random = new Random(60 + type);
+        var ac = Vp8Tables.AcTable;
+        var dc = Vp8Tables.DcTable;
+        for (int qi = 0; qi < 128; qi++)
+        {
+            var m = new Vp8Matrix();
+            m.Q[0] = dc[qi];
+            m.Q[1] = ac[qi];
+            Vp8Encoder.ExpandMatrix(m, type);
+
+            for (int round = 0; round < 60; round++)
+            {
+                var block = new short[16];
+                for (int i = 0; i < 16; i++)
+                {
+                    block[i] = (round % 4) switch
+                    {
+                        0 => (short)random.Next(-40, 41),
+                        1 => (short)random.Next(-2048, 2048),
+                        2 => (short)random.Next(short.MinValue, short.MaxValue + 1),
+                        _ => random.Next(2) == 0 ? short.MinValue : short.MaxValue
+                    };
+                }
+
+                // Guard values after each block show a store that runs past it.
+                var expectedInput = new short[24];
+                var actualInput = new short[24];
+                var expectedLevels = new short[24];
+                var actualLevels = new short[24];
+                foreach (var buffer in (short[][])[expectedInput, actualInput, expectedLevels, actualLevels])
+                    buffer.AsSpan(16).Fill(0x5A5A);
+                block.CopyTo(expectedInput, 0);
+                block.CopyTo(actualInput, 0);
+
+                bool expected = Vp8EncoderDsp.QuantizeBlock(expectedInput.AsSpan(0, 16), expectedLevels.AsSpan(0, 16), m, vectorised: false);
+                bool actual = Vp8EncoderDsp.QuantizeBlock(actualInput.AsSpan(0, 16), actualLevels.AsSpan(0, 16), m, vectorised: true);
+
+                Assert.Equal(expected, actual);
+                Assert.True(expectedLevels.AsSpan().SequenceEqual(actualLevels), $"levels, quantiser index {qi}, round {round}");
+                Assert.True(expectedInput.AsSpan().SequenceEqual(actualInput), $"dequantised values, quantiser index {qi}, round {round}");
+            }
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {
