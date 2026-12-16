@@ -1,8 +1,8 @@
 // Symbol histograms of backward references, their estimated coding cost, and the clustering of
 // per-tile histograms into the few Huffman code groups of the entropy image. A port of libwebp's
-// src/enc/histogram_enc.c (BSD-3-Clause, see THIRD-PARTY-NOTICES.txt), at the non low effort
-// settings. Costs are integers (bits scaled by 2^23); the only floating point is the bin index
-// of HistogramAnalyzeEntropyBin, one multiply and one divide, as in libwebp.
+// src/enc/histogram_enc.c (BSD-3-Clause, see THIRD-PARTY-NOTICES.txt). Costs are integers (bits
+// scaled by 2^23); the only floating point is the bin index of HistogramAnalyzeEntropyBin, one
+// multiply and one divide, as in libwebp.
 
 using System.Buffers;
 using System.Runtime.CompilerServices;

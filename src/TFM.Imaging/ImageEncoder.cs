@@ -70,8 +70,9 @@ public sealed record WebPEncodeOptions
 {
     /// <summary>
     /// 1 to 100, as libwebp, Pillow and SkiaSharp take it. Lossless, it trades time for size:
-    /// higher searches harder for a smaller file, and every value keeps the pixels exactly.
-    /// Defaults to 80.
+    /// higher searches harder for a smaller file, and every value keeps the pixels exactly; it
+    /// matters most with <see cref="HigherEffort"/>, since the default effort searches little at
+    /// any quality. Defaults to 80.
     /// </summary>
     public int Quality { get; init; } = 80;
 
@@ -80,6 +81,17 @@ public sealed record WebPEncodeOptions
     /// Defaults to <see langword="false"/>: lossy (VP8), with any alpha kept losslessly.
     /// </summary>
     public bool Lossless { get; init; }
+
+    /// <summary>
+    /// Whether to spend more time for a smaller file. Defaults to <see langword="false"/>: the
+    /// effort SkiaSharp and Chrome encode at, libwebp's method 3 for lossy and its method 0 (low
+    /// effort) for lossless. <see langword="true"/> is libwebp's own default, method 4, for both.
+    /// Lossless, that takes several times as long for a file that is smaller by a sixth on a
+    /// photograph and by much more on flat artwork; every pixel is kept exactly either way.
+    /// Lossy, the two differ only in how texture is weighed when prediction modes are chosen: the
+    /// time is the same and the size within a percent or two.
+    /// </summary>
+    public bool HigherEffort { get; init; }
 
     internal void Validate()
     {
@@ -134,7 +146,9 @@ public static class ImageEncoder
     }
 
     /// <summary>
-    /// WebP following libwebp at its default effort (method 4). Lossy (the default) writes one VP8
+    /// WebP following libwebp 1.6.0 at the effort SkiaSharp uses (its method 3 for lossy, method 0
+    /// for lossless), or at libwebp's own default (method 4) with
+    /// <see cref="WebPEncodeOptions.HigherEffort"/>. Lossy (the default) writes one VP8
     /// chunk at <see cref="WebPEncodeOptions.Quality"/>, with alpha in a losslessly compressed ALPH
     /// chunk under VP8X when the image has any. <see cref="WebPEncodeOptions.Lossless"/> writes a
     /// single VP8L chunk: grey, RGB or RGBA kept exactly, the colour of fully transparent pixels included.

@@ -5,30 +5,40 @@ using Xunit.Abstractions;
 namespace TFM.Imaging.Tests;
 
 /// <summary>
-/// The VP8 (lossy WebP) encoder, a port of libwebp's at method 4: its frames are decoded with the
-/// bit exact <see cref="Vp8Decoder"/> and held to libwebp's own size and quality on the same sources
-/// (tests/fixtures/generate_webp_lossy_encode_refs.py).
+/// The VP8 (lossy WebP) encoder, a port of libwebp's at methods 3 (the default effort) and 4
+/// (<see cref="WebPEncodeOptions.HigherEffort"/>): its frames are decoded with the bit exact
+/// <see cref="Vp8Decoder"/> and held to libwebp's own size and quality at the same method on the
+/// same sources (tests/fixtures/generate_webp_lossy_encode_refs.py).
 /// </summary>
 public class Vp8EncoderTests(ITestOutputHelper output)
 {
     private const string Folder = "webp-lossy-encode";
 
-    public static TheoryData<string, int> References()
+    private const int DefaultMethod = 3;
+    private const int HigherEffortMethod = 4;
+
+    /// <summary>The manifest's list of libwebp's results at a method: "references" is method 4's.</summary>
+    private static string ReferenceList(int method) => method == HigherEffortMethod ? "references" : "defaultReferences";
+
+    public static TheoryData<string, int, int> References()
     {
-        var data = new TheoryData<string, int>();
+        var data = new TheoryData<string, int, int>();
         foreach (var (file, entry) in Fixtures.Manifest(Folder).OrderBy(e => e.Key))
         {
-            foreach (var reference in entry.GetProperty("references").EnumerateArray())
-                data.Add(file, reference.GetProperty("quality").GetInt32());
+            foreach (int method in new[] { DefaultMethod, HigherEffortMethod })
+            {
+                foreach (var reference in entry.GetProperty(ReferenceList(method)).EnumerateArray())
+                    data.Add(file, reference.GetProperty("quality").GetInt32(), method);
+            }
         }
 
         return data;
     }
 
     /// <summary>The frame as an array: the encoder hands it over in a pooled buffer.</summary>
-    private static byte[] EncodeFrame(ReadOnlySpan<byte> rgb, int width, int height, int quality)
+    private static byte[] EncodeFrame(ReadOnlySpan<byte> rgb, int width, int height, int quality, int method = DefaultMethod)
     {
-        using var frame = Vp8Encoder.Encode(rgb, width, height, quality);
+        using var frame = Vp8Encoder.Encode(rgb, width, height, quality, method);
         return frame.Span.ToArray();
     }
 
@@ -38,21 +48,21 @@ public class Vp8EncoderTests(ITestOutputHelper output)
     /// </summary>
     [Theory]
     [MemberData(nameof(References))]
-    public void Encode_IsAsSmallAndAsGoodAsLibwebp(string file, int quality)
+    public void Encode_IsAsSmallAndAsGoodAsLibwebp(string file, int quality, int method)
     {
         var entry = Fixtures.Manifest(Folder)[file];
-        var reference = entry.GetProperty("references").EnumerateArray().Single(r => r.GetProperty("quality").GetInt32() == quality);
+        var reference = entry.GetProperty(ReferenceList(method)).EnumerateArray().Single(r => r.GetProperty("quality").GetInt32() == quality);
         using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
         Assert.Equal(PixelLayout.Rgb8, source.Layout);
 
-        var vp8 = EncodeFrame(source.Pixels.Span, source.Width, source.Height, quality);
-        var decoded = DecodeAndDump($"{Path.GetFileNameWithoutExtension(file)}_q{quality}", vp8, source.Width, source.Height);
+        var vp8 = EncodeFrame(source.Pixels.Span, source.Width, source.Height, quality, method);
+        var decoded = DecodeAndDump($"{Path.GetFileNameWithoutExtension(file)}_q{quality}_m{method}", vp8, source.Width, source.Height);
 
         double psnr = Psnr(source.Pixels.Span, decoded);
         int referenceSize = reference.GetProperty("size").GetInt32();
         double referencePsnr = reference.GetProperty("psnr").GetDouble();
         bool identical = Sha256(Padded(vp8)) == reference.GetProperty("sha256").GetString();
-        output.WriteLine($"{file} q{quality}: {vp8.Length} bytes against {referenceSize} ({100.0 * vp8.Length / referenceSize - 100:+0.0;-0.0}%), " +
+        output.WriteLine($"{file} q{quality} method {method}: {vp8.Length} bytes against {referenceSize} ({100.0 * vp8.Length / referenceSize - 100:+0.0;-0.0}%), " +
             $"{psnr:F3} dB against {referencePsnr:F3} dB; {(identical ? "identical to" : "differs from")} libwebp's frame");
 
         Assert.True(psnr >= referencePsnr - 0.5, $"PSNR {psnr:F3} dB, libwebp {referencePsnr:F3} dB.");
@@ -88,17 +98,45 @@ public class Vp8EncoderTests(ITestOutputHelper output)
             _ => PhotoRgb(width, height, seed: width * 7 + height),
         };
 
-        var vp8 = EncodeFrame(rgb, width, height, quality);
-        Assert.Equal((width, height), Vp8Decoder.ReadSize(vp8));
-        var decoded = DecodeAndDump($"edge_{content}_{width}x{height}_q{quality}", vp8, width, height);
-
-        double psnr = Psnr(rgb, decoded);
-        output.WriteLine($"{content} {width}x{height} q{quality}: {vp8.Length} bytes, {psnr:F2} dB");
-        if (content != "photo")
+        foreach (int method in new[] { DefaultMethod, HigherEffortMethod })
         {
-            // Flat black and white survive the colour conversion and quantisation within a level.
-            Assert.True(psnr > 45, $"PSNR {psnr:F2} dB on flat {content}.");
+            var vp8 = EncodeFrame(rgb, width, height, quality, method);
+            Assert.Equal((width, height), Vp8Decoder.ReadSize(vp8));
+            var decoded = DecodeAndDump($"edge_{content}_{width}x{height}_q{quality}_m{method}", vp8, width, height);
+
+            double psnr = Psnr(rgb, decoded);
+            output.WriteLine($"{content} {width}x{height} q{quality} method {method}: {vp8.Length} bytes, {psnr:F2} dB");
+            if (content != "photo")
+            {
+                // Flat black and white survive the colour conversion and quantisation within a level.
+                Assert.True(psnr > 45, $"PSNR {psnr:F2} dB on flat {content} at method {method}.");
+            }
         }
+    }
+
+    [Fact]
+    public void Encode_Method_ChangesOnlyTheModeDecisions()
+    {
+        // Methods 3 and 4 differ in how much texture distortion weighs when modes are chosen:
+        // the frames differ, but the quantisers, and so the size and fidelity, stay close.
+        var rgb = PhotoRgb(160, 120, seed: 9);
+        var lower = EncodeFrame(rgb, 160, 120, 75, DefaultMethod);
+        var higher = EncodeFrame(rgb, 160, 120, 75, HigherEffortMethod);
+
+        Assert.NotEqual(lower, higher);
+        Assert.InRange((double)lower.Length / higher.Length, 0.9, 1.1);
+        Assert.InRange(Psnr(rgb, Decode(lower, 160, 120)) - Psnr(rgb, Decode(higher, 160, 120)), -0.5, 0.5);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void Encode_MethodNotPorted_Throws(int method)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => EncodeFrame(new byte[3], 1, 1, 75, method));
     }
 
     [Fact]

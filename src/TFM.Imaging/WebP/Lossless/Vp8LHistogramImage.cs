@@ -1,7 +1,8 @@
 // Builds the entropy image of a VP8L stream: one histogram per tile, clustered by entropy bin,
 // stochastic and greedy merging, then each tile remapped to its cheapest cluster. A port of
 // VP8LGetHistoImageSymbols and its helpers in libwebp's src/enc/histogram_enc.c (BSD-3-Clause,
-// see THIRD-PARTY-NOTICES.txt), without the low effort (method 0) branches.
+// see THIRD-PARTY-NOTICES.txt). With low effort (method 0) the bins are of the literal cost alone
+// and each bin is merged outright, and when that ran there is no stochastic or greedy merging.
 
 using System.Buffers;
 
@@ -28,7 +29,7 @@ internal static class Vp8LHistogramImage
     /// Clusters the per-tile histograms of <paramref name="refs"/> into <paramref name="image"/>
     /// and writes each tile's cluster number to <paramref name="symbols"/>.
     /// </summary>
-    public static void Build(int xsize, int ysize, Vp8LBackwardRefs refs, int quality, int histoBits, int cacheBits,
+    public static void Build(int xsize, int ysize, Vp8LBackwardRefs refs, int quality, bool lowEffort, int histoBits, int cacheBits,
         Vp8LHistogramSet image, Vp8LHistogram scratch, Span<uint> symbols)
     {
         int histoXSize = Vp8LEntropy.SubSampleSize(xsize, histoBits);
@@ -41,16 +42,22 @@ internal static class Vp8LHistogramImage
             BuildTiles(xsize, histoBits, refs, original);
             CopyAndAnalyze(original, image, empty);
 
-            if (image.Size > BinSize * 2 && quality < 100)
+            // Not for few histograms (the bins would be sparse) nor at quality 100.
+            int numBins = lowEffort ? NumPartitions : BinSize;
+            bool entropyCombine = image.Size > numBins * 2 && quality < 100;
+            if (entropyCombine)
             {
-                AnalyzeEntropyBin(image);
-                CombineEntropyBin(image, scratch, CombineCostFactor(rawSize, quality));
+                AnalyzeEntropyBin(image, lowEffort);
+                CombineEntropyBin(image, scratch, CombineCostFactor(rawSize, quality), lowEffort);
             }
 
-            // A cubic ramp from 1 to 100 with quality.
-            int thresholdSize = (int)(1 + Vp8LEntropy.DivRound((long)quality * quality * quality * (MaxHistoGreedy - 1), 100 * 100 * 100));
-            if (CombineStochastic(image, thresholdSize))
-                CombineGreedy(image);
+            if (!lowEffort || !entropyCombine)
+            {
+                // A cubic ramp from 1 to 100 with quality.
+                int thresholdSize = (int)(1 + Vp8LEntropy.DivRound((long)quality * quality * quality * (MaxHistoGreedy - 1), 100 * 100 * 100));
+                if (CombineStochastic(image, thresholdSize))
+                    CombineGreedy(image);
+            }
 
             Remap(original, empty, image, symbols[..rawSize]);
         }
@@ -96,7 +103,8 @@ internal static class Vp8LHistogramImage
         }
     }
 
-    private static void AnalyzeEntropyBin(Vp8LHistogramSet image)
+    /// <summary>Bins each histogram by its literal cost and, unless <paramref name="lowEffort"/>, its red and blue costs.</summary>
+    private static void AnalyzeEntropyBin(Vp8LHistogramSet image, bool lowEffort)
     {
         ulong literalMax = 0, literalMin = ulong.MaxValue;
         ulong redMax = 0, redMin = ulong.MaxValue;
@@ -116,8 +124,12 @@ internal static class Vp8LHistogramImage
         {
             var h = image.Histograms[i];
             int bin = BinIdForEntropy(literalMin, literalMax, h.Costs[Vp8LHistogram.LiteralIndex]);
-            bin = bin * NumPartitions + BinIdForEntropy(redMin, redMax, h.Costs[Vp8LHistogram.RedIndex]);
-            bin = bin * NumPartitions + BinIdForEntropy(blueMin, blueMax, h.Costs[Vp8LHistogram.BlueIndex]);
+            if (!lowEffort)
+            {
+                bin = bin * NumPartitions + BinIdForEntropy(redMin, redMax, h.Costs[Vp8LHistogram.RedIndex]);
+                bin = bin * NumPartitions + BinIdForEntropy(blueMin, blueMax, h.Costs[Vp8LHistogram.BlueIndex]);
+            }
+
             h.BinId = bin;
         }
     }
@@ -149,8 +161,11 @@ internal static class Vp8LHistogramImage
         return factor;
     }
 
-    /// <summary>Merges histograms of the same entropy bin where that saves bits.</summary>
-    private static void CombineEntropyBin(Vp8LHistogramSet image, Vp8LHistogram combo, int combineCostFactor)
+    /// <summary>
+    /// Merges histograms of the same entropy bin where that saves bits, or, with
+    /// <paramref name="lowEffort"/>, all of each bin without costing the merge.
+    /// </summary>
+    private static void CombineEntropyBin(Vp8LHistogramSet image, Vp8LHistogram combo, int combineCostFactor, bool lowEffort)
     {
         var histograms = image.Histograms;
         Span<short> first = stackalloc short[BinSize];
@@ -166,6 +181,13 @@ internal static class Vp8LHistogramImage
             {
                 first[bin] = (short)idx;
                 idx++;
+                continue;
+            }
+
+            if (lowEffort)
+            {
+                Add(histograms[idx], histograms[f], histograms[f]);
+                image.Remove(idx);
                 continue;
             }
 
@@ -194,6 +216,13 @@ internal static class Vp8LHistogramImage
                 failures[bin]++;
                 idx++;
             }
+        }
+
+        if (lowEffort)
+        {
+            // The merges were not costed: cost what is left.
+            for (int idx = 0; idx < image.Size; idx++)
+                histograms[idx].ComputeCost();
         }
     }
 

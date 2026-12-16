@@ -1,8 +1,8 @@
 // LZ77 for the lossless encoder: a hash chain of best matches per pixel, the standard, run
 // length and box searches over it, the colour cache size choice, and the cache applied to the
 // references. A port of libwebp's src/enc/backward_references_enc.c and the colour cache of
-// src/utils/color_cache_utils.h (BSD-3-Clause, see THIRD-PARTY-NOTICES.txt), without the low
-// effort path and without the separate no-cache candidate (both off at method 4).
+// src/utils/color_cache_utils.h (BSD-3-Clause, see THIRD-PARTY-NOTICES.txt), with the low effort
+// path of method 0 and without the separate no-cache candidate (which only methods 5 and 6 try).
 
 using System.Buffers;
 using System.Runtime.CompilerServices;
@@ -146,9 +146,11 @@ internal sealed class Vp8LBackwardRefs : IDisposable
 
     /// <summary>
     /// Finds, for every pixel, the longest earlier match within the window the quality allows,
-    /// stored as distance &lt;&lt; 12 | length in <paramref name="chain"/>.
+    /// stored as distance &lt;&lt; 12 | length in <paramref name="chain"/>. With
+    /// <paramref name="lowEffort"/> the pixel above and the one to the left are not tried first,
+    /// so only the chain is searched.
     /// </summary>
-    public static void HashChainFill(Span<uint> chain, int quality, ReadOnlySpan<uint> argb, int xsize, int ysize)
+    public static void HashChainFill(Span<uint> chain, int quality, ReadOnlySpan<uint> argb, int xsize, int ysize, bool lowEffort)
     {
         int size = xsize * ysize;
         int iterMax = 8 + quality * quality / 128;
@@ -229,32 +231,35 @@ internal sealed class Vp8LBackwardRefs : IDisposable
 
             int pos = links[basePosition];
 
-            // Try the pixel above and the one to the left first.
-            if (basePosition >= xsize)
+            if (!lowEffort)
             {
-                int length = FindMatchLength(argb[(basePosition - xsize)..], start, bestLength, maxLen);
-                if (length > bestLength)
+                // Try the pixel above and the one to the left first.
+                if (basePosition >= xsize)
                 {
-                    bestLength = length;
-                    bestDistance = xsize;
+                    int length = FindMatchLength(argb[(basePosition - xsize)..], start, bestLength, maxLen);
+                    if (length > bestLength)
+                    {
+                        bestLength = length;
+                        bestDistance = xsize;
+                    }
+
+                    iter--;
                 }
 
-                iter--;
-            }
-
-            {
-                int length = FindMatchLength(argb[(basePosition - 1)..], start, bestLength, maxLen);
-                if (length > bestLength)
                 {
-                    bestLength = length;
-                    bestDistance = 1;
+                    int length = FindMatchLength(argb[(basePosition - 1)..], start, bestLength, maxLen);
+                    if (length > bestLength)
+                    {
+                        bestLength = length;
+                        bestDistance = 1;
+                    }
+
+                    iter--;
                 }
 
-                iter--;
+                if (bestLength == MaxLength)
+                    pos = minPos - 1;
             }
-
-            if (bestLength == MaxLength)
-                pos = minPos - 1;
 
             uint bestArgb = start[bestLength];
             for (; pos >= minPos && --iter != 0; pos = links[pos])
@@ -713,10 +718,19 @@ internal sealed class Vp8LBackwardRefs : IDisposable
     /// Tries each LZ77 search in <paramref name="types"/>, each with its best colour cache, keeps
     /// the cheapest in <paramref name="best"/>, refines it by cost-model path finding at quality
     /// 25 and over, and maps its distances to distance codes. Returns the colour cache bits.
+    /// With <paramref name="lowEffort"/> (libwebp's GetBackwardReferencesLowEffort) it is the
+    /// standard search alone: no other candidate, no colour cache and no path finding.
     /// </summary>
-    public static int GetBackwardReferences(int width, int height, ReadOnlySpan<uint> argb, int quality, Lz77 types, int cacheBitsMax,
-        ReadOnlySpan<uint> hashChain, Vp8LBackwardRefs best, Vp8LBackwardRefs scratch)
+    public static int GetBackwardReferences(int width, int height, ReadOnlySpan<uint> argb, int quality, bool lowEffort, Lz77 types,
+        int cacheBitsMax, ReadOnlySpan<uint> hashChain, Vp8LBackwardRefs best, Vp8LBackwardRefs scratch)
     {
+        if (lowEffort)
+        {
+            Lz77Standard(width, height, argb, hashChain, best);
+            To2DLocality(width, best);
+            return 0;
+        }
+
         int count = width * height;
         Lz77 bestType = 0;
         ulong bestCost = ulong.MaxValue;

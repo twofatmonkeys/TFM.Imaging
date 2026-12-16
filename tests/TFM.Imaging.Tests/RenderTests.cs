@@ -110,6 +110,33 @@ public class RenderTests
     }
 
     [Fact]
+    public void Render_WebPHigherEffort_ReachesTheEncoder()
+    {
+        var bytes = Fixtures.Load("resize", "source_rgb_64x48.png");
+        var options = new RenderOptions { Format = ImageFormat.WebP, Quality = 75 };
+        using var pixels = ImageDecoder.DecodePixels(bytes);
+
+        var lower = ImageRenderer.Render(bytes, options);
+        var higher = ImageRenderer.Render(bytes, options with { WebPHigherEffort = true });
+
+        Assert.False(options.WebPHigherEffort);
+        Assert.Equal(ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Quality = 75 }), lower.Bytes);
+        Assert.Equal(ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Quality = 75, HigherEffort = true }), higher.Bytes);
+        Assert.NotEqual(lower.Bytes, higher.Bytes);
+    }
+
+    [Theory]
+    [InlineData(ImageFormat.Jpeg)]
+    [InlineData(ImageFormat.Png)]
+    public void Render_WebPHigherEffort_IsIgnoredByOtherFormats(ImageFormat format)
+    {
+        var bytes = Fixtures.Load("resize", "source_rgb_64x48.png");
+        var options = new RenderOptions { Format = format, Quality = 75 };
+
+        Assert.Equal(ImageRenderer.Render(bytes, options).Bytes, ImageRenderer.Render(bytes, options with { WebPHigherEffort = true }).Bytes);
+    }
+
+    [Fact]
     public void Render_ToWebP_KeepsAlpha()
     {
         var bytes = Fixtures.Load("resize", "source_rgba_64x48.png");

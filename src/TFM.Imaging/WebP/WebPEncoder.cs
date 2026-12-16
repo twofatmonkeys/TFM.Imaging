@@ -9,12 +9,18 @@ namespace TFM.Imaging.WebP;
 /// simple format (one VP8 chunk) when the image is opaque, and otherwise as the extended format
 /// with VP8X, an ALPH chunk and the VP8 chunk, the alpha plane compressed with the lossless
 /// encoder, or stored raw when that is smaller, as libwebp does. No EXIF, XMP or ICCP chunk is
-/// ever written, so no metadata reaches the output.
+/// ever written, so no metadata reaches the output. The effort is libwebp's method: 3 for lossy
+/// and 0 for lossless, as Skia and Chrome set it, or 4 for both with
+/// <see cref="WebPEncodeOptions.HigherEffort"/>.
 /// </summary>
 internal static class WebPEncoder
 {
     /// <summary>The largest width or height libwebp writes (WEBP_MAX_DIMENSION).</summary>
     public const int MaxDimension = 16383;
+
+    private const int HigherEffortMethod = 4;
+    private const int LossyMethod = 3;
+    private const int LosslessMethod = 0;
 
     public static void Encode(PixelImage image, WebPEncodeOptions options, Stream destination)
     {
@@ -22,17 +28,23 @@ internal static class WebPEncoder
             throw ImagingException.LimitExceeded(ImageFormat.WebP, $"WebP holds at most {MaxDimension:N0} pixels a side; the image is {image.Width} x {image.Height}.");
         if (!options.Lossless)
         {
-            EncodeLossy(image, options.Quality, destination);
+            EncodeLossy(image, options.Quality, options.HigherEffort ? HigherEffortMethod : LossyMethod, destination);
             return;
         }
 
+        EncodeLossless(image, options.Quality, options.HigherEffort ? HigherEffortMethod : LosslessMethod, destination);
+    }
+
+    /// <summary>A VP8L file at libwebp's <paramref name="method"/>, 0 to <see cref="Vp8LEncoder.MaxMethod"/>.</summary>
+    internal static void EncodeLossless(PixelImage image, int quality, int method, Stream destination)
+    {
         int count = image.Width * image.Height;
         uint[] argb = ArrayPool<uint>.Shared.Rent(count);
         try
         {
             ToArgb(image, argb.AsSpan(0, count));
             using var bw = new Vp8LBitWriter(Math.Min(count * 2, 1 << 20));
-            Vp8LEncoder.EncodeImage(argb.AsSpan(0, count), image.Width, image.Height, options.Quality, bw);
+            Vp8LEncoder.EncodeImage(argb.AsSpan(0, count), image.Width, image.Height, quality, method, bw);
             WriteLossless(destination, bw.Finish());
         }
         finally
@@ -41,7 +53,11 @@ internal static class WebPEncoder
         }
     }
 
-    private static void EncodeLossy(PixelImage image, int quality, Stream destination)
+    /// <summary>
+    /// A VP8 file at libwebp's <paramref name="method"/>, 3 or 4, with the alpha plane, when there
+    /// is one, coded at the same method, as libwebp's alpha effort is its method.
+    /// </summary>
+    private static void EncodeLossy(PixelImage image, int quality, int method, Stream destination)
     {
         int width = image.Width, height = image.Height, count = width * height;
         var pixels = image.Span;
@@ -68,7 +84,7 @@ internal static class WebPEncoder
                 break;
         }
 
-        using var frame = Lossy.Vp8Encoder.Encode(target, width, height, quality);
+        using var frame = Lossy.Vp8Encoder.Encode(target, width, height, quality, method);
         if (!alpha)
         {
             WriteRiff(destination, 4 + ChunkLength(frame.Length));
@@ -82,7 +98,7 @@ internal static class WebPEncoder
 
         // ALPH header byte: preprocessing 0, filter 0 (none), compression 1 (lossless) or 0 (raw).
         using var compressed = new Internal.PooledStream(count / 8);
-        int length = Vp8LEncoder.EncodeAlphaStream(plane.Span, width, height, compressed);
+        int length = Vp8LEncoder.EncodeAlphaStream(plane.Span, width, height, method, compressed);
         bool raw = length >= count;
         ReadOnlySpan<byte> alphaData = raw ? plane.Span : compressed.Written;
 

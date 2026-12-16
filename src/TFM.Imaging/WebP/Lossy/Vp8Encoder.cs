@@ -9,11 +9,14 @@ namespace TFM.Imaging.WebP.Lossy;
 
 /// <summary>
 /// Encodes RGB to a VP8 key frame, the payload of a lossy WebP's 'VP8 ' chunk, as libwebp 1.6.0
-/// does with its default configuration at method 4 (what cwebp and Pillow use unless told
-/// otherwise): four segments from a susceptibility analysis, rate-distortion chosen intra 16x16,
-/// intra 4x4 and chroma modes without trellis quantisation, chroma DC error diffusion below
-/// quality 99, probabilities refreshed from token statistics during a single pass, and the loop
-/// filter level derived from the quantisers.
+/// does with its default configuration at method 3 (what Skia and Chrome ask for) or method 4
+/// (what cwebp and Pillow use unless told otherwise): four segments from a susceptibility
+/// analysis, rate-distortion chosen intra 16x16, intra 4x4 and chroma modes without trellis
+/// quantisation, chroma DC error diffusion below quality 99, probabilities refreshed from token
+/// statistics during a single pass, and the loop filter level derived from the quantisers. The
+/// two methods run the same token loop (VP8EncTokenLoop, basic rate-distortion); they differ only
+/// in the weight texture distortion gets in the mode decisions (SetupMatrices). Methods 0 to 2
+/// (no rate-distortion, VP8EncLoop) and 5 and 6 (trellis) are not ported.
 /// </summary>
 /// <remarks>
 /// The decisions are integer arithmetic, as in libwebp, except the quantiser of each segment,
@@ -27,8 +30,7 @@ internal sealed partial class Vp8Encoder : IDisposable
     /// <summary>The largest width or height VP8 can code (14 bits).</summary>
     public const int MaxDimension = 16383;
 
-    // libwebp's default WebPConfig at method 4 (config_enc.c WebPConfigInitInternal).
-    private const int Method = 4;
+    // libwebp's default WebPConfig (config_enc.c WebPConfigInitInternal), apart from the method.
     private const int SnsStrength = 50;
     private const int FilterStrength = 60;
     private const int FilterSharpness = 0;
@@ -52,6 +54,7 @@ internal sealed partial class Vp8Encoder : IDisposable
     private readonly int _width;
     private readonly int _height;
     private readonly float _quality;
+    private readonly int _method;
     private readonly int _mbW;
     private readonly int _mbH;
     private readonly int _predsW;
@@ -100,9 +103,14 @@ internal sealed partial class Vp8Encoder : IDisposable
 
     private int _maxI4HeaderBits;
 
-    /// <summary>Encodes to a VP8 frame in a pooled buffer, which the caller disposes.</summary>
-    public static PooledBuffer Encode(ReadOnlySpan<byte> rgb, int width, int height, int quality)
+    /// <summary>
+    /// Encodes to a VP8 frame in a pooled buffer, which the caller disposes.
+    /// <paramref name="method"/> is libwebp's: 3 or 4.
+    /// </summary>
+    public static PooledBuffer Encode(ReadOnlySpan<byte> rgb, int width, int height, int quality, int method)
     {
+        if (method is not (3 or 4))
+            throw new ArgumentOutOfRangeException(nameof(method), method, "The lossy encoder ports libwebp's methods 3 and 4.");
         if (width <= 0)
             throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be positive.");
         if (height <= 0)
@@ -114,7 +122,7 @@ internal sealed partial class Vp8Encoder : IDisposable
         if (rgb.Length != (long)width * height * 3)
             throw new ArgumentException($"The RGB buffer must be {(long)width * height * 3} bytes for {width}x{height}, not {rgb.Length}.", nameof(rgb));
 
-        using var encoder = new Vp8Encoder(width, height, quality);
+        using var encoder = new Vp8Encoder(width, height, quality, method);
         Vp8EncoderYuv.Convert(rgb, width, height,
             encoder._yPlane.AsSpan(0, width * height),
             encoder._uPlane.AsSpan(0, encoder._uvStride * ((height + 1) >> 1)),
@@ -124,8 +132,9 @@ internal sealed partial class Vp8Encoder : IDisposable
         return encoder.Write(tokens);
     }
 
-    private Vp8Encoder(int width, int height, int quality)
+    private Vp8Encoder(int width, int height, int quality, int method)
     {
+        _method = method;
         _width = width;
         _height = height;
         _quality = quality;

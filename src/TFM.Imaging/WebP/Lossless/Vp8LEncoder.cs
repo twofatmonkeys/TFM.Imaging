@@ -1,10 +1,15 @@
 // Encodes ARGB pixels as a WebP lossless (VP8L) bitstream, RFC 9649 section 3. A port of
 // libwebp's src/enc/vp8l_enc.c and the palette helpers of src/utils/palette.c (BSD-3-Clause, see
-// THIRD-PARTY-NOTICES.txt) at what libwebp calls method 4: one transform set chosen by entropy
-// analysis (palette, or subtract green, predictor and cross-colour as it finds best), standard
-// and run length LZ77 with cost-model path finding (plus the box search for palettes of up to 16
-// colours), a colour cache, and an entropy image of clustered Huffman codes. Pixels are always
-// kept exactly, including the colour of fully transparent pixels (libwebp's "exact" setting).
+// THIRD-PARTY-NOTICES.txt) at what libwebp calls methods 0 to 4. From method 1: one transform set
+// chosen by entropy analysis (palette, or subtract green, predictor and cross-colour as it finds
+// best), standard and run length LZ77 with cost-model path finding (plus the box search for
+// palettes of up to 16 colours), a colour cache, and an entropy image of clustered Huffman codes;
+// the method sets the tile sizes. Method 0 is libwebp's low effort path: no analysis (a palette
+// when there is one, else subtract green and the select predictor everywhere), no cross-colour,
+// standard LZ77 alone without a colour cache or path finding, and histograms merged by entropy
+// bin only. Methods 5 and 6 (several candidates, palette with predictor) are not ported. Pixels
+// are always kept exactly, including the colour of fully transparent pixels (libwebp's "exact"
+// setting).
 
 using System.Buffers;
 
@@ -12,11 +17,9 @@ namespace TFM.Imaging.WebP.Lossless;
 
 internal static class Vp8LEncoder
 {
+    /// <summary>The highest of libwebp's methods ported; the lowest is 0.</summary>
+    public const int MaxMethod = 4;
 
-    /// <summary>The quality libwebp gives the lossless coding of an alpha plane at method 4 (8 times the method).</summary>
-    public const int AlphaQuality = 32;
-
-    private const int Method = 4;
     private const int MaxPaletteSize = 256;
     private const int MaxHuffImageSize = 2600;
     private const int MinHuffmanBits = 2;
@@ -42,9 +45,11 @@ internal static class Vp8LEncoder
     /// Writes a whole VP8L bitstream after its signature byte: the 14-bit width and height less
     /// one, the alpha hint, the version, then the image. <paramref name="argb"/> holds
     /// <paramref name="width"/> by <paramref name="height"/> pixels, alpha in the top byte.
+    /// <paramref name="method"/> is libwebp's, 0 to <see cref="MaxMethod"/>.
     /// </summary>
-    public static void EncodeImage(ReadOnlySpan<uint> argb, int width, int height, int quality, Vp8LBitWriter bw)
+    public static void EncodeImage(ReadOnlySpan<uint> argb, int width, int height, int quality, int method, Vp8LBitWriter bw)
     {
+        CheckMethod(method);
         bool hasAlpha = false;
         foreach (uint p in argb[..(width * height)])
         {
@@ -59,18 +64,25 @@ internal static class Vp8LEncoder
         bw.PutBits((uint)(height - 1), 14);
         bw.PutBits(hasAlpha ? 1u : 0u, 1);
         bw.PutBits(0, 3);
-        EncodeStream(argb, width, height, quality, bw);
+        EncodeStream(argb, width, height, quality, method, bw);
+    }
+
+    private static void CheckMethod(int method)
+    {
+        if (method is < 0 or > MaxMethod)
+            throw new ArgumentOutOfRangeException(nameof(method), method, $"The lossless encoder ports libwebp's methods 0 to {MaxMethod}.");
     }
 
     /// <summary>
     /// Encodes a plane of alpha values as the headerless VP8L stream of an ALPH chunk: each value
     /// in the green channel of an otherwise zero pixel, as libwebp's EncodeAlphaInternal does,
-    /// at <see cref="AlphaQuality"/>. Writes the stream to <paramref name="output"/> (without the
-    /// chunk's header byte) and returns its length; the caller may prefer the raw plane if that is
-    /// smaller.
+    /// at the lossy encoder's <paramref name="method"/> and the quality libwebp pairs with it, 8
+    /// times the method. Writes the stream to <paramref name="output"/> (without the chunk's
+    /// header byte) and returns its length; the caller may prefer the raw plane if that is smaller.
     /// </summary>
-    public static int EncodeAlphaStream(ReadOnlySpan<byte> alpha, int width, int height, Stream output)
+    public static int EncodeAlphaStream(ReadOnlySpan<byte> alpha, int width, int height, int method, Stream output)
     {
+        CheckMethod(method);
         int count = width * height;
         uint[] argb = ArrayPool<uint>.Shared.Rent(count);
         try
@@ -78,7 +90,7 @@ internal static class Vp8LEncoder
             for (int i = 0; i < count; i++)
                 argb[i] = (uint)alpha[i] << 8;
             using var bw = new Vp8LBitWriter(count / 8);
-            EncodeStream(argb.AsSpan(0, count), width, height, AlphaQuality, bw);
+            EncodeStream(argb.AsSpan(0, count), width, height, 8 * method, method, bw);
             var stream = bw.Finish();
             output.Write(stream);
             return stream.Length;
@@ -93,8 +105,9 @@ internal static class Vp8LEncoder
     // Stream
 
     /// <summary>The image stream proper, libwebp's VP8LEncodeStream: transforms, then the entropy-coded pixels.</summary>
-    private static void EncodeStream(ReadOnlySpan<uint> picture, int width, int height, int quality, Vp8LBitWriter bw)
+    private static void EncodeStream(ReadOnlySpan<uint> picture, int width, int height, int quality, int method, Vp8LBitWriter bw)
     {
+        bool lowEffort = method == 0;
         int count = width * height;
         Span<uint> paletteSorted = stackalloc uint[MaxPaletteSize];
         int paletteSize = ColourPalette(picture[..count], paletteSorted);
@@ -102,16 +115,22 @@ internal static class Vp8LEncoder
         if (!usePalette)
             paletteSize = 0;
 
-        int histoBits = ClampBits(width, height, (usePalette ? 9 : 7) - Method, MinHuffmanBits, MaxHuffmanBits, MaxHuffImageSize);
-        int transformBits = Math.Min(histoBits, 5);
-        var mode = AnalyzeEntropy(picture, width, height, usePalette, paletteSize, transformBits, out bool redAndBlueAlwaysZero);
+        // Tiles shrink as the method rises (GetHistoBits, GetTransformBits).
+        int histoBits = ClampBits(width, height, (usePalette ? 9 : 7) - method, MinHuffmanBits, MaxHuffmanBits, MaxHuffImageSize);
+        int transformBits = Math.Min(histoBits, method < 4 ? 6 : method > 4 ? 4 : 5);
+
+        // Low effort skips the analysis, which is somewhat slow, and never tries cross-colour.
+        bool redAndBlueAlwaysZero = false;
+        var mode = lowEffort
+            ? usePalette ? EntropyMode.Palette : EntropyMode.SpatialSubGreen
+            : AnalyzeEntropy(picture, width, height, usePalette, paletteSize, transformBits, out redAndBlueAlwaysZero);
 
         // Few colours: also try LZ77 restricted to near offsets.
-        bool tryBox = paletteSize is > 0 and <= 16;
+        bool tryBox = !lowEffort && paletteSize is > 0 and <= 16;
 
         bool useSubtractGreen = mode is EntropyMode.SubGreen or EntropyMode.SpatialSubGreen;
         bool usePredict = mode is EntropyMode.Spatial or EntropyMode.SpatialSubGreen;
-        bool useCrossColour = mode != EntropyMode.Palette && !redAndBlueAlwaysZero && usePredict;
+        bool useCrossColour = !lowEffort && mode != EntropyMode.Palette && !redAndBlueAlwaysZero && usePredict;
 
         using var work = new Workspace(count);
         int currentWidth = width;
@@ -121,8 +140,11 @@ internal static class Vp8LEncoder
         if (mode == EntropyMode.Palette)
         {
             Span<uint> palette = stackalloc uint[MaxPaletteSize];
-            SortMinimizeDeltas(paletteSorted[..paletteSize], palette[..paletteSize]);
-            EncodePalette(bw, palette[..paletteSize], work);
+            if (lowEffort)
+                SortDefault(paletteSorted[..paletteSize], palette[..paletteSize]);
+            else
+                SortMinimizeDeltas(paletteSorted[..paletteSize], palette[..paletteSize]);
+            EncodePalette(bw, palette[..paletteSize], lowEffort, work);
             currentWidth = MapImageFromPalette(picture, width, height, palette[..paletteSize], argb);
 
             // A colour cache bigger than the palette cannot help.
@@ -144,11 +166,12 @@ internal static class Vp8LEncoder
         if (usePredict)
         {
             int bits = ClampBits(currentWidth, height, transformBits, MinTransformBits, Vp8LPredictorEncoder.MaxTransformBits, MaxPredictorImageSize);
-            int best = Vp8LPredictorEncoder.ResidualImage(currentWidth, height, bits, image, work.TransformData);
+            int best = Vp8LPredictorEncoder.ResidualImage(currentWidth, height, bits, lowEffort, image, work.TransformData);
             bw.PutBits(1, 1);
             bw.PutBits(PredictorTransform, 2);
             bw.PutBits((uint)(best - MinTransformBits), 3);
-            EncodeImageNoHuffman(bw, work.TransformData, Vp8LEntropy.SubSampleSize(currentWidth, best), Vp8LEntropy.SubSampleSize(height, best), quality, work);
+            EncodeImageNoHuffman(bw, work.TransformData, Vp8LEntropy.SubSampleSize(currentWidth, best), Vp8LEntropy.SubSampleSize(height, best), quality,
+                lowEffort, work);
         }
 
         if (useCrossColour)
@@ -157,11 +180,12 @@ internal static class Vp8LEncoder
             bw.PutBits(1, 1);
             bw.PutBits(CrossColourTransform, 2);
             bw.PutBits((uint)(best - MinTransformBits), 3);
-            EncodeImageNoHuffman(bw, work.TransformData, Vp8LEntropy.SubSampleSize(currentWidth, best), Vp8LEntropy.SubSampleSize(height, best), quality, work);
+            EncodeImageNoHuffman(bw, work.TransformData, Vp8LEntropy.SubSampleSize(currentWidth, best), Vp8LEntropy.SubSampleSize(height, best), quality,
+                lowEffort, work);
         }
 
         bw.PutBits(0, 1);
-        EncodeImageInternal(bw, image, currentWidth, height, quality, tryBox, cacheBits, histoBits, work);
+        EncodeImageInternal(bw, image, currentWidth, height, quality, lowEffort, tryBox, cacheBits, histoBits, work);
     }
 
     /// <summary>The working buffers of one encode, all pooled: the image, transform data, hash chain and references.</summary>
@@ -398,6 +422,24 @@ internal static class Vp8LEncoder
     }
 
     /// <summary>
+    /// The palette in ascending order, as collected, except that with more than 17 colours (so
+    /// no bundling) transparent black goes last, where it need not be stored: libwebp's
+    /// kSortedDefault, which low effort uses.
+    /// </summary>
+    private static void SortDefault(ReadOnlySpan<uint> sorted, Span<uint> palette)
+    {
+        if (sorted[0] == 0 && sorted.Length > 17)
+        {
+            sorted[1..].CopyTo(palette);
+            palette[^1] = 0;
+        }
+        else
+        {
+            sorted.CopyTo(palette);
+        }
+    }
+
+    /// <summary>
     /// Orders the palette to keep the deltas between consecutive entries small, since the
     /// palette is stored delta coded: libwebp's kMinimizeDelta sorting.
     /// </summary>
@@ -466,7 +508,7 @@ internal static class Vp8LEncoder
     }
 
     /// <summary>Writes the colour indexing transform and its delta-coded palette.</summary>
-    private static void EncodePalette(Vp8LBitWriter bw, ReadOnlySpan<uint> palette, Workspace work)
+    private static void EncodePalette(Vp8LBitWriter bw, ReadOnlySpan<uint> palette, bool lowEffort, Workspace work)
     {
         int size = palette.Length;
 
@@ -480,7 +522,7 @@ internal static class Vp8LEncoder
         deltas[0] = palette[0];
         for (int i = encodedSize - 1; i >= 1; i--)
             deltas[i] = Vp8LEntropy.SubPixels(palette[i], palette[i - 1]);
-        EncodeImageNoHuffman(bw, deltas[..encodedSize], encodedSize, 1, 20, work);
+        EncodeImageNoHuffman(bw, deltas[..encodedSize], encodedSize, 1, 20, lowEffort, work);
     }
 
     /// <summary>
@@ -581,15 +623,16 @@ internal static class Vp8LEncoder
 
     /// <summary>
     /// A sub-image (transform data, palette, entropy image): one Huffman code group, no colour
-    /// cache, no entropy image of its own.
+    /// cache, no entropy image of its own. <paramref name="lowEffort"/> reaches the hash chain
+    /// only: libwebp searches a sub-image's references in full at every method.
     /// </summary>
-    private static void EncodeImageNoHuffman(Vp8LBitWriter bw, ReadOnlySpan<uint> argb, int width, int height, int quality,
+    private static void EncodeImageNoHuffman(Vp8LBitWriter bw, ReadOnlySpan<uint> argb, int width, int height, int quality, bool lowEffort,
         Span<uint> chain, Vp8LBackwardRefs refs, Vp8LBackwardRefs scratch)
     {
         chain = chain[..(width * height)];
-        Vp8LBackwardRefs.HashChainFill(chain, quality, argb, width, height);
-        Vp8LBackwardRefs.GetBackwardReferences(width, height, argb, quality, Vp8LBackwardRefs.Lz77.Standard | Vp8LBackwardRefs.Lz77.Rle, 0,
-            chain, refs, scratch);
+        Vp8LBackwardRefs.HashChainFill(chain, quality, argb, width, height, lowEffort);
+        Vp8LBackwardRefs.GetBackwardReferences(width, height, argb, quality, lowEffort: false,
+            Vp8LBackwardRefs.Lz77.Standard | Vp8LBackwardRefs.Lz77.Rle, 0, chain, refs, scratch);
 
         using var owned = new Vp8LOwnedHistogram(0);
         owned.Histogram.AddAll(refs);
@@ -602,15 +645,16 @@ internal static class Vp8LEncoder
         StoreImage(bw, width, 0, refs, [0], codes);
     }
 
-    private static void EncodeImageNoHuffman(Vp8LBitWriter bw, ReadOnlySpan<uint> argb, int width, int height, int quality, Workspace work) =>
-        EncodeImageNoHuffman(bw, argb, width, height, quality, work.Chain, work.SubImageRefs, work.SubImageScratch);
+    private static void EncodeImageNoHuffman(Vp8LBitWriter bw, ReadOnlySpan<uint> argb, int width, int height, int quality, bool lowEffort,
+        Workspace work) =>
+        EncodeImageNoHuffman(bw, argb, width, height, quality, lowEffort, work.Chain, work.SubImageRefs, work.SubImageScratch);
 
     /// <summary>
     /// The main image: for each LZ77 choice, references, an entropy image of clustered Huffman
     /// codes, and the coded pixels; the smallest result is kept. <paramref name="cacheBits"/> is
     /// the largest colour cache to try, 0 meaning the largest there is.
     /// </summary>
-    private static void EncodeImageInternal(Vp8LBitWriter bw, ReadOnlySpan<uint> argb, int width, int height, int quality,
+    private static void EncodeImageInternal(Vp8LBitWriter bw, ReadOnlySpan<uint> argb, int width, int height, int quality, bool lowEffort,
         bool tryBox, int cacheBits, int histoBitsIn, Workspace work)
     {
         int histoXSize = Vp8LEntropy.SubSampleSize(width, histoBitsIn);
@@ -626,7 +670,7 @@ internal static class Vp8LEncoder
         using var best = new Vp8LBitWriter(iterations > 1 ? bw.NumBytes + 1024 : 0);
         try
         {
-            Vp8LBackwardRefs.HashChainFill(chain, quality, argb, width, height);
+            Vp8LBackwardRefs.HashChainFill(chain, quality, argb, width, height, lowEffort);
             int cacheBitsInit = cacheBits == 0 ? Vp8LBackwardRefs.MaxColourCacheBits : cacheBits;
             var start = bw.Position;
             int bestSize = int.MaxValue;
@@ -637,7 +681,7 @@ internal static class Vp8LEncoder
             for (int iteration = 0; iteration < iterations; iteration++)
             {
                 var types = iteration == 0 ? Vp8LBackwardRefs.Lz77.Standard | Vp8LBackwardRefs.Lz77.Rle : Vp8LBackwardRefs.Lz77.Box;
-                int cacheBitsBest = Vp8LBackwardRefs.GetBackwardReferences(width, height, argb, quality, types, cacheBitsInit,
+                int cacheBitsBest = Vp8LBackwardRefs.GetBackwardReferences(width, height, argb, quality, lowEffort, types, cacheBitsInit,
                     chain, work.Refs, work.Scratch);
                 bw.Reset(start);
 
@@ -645,7 +689,7 @@ internal static class Vp8LEncoder
                 using (var histograms = new Vp8LHistogramSet(histoImageSize, cacheBitsBest))
                 using (var scratch = new Vp8LOwnedHistogram(cacheBitsBest))
                 {
-                    Vp8LHistogramImage.Build(width, height, work.Refs, quality, histoBitsIn, cacheBitsBest, histograms, scratch.Histogram, symbols);
+                    Vp8LHistogramImage.Build(width, height, work.Refs, quality, lowEffort, histoBitsIn, cacheBitsBest, histograms, scratch.Histogram, symbols);
                     codes = new HuffmanCodes(histograms.Size, cacheBitsBest);
                     for (int i = 0; i < histograms.Size; i++)
                         codes.Build(i, histograms.Histograms[i]);
@@ -679,7 +723,7 @@ internal static class Vp8LEncoder
                         histoBits = Vp8LPredictorEncoder.OptimizeSampling(symbols, width, height, histoBitsIn, MaxHuffmanBits);
                         bw.PutBits((uint)(histoBits - 2), 3);
                         EncodeImageNoHuffman(bw, symbols, Vp8LEntropy.SubSampleSize(width, histoBits), Vp8LEntropy.SubSampleSize(height, histoBits),
-                            quality, histoChainArray, work.SubImageRefs, work.SubImageScratch);
+                            quality, lowEffort, histoChainArray, work.SubImageRefs, work.SubImageScratch);
                     }
 
                     for (int i = 0; i < 5 * groups; i++)

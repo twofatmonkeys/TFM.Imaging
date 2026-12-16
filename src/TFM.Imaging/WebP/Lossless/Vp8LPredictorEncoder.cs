@@ -2,8 +2,9 @@
 // predictor mode or colour multipliers whose residuals cost fewest bits, then the image turned
 // into residuals. A port of libwebp's src/enc/predictor_enc.c and the residual, colour transform
 // and histogram helpers of src/dsp/lossless_enc.c (BSD-3-Clause, see THIRD-PARTY-NOTICES.txt),
-// for exact (no near lossless) encoding with one predictor tile size: at libwebp's method 4 the
-// smallest and largest sizes it tries are the same.
+// for exact (no near lossless) encoding with one predictor tile size: up to libwebp's method 4
+// the smallest and largest sizes it tries are the same. Low effort (method 0) searches nothing:
+// every tile takes the select predictor.
 
 using System.Buffers;
 using System.Runtime.CompilerServices;
@@ -18,6 +19,7 @@ internal static class Vp8LPredictorEncoder
 
     private const int HistoSize = 4 * 256;
     private const int NumPredModes = 14;
+    private const uint LowEffortMode = 11;
     private const uint Black = 0xFF000000;
     private static readonly long SpatialPredictorBias = 15L << Vp8LEntropy.PrecisionBits;
 
@@ -27,12 +29,20 @@ internal static class Vp8LPredictorEncoder
     /// <summary>
     /// Chooses a predictor mode for every tile of 2^<paramref name="bits"/> pixels, writes the
     /// modes (in green) to <paramref name="modes"/>, possibly at a coarser tile size when
-    /// neighbouring tiles agree, and replaces <paramref name="argb"/> by its residuals.
+    /// neighbouring tiles agree, and replaces <paramref name="argb"/> by its residuals. With
+    /// <paramref name="lowEffort"/> every tile gets the select predictor (mode 11) at the size given.
     /// </summary>
-    public static int ResidualImage(int width, int height, int bits, Span<uint> argb, Span<uint> modes)
+    public static int ResidualImage(int width, int height, int bits, bool lowEffort, Span<uint> argb, Span<uint> modes)
     {
         int tilesPerRow = Vp8LEntropy.SubSampleSize(width, bits);
         int tilesPerCol = Vp8LEntropy.SubSampleSize(height, bits);
+        if (lowEffort)
+        {
+            modes[..(tilesPerRow * tilesPerCol)].Fill(Black | (LowEffortMode << 8));
+            CopyImageWithPrediction(width, height, bits, modes, argb);
+            return bits;
+        }
+
         uint[] histograms = ArrayPool<uint>.Shared.Rent(NumPredModes * HistoSize + HistoSize + (1 << MaxTransformBits));
         try
         {

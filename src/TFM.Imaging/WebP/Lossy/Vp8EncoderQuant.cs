@@ -176,7 +176,9 @@ internal sealed partial class Vp8Encoder
 
     private void SetupMatrices()
     {
-        const int tlambdaScale = Method >= 4 ? SnsStrength : 0;
+        // Texture distortion is weighed by the SNS strength only from method 4; below, the
+        // lambda is the minimum, 1.
+        int tlambdaScale = _method >= 4 ? SnsStrength : 0;
         var dc = Vp8Tables.DcTable;
         var ac = Vp8Tables.AcTable;
         var ac2 = Vp8EncoderTables.AcTable2;

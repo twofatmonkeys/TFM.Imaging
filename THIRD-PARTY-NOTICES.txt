@@ -106,13 +106,13 @@ transforms, and the alpha unfilters (src/dec/vp8l_dec.c, src/utils/huffman_utils
 src/dsp/lossless.c, src/dsp/filters.c). The lossless WebP encoder (src/TFM.Imaging/WebP/Lossless:
 Vp8LEncoder.cs, Vp8LBackwardRefs.cs, Vp8LBackwardRefsCost.cs, Vp8LHistogram.cs,
 Vp8LHistogramImage.cs, Vp8LPredictorEncoder.cs, Vp8LEntropy.cs, Vp8LHuffmanEncoder.cs,
-Vp8LBitWriter.cs) is a C# port of libwebp's lossless encoder at its method 4: src/enc/vp8l_enc.c,
+Vp8LBitWriter.cs) is a C# port of libwebp's lossless encoder at its methods 0 to 4: src/enc/vp8l_enc.c,
 backward_references_enc.c, backward_references_cost_enc.c, histogram_enc.c, predictor_enc.c, the
 parts of src/dsp/lossless_enc.c they use (including its logarithm tables), src/utils/palette.c,
 huffman_encode_utils.c, color_cache_utils.h and the VP8L part of bit_writer_utils.c. The lossy WebP
 encoder (src/TFM.Imaging/WebP/Lossy: Vp8Encoder.cs, Vp8EncoderIterator.cs, Vp8EncoderAnalysis.cs,
 Vp8EncoderQuant.cs, Vp8EncoderFrame.cs, Vp8EncoderProba.cs, Vp8EncoderDsp.cs, Vp8EncoderYuv.cs,
-Vp8EncoderTables.cs, Vp8BitWriter.cs) is a C# port of libwebp's VP8 encoder at its method 4:
+Vp8EncoderTables.cs, Vp8BitWriter.cs) is a C# port of libwebp's VP8 encoder at its methods 3 and 4:
 src/enc/analysis_enc.c, quant_enc.c, frame_enc.c, iterator_enc.c, tree_enc.c, token_enc.c,
 filter_enc.c, syntax_enc.c, cost_enc.c, picture_csp_enc.c (the RGB to YUV import),
 src/dsp/enc.c and the VP8 part of src/utils/bit_writer_utils.c. The original C

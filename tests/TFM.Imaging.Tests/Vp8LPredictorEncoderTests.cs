@@ -140,6 +140,39 @@ public class Vp8LPredictorEncoderTests
         }
     }
 
+    /// <summary>
+    /// Low effort (libwebp's method 0) searches no modes: every tile takes the select predictor
+    /// at the tile size given, and the image becomes its residuals under it.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 1, 2)]
+    [InlineData(5, 3, 2)]
+    [InlineData(33, 9, 3)]
+    [InlineData(70, 41, 5)]
+    public void ResidualImage_LowEffort_UsesTheSelectPredictorEverywhere(int width, int height, int bits)
+    {
+        const int select = 11;
+        var source = Pixels(new Random(width * 31 + height), width * height, round: 0);
+        var argb = (uint[])source.Clone();
+        var modes = new uint[width * height];
+        int tiles = Vp8LEntropy.SubSampleSize(width, bits) * Vp8LEntropy.SubSampleSize(height, bits);
+
+        int best = Vp8LPredictorEncoder.ResidualImage(width, height, bits, lowEffort: true, argb, modes);
+
+        Assert.Equal(bits, best);
+        Assert.All(modes[..tiles], m => Assert.Equal(0xFF000000u | ((uint)select << 8), m));
+        var expected = new uint[width];
+        var upper = new uint[width + 1];
+        for (int y = 0; y < height; y++)
+        {
+            // The row above, and past its end the first pixel of this row: the top-right of its last pixel.
+            if (y > 0)
+                source.AsSpan((y - 1) * width, width + 1).CopyTo(upper);
+            Vp8LPredictorEncoder.Residuals(select, source.AsSpan(y * width, width), upper, y, 0, expected, vectorised: false);
+            Assert.True(expected.AsSpan().SequenceEqual(argb.AsSpan(y * width, width)), $"row {y}");
+        }
+    }
+
     private static sbyte Multiplier(Random random, int round) => (round % 4) switch
     {
         0 => sbyte.MinValue,
