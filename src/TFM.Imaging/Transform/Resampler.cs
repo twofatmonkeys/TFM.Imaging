@@ -301,151 +301,198 @@ internal static class Resampler
     internal static void Horizontal(ReadOnlySpan<byte> source, int sourceStride, int firstRow, Span<byte> target, int targetStride,
         int rows, int width, int bpp, int[] bounds, int[] kernel, int kernelSize, bool vectorised)
     {
-        const int half = 1 << (PrecisionBits - 1);
-        int sourceWidth = sourceStride / bpp;
+        // A row at a time, in a method for each pixel size: one that runs once for each row is
+        // compiled in full after a few rows, not partway through its only call.
         for (int y = 0; y < rows; y++)
         {
             var input = source.Slice((y + firstRow) * sourceStride, sourceStride);
             var output = target.Slice(y * targetStride, targetStride);
-            for (int xx = 0; xx < width; xx++)
+            switch (bpp)
             {
-                int xmin = bounds[2 * xx], count = bounds[2 * xx + 1];
-
-                // A whole number of four-weight steps where the kernel has the zeros and the row
-                // has the pixels to go with them: a zero weight adds nothing.
-                int whole = (count + 3) & ~3;
-                if (vectorised && whole <= kernelSize && xmin + whole <= sourceWidth)
-                    count = whole;
-
-                var k = kernel.AsSpan(xx * kernelSize, count);
-                var pixels = input.Slice(xmin * bpp, count * bpp);
-                int x = 0;
-                switch (bpp)
-                {
-                    case 1:
-                    {
-                        int s = half;
-                        if (vectorised && count >= 4)
-                        {
-                            if (Vector256.IsHardwareAccelerated)
-                            {
-                                var sum = Vector256<int>.Zero;
-                                for (; x + 8 <= count; x += 8)
-                                    sum += Widen8(pixels, x) * Vector256.Create<int>(k.Slice(x, 8));
-                                s += Vector256.Sum(sum);
-                            }
-
-                            var sum4 = Vector128<int>.Zero;
-                            for (; x + 4 <= count; x += 4)
-                                sum4 += Widen4(pixels, x) * Vector128.Create<int>(k.Slice(x, 4));
-                            s += Vector128.Sum(sum4);
-                        }
-
-                        for (; x < count; x++)
-                            s += pixels[x] * k[x];
-                        output[xx] = Clip(s);
-                        break;
-                    }
-                    case 3:
-                    {
-                        int s0 = half, s1 = half, s2 = half;
-                        if (vectorised && count >= 4)
-                        {
-                            // Sample i of a run of pixels is channel i mod 3 and takes weight i / 3.
-                            // In fours, the samples of four pixels are channels 0120, 1201 and 2012,
-                            // one sum for each; eight pixels give those three twice over.
-                            Vector128<int> a = Vector128<int>.Zero, b = Vector128<int>.Zero, c = Vector128<int>.Zero;
-                            if (Vector256.IsHardwareAccelerated && count >= 8)
-                            {
-                                Vector256<int> sum0 = Vector256<int>.Zero, sum1 = Vector256<int>.Zero, sum2 = Vector256<int>.Zero;
-                                for (; x + 8 <= count; x += 8)
-                                {
-                                    var weights = Vector256.Create<int>(k.Slice(x, 8));
-                                    sum0 += Widen8(pixels, 3 * x) * Vector256.Shuffle(weights, Vector256.Create(0, 0, 0, 1, 1, 1, 2, 2));
-                                    sum1 += Widen8(pixels, 3 * x + 8) * Vector256.Shuffle(weights, Vector256.Create(2, 3, 3, 3, 4, 4, 4, 5));
-                                    sum2 += Widen8(pixels, 3 * x + 16) * Vector256.Shuffle(weights, Vector256.Create(5, 5, 6, 6, 6, 7, 7, 7));
-                                }
-
-                                a = sum0.GetLower() + sum1.GetUpper();
-                                b = sum0.GetUpper() + sum2.GetLower();
-                                c = sum1.GetLower() + sum2.GetUpper();
-                            }
-
-                            for (; x + 4 <= count; x += 4)
-                            {
-                                var weights = Vector128.Create<int>(k.Slice(x, 4));
-                                a += Widen4(pixels, 3 * x) * Vector128.Shuffle(weights, Vector128.Create(0, 0, 0, 1));
-                                b += Widen4(pixels, 3 * x + 4) * Vector128.Shuffle(weights, Vector128.Create(1, 1, 2, 2));
-                                c += Widen4(pixels, 3 * x + 8) * Vector128.Shuffle(weights, Vector128.Create(2, 3, 3, 3));
-                            }
-
-                            // The first three lanes line up by channel; the fourth of each sum is
-                            // that sum's own first channel again.
-                            var first = a + Vector128.Shuffle(b, Vector128.Create(2, 0, 1, 3)) + Vector128.Shuffle(c, Vector128.Create(1, 2, 0, 3));
-                            s0 += first.GetElement(0) + a.GetElement(3);
-                            s1 += first.GetElement(1) + b.GetElement(3);
-                            s2 += first.GetElement(2) + c.GetElement(3);
-                        }
-
-                        for (int p = 3 * x; x < count; x++, p += 3)
-                        {
-                            int weight = k[x];
-                            s0 += pixels[p] * weight;
-                            s1 += pixels[p + 1] * weight;
-                            s2 += pixels[p + 2] * weight;
-                        }
-
-                        output[3 * xx] = Clip(s0);
-                        output[3 * xx + 1] = Clip(s1);
-                        output[3 * xx + 2] = Clip(s2);
-                        break;
-                    }
-                    default:
-                    {
-                        int s0 = half, s1 = half, s2 = half, s3 = half;
-                        if (vectorised)
-                        {
-                            var sum = Vector128<int>.Zero;
-                            if (Vector256.IsHardwareAccelerated && count >= 8)
-                            {
-                                var sum8 = Vector256<int>.Zero;
-                                for (; x + 8 <= count; x += 8)
-                                {
-                                    var weights = Vector256.Create<int>(k.Slice(x, 8));
-                                    sum8 += Widen8(pixels, 4 * x) * Vector256.Shuffle(weights, Vector256.Create(0, 0, 0, 0, 1, 1, 1, 1));
-                                    sum8 += Widen8(pixels, 4 * x + 8) * Vector256.Shuffle(weights, Vector256.Create(2, 2, 2, 2, 3, 3, 3, 3));
-                                    sum8 += Widen8(pixels, 4 * x + 16) * Vector256.Shuffle(weights, Vector256.Create(4, 4, 4, 4, 5, 5, 5, 5));
-                                    sum8 += Widen8(pixels, 4 * x + 24) * Vector256.Shuffle(weights, Vector256.Create(6, 6, 6, 6, 7, 7, 7, 7));
-                                }
-
-                                sum = sum8.GetLower() + sum8.GetUpper();
-                            }
-
-                            for (; x < count; x++)
-                                sum += Widen4(pixels, 4 * x) * Vector128.Create(k[x]);
-                            s0 += sum.GetElement(0);
-                            s1 += sum.GetElement(1);
-                            s2 += sum.GetElement(2);
-                            s3 += sum.GetElement(3);
-                        }
-
-                        for (int p = 4 * x; x < count; x++, p += 4)
-                        {
-                            int weight = k[x];
-                            s0 += pixels[p] * weight;
-                            s1 += pixels[p + 1] * weight;
-                            s2 += pixels[p + 2] * weight;
-                            s3 += pixels[p + 3] * weight;
-                        }
-
-                        output[4 * xx] = Clip(s0);
-                        output[4 * xx + 1] = Clip(s1);
-                        output[4 * xx + 2] = Clip(s2);
-                        output[4 * xx + 3] = Clip(s3);
-                        break;
-                    }
-                }
+                case 1:
+                    HorizontalGrey(input, output, width, bounds, kernel, kernelSize, vectorised);
+                    break;
+                case 3:
+                    HorizontalRgb(input, output, width, bounds, kernel, kernelSize, vectorised);
+                    break;
+                default:
+                    HorizontalRgba(input, output, width, bounds, kernel, kernelSize, vectorised);
+                    break;
             }
+        }
+    }
+
+    /// <summary>
+    /// How many weights to take for output sample <paramref name="xx"/>. The vector forms take a
+    /// whole number of four-weight steps where the kernel has the zeros and the row has the
+    /// pixels to go with them: a zero weight adds nothing.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Taps(int[] bounds, int xx, int kernelSize, int sourceWidth, bool vectorised)
+    {
+        int count = bounds[2 * xx + 1];
+        int whole = (count + 3) & ~3;
+        return vectorised && whole <= kernelSize && bounds[2 * xx] + whole <= sourceWidth ? whole : count;
+    }
+
+    private static void HorizontalGrey(ReadOnlySpan<byte> input, Span<byte> output, int width, int[] bounds, int[] kernel, int kernelSize, bool vectorised)
+    {
+        const int half = 1 << (PrecisionBits - 1);
+        for (int xx = 0; xx < width; xx++)
+        {
+            int count = Taps(bounds, xx, kernelSize, input.Length, vectorised);
+            var k = kernel.AsSpan(xx * kernelSize, count);
+            var pixels = input.Slice(bounds[2 * xx]);
+            int s = half;
+            int x = 0;
+            if (vectorised && count >= 4)
+            {
+                if (Vector256.IsHardwareAccelerated)
+                {
+                    var sum = Vector256<int>.Zero;
+                    for (; x + 8 <= count; x += 8)
+                        sum += Widen8(pixels, x) * Vector256.Create<int>(k.Slice(x, 8));
+                    s += Vector256.Sum(sum);
+                }
+
+                var sum4 = Vector128<int>.Zero;
+                for (; x + 4 <= count; x += 4)
+                    sum4 += Widen4(pixels, x) * Vector128.Create<int>(k.Slice(x, 4));
+                s += Vector128.Sum(sum4);
+            }
+
+            for (; x < count; x++)
+                s += pixels[x] * k[x];
+            output[xx] = Clip(s);
+        }
+    }
+
+    private static void HorizontalRgb(ReadOnlySpan<byte> input, Span<byte> output, int width, int[] bounds, int[] kernel, int kernelSize, bool vectorised)
+    {
+        const int half = 1 << (PrecisionBits - 1);
+        for (int xx = 0; xx < width; xx++)
+        {
+            int count = Taps(bounds, xx, kernelSize, input.Length / 3, vectorised);
+            var k = kernel.AsSpan(xx * kernelSize, count);
+            var pixels = input.Slice(bounds[2 * xx] * 3);
+            int s0 = half, s1 = half, s2 = half;
+            int x = 0;
+            if (vectorised && count >= 4)
+            {
+                // Each pixel is spread to a 32-bit lane, its three samples in the low bytes, so
+                // a lane times its weight is one pixel's share of a channel. The last pixel of
+                // a step is loaded with bytes after it, which the row must have.
+                Vector128<int> red = Vector128<int>.Zero, green = Vector128<int>.Zero, blue = Vector128<int>.Zero;
+                if (Vector256.IsHardwareAccelerated && count >= 8)
+                {
+                    Vector256<int> red8 = Vector256<int>.Zero, green8 = Vector256<int>.Zero, blue8 = Vector256<int>.Zero;
+                    for (; x + 8 <= count && 3 * x + 28 <= pixels.Length; x += 8)
+                    {
+                        var bytes = Vector256.Create(Vector128.Create<byte>(pixels.Slice(3 * x, 16)), Vector128.Create<byte>(pixels.Slice(3 * x + 12, 16)));
+                        var lanes = Vector256.Shuffle(bytes, Vector256.Create((byte)0, 1, 2, 0x80, 3, 4, 5, 0x80, 6, 7, 8, 0x80, 9, 10, 11, 0x80,
+                            16, 17, 18, 0x80, 19, 20, 21, 0x80, 22, 23, 24, 0x80, 25, 26, 27, 0x80)).AsInt32();
+                        var weights = Vector256.Create<int>(k.Slice(x, 8));
+                        red8 += (lanes & Vector256.Create(255)) * weights;
+                        green8 += ((lanes >> 8) & Vector256.Create(255)) * weights;
+                        blue8 += (lanes >> 16) * weights;
+                    }
+
+                    red = red8.GetLower() + red8.GetUpper();
+                    green = green8.GetLower() + green8.GetUpper();
+                    blue = blue8.GetLower() + blue8.GetUpper();
+                }
+
+                for (; x + 4 <= count && 3 * x + 16 <= pixels.Length; x += 4)
+                {
+                    var lanes = Vector128.Shuffle(Vector128.Create<byte>(pixels.Slice(3 * x, 16)),
+                        Vector128.Create((byte)0, 1, 2, 0x80, 3, 4, 5, 0x80, 6, 7, 8, 0x80, 9, 10, 11, 0x80)).AsInt32();
+                    var weights = Vector128.Create<int>(k.Slice(x, 4));
+                    red += (lanes & Vector128.Create(255)) * weights;
+                    green += ((lanes >> 8) & Vector128.Create(255)) * weights;
+                    blue += (lanes >> 16) * weights;
+                }
+
+                s0 += Vector128.Sum(red);
+                s1 += Vector128.Sum(green);
+                s2 += Vector128.Sum(blue);
+            }
+
+            for (int p = 3 * x; x < count; x++, p += 3)
+            {
+                int weight = k[x];
+                s0 += pixels[p] * weight;
+                s1 += pixels[p + 1] * weight;
+                s2 += pixels[p + 2] * weight;
+            }
+
+            output[3 * xx] = Clip(s0);
+            output[3 * xx + 1] = Clip(s1);
+            output[3 * xx + 2] = Clip(s2);
+        }
+    }
+
+    private static void HorizontalRgba(ReadOnlySpan<byte> input, Span<byte> output, int width, int[] bounds, int[] kernel, int kernelSize, bool vectorised)
+    {
+        const int half = 1 << (PrecisionBits - 1);
+        for (int xx = 0; xx < width; xx++)
+        {
+            int count = Taps(bounds, xx, kernelSize, input.Length / 4, vectorised);
+            var k = kernel.AsSpan(xx * kernelSize, count);
+            var pixels = input.Slice(bounds[2 * xx] * 4);
+            int s0 = half, s1 = half, s2 = half, s3 = half;
+            int x = 0;
+            if (vectorised && count >= 4)
+            {
+                // A pixel is a 32-bit lane as it lies, one sample in each byte.
+                Vector128<int> red = Vector128<int>.Zero, green = Vector128<int>.Zero, blue = Vector128<int>.Zero, alpha = Vector128<int>.Zero;
+                if (Vector256.IsHardwareAccelerated && count >= 8)
+                {
+                    Vector256<int> red8 = Vector256<int>.Zero, green8 = Vector256<int>.Zero, blue8 = Vector256<int>.Zero, alpha8 = Vector256<int>.Zero;
+                    for (; x + 8 <= count; x += 8)
+                    {
+                        var lanes = Vector256.Create<byte>(pixels.Slice(4 * x, 32)).AsInt32();
+                        var weights = Vector256.Create<int>(k.Slice(x, 8));
+                        red8 += (lanes & Vector256.Create(255)) * weights;
+                        green8 += ((lanes >> 8) & Vector256.Create(255)) * weights;
+                        blue8 += ((lanes >> 16) & Vector256.Create(255)) * weights;
+                        alpha8 += (lanes >>> 24) * weights;
+                    }
+
+                    red = red8.GetLower() + red8.GetUpper();
+                    green = green8.GetLower() + green8.GetUpper();
+                    blue = blue8.GetLower() + blue8.GetUpper();
+                    alpha = alpha8.GetLower() + alpha8.GetUpper();
+                }
+
+                for (; x + 4 <= count; x += 4)
+                {
+                    var lanes = Vector128.Create<byte>(pixels.Slice(4 * x, 16)).AsInt32();
+                    var weights = Vector128.Create<int>(k.Slice(x, 4));
+                    red += (lanes & Vector128.Create(255)) * weights;
+                    green += ((lanes >> 8) & Vector128.Create(255)) * weights;
+                    blue += ((lanes >> 16) & Vector128.Create(255)) * weights;
+                    alpha += (lanes >>> 24) * weights;
+                }
+
+                s0 += Vector128.Sum(red);
+                s1 += Vector128.Sum(green);
+                s2 += Vector128.Sum(blue);
+                s3 += Vector128.Sum(alpha);
+            }
+
+            for (int p = 4 * x; x < count; x++, p += 4)
+            {
+                int weight = k[x];
+                s0 += pixels[p] * weight;
+                s1 += pixels[p + 1] * weight;
+                s2 += pixels[p + 2] * weight;
+                s3 += pixels[p + 3] * weight;
+            }
+
+            output[4 * xx] = Clip(s0);
+            output[4 * xx + 1] = Clip(s1);
+            output[4 * xx + 2] = Clip(s2);
+            output[4 * xx + 3] = Clip(s3);
         }
     }
 
