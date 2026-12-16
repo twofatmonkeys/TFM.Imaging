@@ -68,11 +68,11 @@ internal static class WebPEncoder
                 break;
         }
 
-        var frame = Lossy.Vp8Encoder.Encode(target, width, height, quality);
+        using var frame = Lossy.Vp8Encoder.Encode(target, width, height, quality);
         if (!alpha)
         {
             WriteRiff(destination, 4 + ChunkLength(frame.Length));
-            WriteChunk(destination, "VP8 "u8, [], frame);
+            WriteChunk(destination, "VP8 "u8, [], frame.Span);
             return;
         }
 
@@ -81,10 +81,10 @@ internal static class WebPEncoder
             plane.Span[i] = pixels[4 * i + 3];
 
         // ALPH header byte: preprocessing 0, filter 0 (none), compression 1 (lossless) or 0 (raw).
-        using var compressed = new MemoryStream();
+        using var compressed = new Internal.PooledStream(count / 8);
         int length = Vp8LEncoder.EncodeAlphaStream(plane.Span, width, height, compressed);
         bool raw = length >= count;
-        ReadOnlySpan<byte> alphaData = raw ? plane.Span : compressed.GetBuffer().AsSpan(0, length);
+        ReadOnlySpan<byte> alphaData = raw ? plane.Span : compressed.Written;
 
         Span<byte> vp8x = stackalloc byte[10];
         vp8x.Clear();
@@ -95,7 +95,7 @@ internal static class WebPEncoder
         WriteRiff(destination, 4 + ChunkLength(10) + ChunkLength(1 + alphaData.Length) + ChunkLength(frame.Length));
         WriteChunk(destination, "VP8X"u8, [], vp8x);
         WriteChunk(destination, "ALPH"u8, [(byte)(raw ? 0 : 1)], alphaData);
-        WriteChunk(destination, "VP8 "u8, [], frame);
+        WriteChunk(destination, "VP8 "u8, [], frame.Span);
     }
 
     private static int ChunkLength(int payload) => 8 + payload + (payload & 1);

@@ -29,13 +29,14 @@ internal sealed class Vp8EncoderProba : IDisposable
     private const int FixedProbaBit = 1 << 14;
 
     /// <summary>Coefficient probabilities, [type][band][context][node] flattened.</summary>
-    public readonly byte[] Coeffs = new byte[CoeffCount];
+    public readonly byte[] Coeffs = ArrayPool<byte>.Shared.Rent(CoeffCount);
 
     // Per node: count of ones (low 16 bits) and total count (high 16 bits).
-    private readonly uint[] _stats = new uint[CoeffCount];
+    private readonly uint[] _stats = ArrayPool<uint>.Shared.Rent(CoeffCount);
 
     // [type][band][context][level 0..67] flattened.
-    private readonly ushort[] _levelCost = new ushort[NumTypes * NumBands * NumCtx * LevelCostSize];
+    private readonly ushort[] _levelCost = ArrayPool<ushort>.Shared.Rent(NumTypes * NumBands * NumCtx * LevelCostSize);
+    private bool _disposed;
     private bool _dirty;
 
     private ushort[] _tokens = [];
@@ -44,6 +45,7 @@ internal sealed class Vp8EncoderProba : IDisposable
     public Vp8EncoderProba()
     {
         Vp8Tables.DefaultCoeffProbs.CopyTo(Coeffs);
+        _stats.AsSpan(0, CoeffCount).Clear();
         _dirty = true;
     }
 
@@ -375,9 +377,15 @@ internal sealed class Vp8EncoderProba : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
         var tokens = _tokens;
         _tokens = [];
         if (tokens.Length > 0)
             ArrayPool<ushort>.Shared.Return(tokens);
+        ArrayPool<byte>.Shared.Return(Coeffs);
+        ArrayPool<uint>.Shared.Return(_stats);
+        ArrayPool<ushort>.Shared.Return(_levelCost);
     }
 }

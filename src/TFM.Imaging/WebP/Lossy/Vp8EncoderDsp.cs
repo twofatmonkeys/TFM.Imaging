@@ -864,11 +864,11 @@ internal static class Vp8EncoderDsp
         // The slices check the lengths once; the loads and stores below go unchecked.
         ref short coefficients = ref MemoryMarshal.GetReference(input[..16]);
         ref short levels = ref MemoryMarshal.GetReference(output[..16]);
-        ref ushort q = ref MemoryMarshal.GetReference(m.Q.AsSpan(0, 16));
-        ref ushort iq = ref MemoryMarshal.GetReference(m.IQ.AsSpan(0, 16));
-        ref ushort sharpen = ref MemoryMarshal.GetReference(m.Sharpen.AsSpan(0, 16));
-        ref uint bias = ref MemoryMarshal.GetReference(m.Bias.AsSpan(0, 16));
-        ref uint zthresh = ref MemoryMarshal.GetReference(m.ZThresh.AsSpan(0, 16));
+        ref ushort q = ref m.Q[0];
+        ref ushort iq = ref m.IQ[0];
+        ref ushort sharpen = ref m.Sharpen[0];
+        ref uint bias = ref m.Bias[0];
+        ref uint zthresh = ref m.ZThresh[0];
 
         Quantize4(Vector128.WidenLower(Vector128.LoadUnsafe(ref coefficients)), Vector128.WidenLower(Vector128.LoadUnsafe(ref q)),
             Vector128.WidenLower(Vector128.LoadUnsafe(ref iq)), Vector128.WidenLower(Vector128.LoadUnsafe(ref sharpen)),
@@ -969,18 +969,27 @@ internal static class Vp8EncoderDsp
 /// <summary>Quantisation steps, reciprocals and rounding of one block type in one segment (VP8Matrix).</summary>
 internal sealed class Vp8Matrix
 {
-    public readonly ushort[] Q = new ushort[16];
-    public readonly ushort[] IQ = new ushort[16];
-    public readonly uint[] Bias = new uint[16];
-    public readonly uint[] ZThresh = new uint[16];
-    public readonly ushort[] Sharpen = new ushort[16];
+    // Held in the object itself, not in five arrays: an encoder has twelve of these.
+    public Sixteen<ushort> Q;
+    public Sixteen<ushort> IQ;
+    public Sixteen<uint> Bias;
+    public Sixteen<uint> ZThresh;
+    public Sixteen<ushort> Sharpen;
 
     public void CopyFrom(Vp8Matrix other)
     {
-        other.Q.CopyTo(Q, 0);
-        other.IQ.CopyTo(IQ, 0);
-        other.Bias.CopyTo(Bias, 0);
-        other.ZThresh.CopyTo(ZThresh, 0);
-        other.Sharpen.CopyTo(Sharpen, 0);
+        Q = other.Q;
+        IQ = other.IQ;
+        Bias = other.Bias;
+        ZThresh = other.ZThresh;
+        Sharpen = other.Sharpen;
+    }
+
+    /// <summary>Sixteen values, one per coefficient of a block.</summary>
+    [InlineArray(16)]
+    public struct Sixteen<T>
+        where T : unmanaged
+    {
+        private T _first;
     }
 }

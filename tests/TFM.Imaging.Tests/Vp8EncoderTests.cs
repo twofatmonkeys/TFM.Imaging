@@ -25,6 +25,13 @@ public class Vp8EncoderTests(ITestOutputHelper output)
         return data;
     }
 
+    /// <summary>The frame as an array: the encoder hands it over in a pooled buffer.</summary>
+    private static byte[] EncodeFrame(ReadOnlySpan<byte> rgb, int width, int height, int quality)
+    {
+        using var frame = Vp8Encoder.Encode(rgb, width, height, quality);
+        return frame.Span.ToArray();
+    }
+
     /// <summary>
     /// Size is the frame's length against the size field of libwebp's 'VP8 ' chunk (which counts a
     /// pad byte for an odd frame); PSNR is over the RGB of each frame's decoding against the source.
@@ -38,7 +45,7 @@ public class Vp8EncoderTests(ITestOutputHelper output)
         using var source = ImageDecoder.DecodePixels(Fixtures.Load(Folder, file));
         Assert.Equal(PixelLayout.Rgb8, source.Layout);
 
-        var vp8 = Vp8Encoder.Encode(source.Pixels.Span, source.Width, source.Height, quality);
+        var vp8 = EncodeFrame(source.Pixels.Span, source.Width, source.Height, quality);
         var decoded = DecodeAndDump($"{Path.GetFileNameWithoutExtension(file)}_q{quality}", vp8, source.Width, source.Height);
 
         double psnr = Psnr(source.Pixels.Span, decoded);
@@ -81,7 +88,7 @@ public class Vp8EncoderTests(ITestOutputHelper output)
             _ => PhotoRgb(width, height, seed: width * 7 + height),
         };
 
-        var vp8 = Vp8Encoder.Encode(rgb, width, height, quality);
+        var vp8 = EncodeFrame(rgb, width, height, quality);
         Assert.Equal((width, height), Vp8Decoder.ReadSize(vp8));
         var decoded = DecodeAndDump($"edge_{content}_{width}x{height}_q{quality}", vp8, width, height);
 
@@ -98,8 +105,8 @@ public class Vp8EncoderTests(ITestOutputHelper output)
     public void Encode_QualityRaisesFidelityAndSize()
     {
         var rgb = Smooth(96, 64);
-        var low = Vp8Encoder.Encode(rgb, 96, 64, 10);
-        var high = Vp8Encoder.Encode(rgb, 96, 64, 95);
+        var low = EncodeFrame(rgb, 96, 64, 10);
+        var high = EncodeFrame(rgb, 96, 64, 95);
         double psnrLow = Psnr(rgb, Decode(low, 96, 64));
         double psnrHigh = Psnr(rgb, Decode(high, 96, 64));
         Assert.True(high.Length > low.Length);
@@ -111,7 +118,7 @@ public class Vp8EncoderTests(ITestOutputHelper output)
     public void Encode_IsDeterministic()
     {
         var rgb = PhotoRgb(70, 50, seed: 5);
-        Assert.Equal(Vp8Encoder.Encode(rgb, 70, 50, 80), Vp8Encoder.Encode(rgb, 70, 50, 80));
+        Assert.Equal(EncodeFrame(rgb, 70, 50, 80), EncodeFrame(rgb, 70, 50, 80));
     }
 
     [Theory]
@@ -121,7 +128,7 @@ public class Vp8EncoderTests(ITestOutputHelper output)
     public void Encode_AboveTheVp8Limit_ThrowsLimitExceeded(int width, int height)
     {
         // The size is checked before the buffer, so no pixels are needed.
-        var error = Assert.Throws<ImagingException>(() => Vp8Encoder.Encode([], width, height, 75));
+        var error = Assert.Throws<ImagingException>(() => EncodeFrame([], width, height, 75));
         Assert.Equal(ImagingErrorKind.LimitExceeded, error.Kind);
         Assert.Equal(ImageFormat.WebP, error.Format);
     }
@@ -133,13 +140,13 @@ public class Vp8EncoderTests(ITestOutputHelper output)
     [InlineData(1, 1, 101)]
     public void Encode_InvalidArguments_Throw(int width, int height, int quality)
     {
-        Assert.ThrowsAny<ArgumentException>(() => Vp8Encoder.Encode(new byte[3], width, height, quality));
+        Assert.ThrowsAny<ArgumentException>(() => EncodeFrame(new byte[3], width, height, quality));
     }
 
     [Fact]
     public void Encode_WrongBufferLength_Throws()
     {
-        Assert.Throws<ArgumentException>(() => Vp8Encoder.Encode(new byte[10], 2, 2, 75));
+        Assert.Throws<ArgumentException>(() => EncodeFrame(new byte[10], 2, 2, 75));
     }
 
     // ---------------------------------------------------------------- helpers
