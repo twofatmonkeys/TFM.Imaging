@@ -422,8 +422,10 @@ internal static class PngFilter
                 int stop = (int)Math.Min((long)i + 255 * Vector128<byte>.Count, (long)last + 1);
                 for (; i < stop; i += Vector128<byte>.Count)
                 {
-                    // The magnitude of -128 wraps to -128, which as a byte is the 128 wanted.
-                    var magnitudes = Vector128.Abs(Vector128.LoadUnsafe(ref source, (nuint)i).AsSByte()).AsUInt16();
+                    // Max(v, -v) is the magnitude; -128 wraps to -128, which as a byte is the 128
+                    // wanted. Not Vector128.Abs: .NET 8's software fallback throws on -128.
+                    var signed = Vector128.LoadUnsafe(ref source, (nuint)i).AsSByte();
+                    var magnitudes = Vector128.Max(signed, Vector128<sbyte>.Zero - signed).AsUInt16();
                     lanes += (magnitudes & Vector128.Create((ushort)0xFF)) + (magnitudes >> 8);
                 }
 
