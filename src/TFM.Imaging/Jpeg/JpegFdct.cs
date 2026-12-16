@@ -61,14 +61,14 @@ internal static class JpegFdct
     /// are <paramref name="stride"/> apart, and quantises it into <paramref name="output"/> (in
     /// the block's layout) with a table from <see cref="Divisors"/>. Returns which coefficients
     /// are not zero: bit i for place i of the block. <paramref name="work"/> is 64 values of
-    /// scratch. <paramref name="vectorised"/> runs both passes and the quantiser in vectors, the
-    /// column pass with all eight columns in one where 256-bit vectors are fast; the result is
+    /// scratch. <paramref name="vectorised"/> runs both passes and the quantiser in vectors, two
+    /// rows or all eight columns in each where 256-bit vectors are fast; the result is
     /// the same either way.
     /// </summary>
     public static ulong ForwardQuantise(ReadOnlySpan<byte> samples, int stride, ReadOnlySpan<uint> divisors, Span<int> work, Span<short> output, bool vectorised) =>
         ForwardQuantise(samples, stride, divisors, work, output, !vectorised ? 1 : Vector256.IsHardwareAccelerated ? 8 : 4);
 
-    /// <summary>As above, with the width of the column pass given as <paramref name="columns"/> per step: 1 (scalar), 4 or 8, for tests.</summary>
+    /// <summary>As above, with the width of the vectors given as the <paramref name="columns"/> they hold: 1 (scalar), 4 or 8, for tests.</summary>
     internal static ulong ForwardQuantise(ReadOnlySpan<byte> samples, int stride, ReadOnlySpan<uint> divisors, Span<int> work, Span<short> output, int columns)
     {
         if (columns == 1)
@@ -77,8 +77,14 @@ internal static class JpegFdct
             return ColumnsQuantiseScalar(work, divisors, output);
         }
 
+        if (columns == 8)
+        {
+            RowsVector256(samples, stride, work);
+            return ColumnsQuantiseVector256(work, divisors, output);
+        }
+
         RowsVector(samples, stride, work);
-        return columns == 8 ? ColumnsQuantiseVector256(work, divisors, output) : ColumnsQuantiseVector(work, divisors, output);
+        return ColumnsQuantiseVector(work, divisors, output);
     }
 
     /// <summary><see cref="ColumnsQuantiseScalar"/> with all eight columns in a vector.</summary>
@@ -239,16 +245,58 @@ internal static class JpegFdct
                     Fix1175875602 - Fix0899976223, Fix1175875602 - Fix1961570560, Fix1175875602, Fix0298631336 - Fix0899976223 - Fix1961570560 + Fix1175875602)
                 + Vector128.Create(round)) >> (ConstBits - Pass1Bits));
 
-            // A whole row in one store where the column pass will load it as one vector.
-            if (Vector256.IsHardwareAccelerated)
-            {
-                Vector256.Create(evens, odds).StoreUnsafe(ref first, (nuint)(r * 8));
-            }
-            else
-            {
-                evens.StoreUnsafe(ref first, (nuint)(r * 8));
-                odds.StoreUnsafe(ref first, (nuint)(r * 8 + 4));
-            }
+            evens.StoreUnsafe(ref first, (nuint)(r * 8));
+            odds.StoreUnsafe(ref first, (nuint)(r * 8 + 4));
+        }
+    }
+
+    /// <summary><see cref="RowsVector"/> with two rows to a vector: each half of a vector is one row's half.</summary>
+    private static void RowsVector256(ReadOnlySpan<byte> samples, int stride, Span<int> data)
+    {
+        const int round = 1 << (ConstBits - Pass1Bits - 1);
+        // The slice checks the length once; the stores below go unchecked.
+        ref int first = ref MemoryMarshal.GetReference(data[..64]);
+        for (int r = 0; r < 8; r += 2)
+        {
+            var top = Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(samples.Slice(r * stride, 8))).AsByte();
+            var bottom = Vector128.CreateScalarUnsafe(MemoryMarshal.Read<ulong>(samples.Slice((r + 1) * stride, 8))).AsByte();
+            var left = Vector256.Create(
+                Vector128.Shuffle(top, Vector128.Create((byte)0, 0x80, 0x80, 0x80, 1, 0x80, 0x80, 0x80, 2, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80)),
+                Vector128.Shuffle(bottom, Vector128.Create((byte)0, 0x80, 0x80, 0x80, 1, 0x80, 0x80, 0x80, 2, 0x80, 0x80, 0x80, 3, 0x80, 0x80, 0x80))).AsInt32();
+            var right = Vector256.Create(
+                Vector128.Shuffle(top, Vector128.Create((byte)7, 0x80, 0x80, 0x80, 6, 0x80, 0x80, 0x80, 5, 0x80, 0x80, 0x80, 4, 0x80, 0x80, 0x80)),
+                Vector128.Shuffle(bottom, Vector128.Create((byte)7, 0x80, 0x80, 0x80, 6, 0x80, 0x80, 0x80, 5, 0x80, 0x80, 0x80, 4, 0x80, 0x80, 0x80))).AsInt32();
+
+            var sums = left + right - Vector256.Create(256);
+            var differences = left - right;
+
+            var negateUpper = Vector256.Create(0, 0, -1, -1, 0, 0, -1, -1);
+            var even = Vector256.Shuffle(sums, Vector256.Create(0, 1, 0, 1, 4, 5, 4, 5))
+                + ((Vector256.Shuffle(sums, Vector256.Create(3, 2, 3, 2, 7, 6, 7, 6)) ^ negateUpper) - negateUpper);
+
+            var evens = ((even * Vector256.Create(1 << ConstBits, -(1 << ConstBits), Fix0541196100 + Fix0765366865, Fix0541196100 - Fix1847759065,
+                        1 << ConstBits, -(1 << ConstBits), Fix0541196100 + Fix0765366865, Fix0541196100 - Fix1847759065)
+                + Vector256.Shuffle(even, Vector256.Create(1, 0, 3, 2, 5, 4, 7, 6)) * Vector256.Create(1 << ConstBits, 1 << ConstBits, Fix0541196100, Fix0541196100,
+                        1 << ConstBits, 1 << ConstBits, Fix0541196100, Fix0541196100)
+                + Vector256.Create(round)) >> (ConstBits - Pass1Bits));
+
+            var odds = ((Vector256.Shuffle(differences, Vector256.Create(0, 0, 0, 0, 4, 4, 4, 4)) * Vector256.Create(
+                    Fix1501321110 - Fix0899976223 - Fix0390180644 + Fix1175875602, Fix1175875602, Fix1175875602 - Fix0390180644, Fix1175875602 - Fix0899976223,
+                    Fix1501321110 - Fix0899976223 - Fix0390180644 + Fix1175875602, Fix1175875602, Fix1175875602 - Fix0390180644, Fix1175875602 - Fix0899976223)
+                + Vector256.Shuffle(differences, Vector256.Create(1, 1, 1, 1, 5, 5, 5, 5)) * Vector256.Create(
+                    Fix1175875602, Fix3072711026 - Fix2562915447 - Fix1961570560 + Fix1175875602, Fix1175875602 - Fix2562915447, Fix1175875602 - Fix1961570560,
+                    Fix1175875602, Fix3072711026 - Fix2562915447 - Fix1961570560 + Fix1175875602, Fix1175875602 - Fix2562915447, Fix1175875602 - Fix1961570560)
+                + Vector256.Shuffle(differences, Vector256.Create(2, 2, 2, 2, 6, 6, 6, 6)) * Vector256.Create(
+                    Fix1175875602 - Fix0390180644, Fix1175875602 - Fix2562915447, Fix2053119869 - Fix2562915447 - Fix0390180644 + Fix1175875602, Fix1175875602,
+                    Fix1175875602 - Fix0390180644, Fix1175875602 - Fix2562915447, Fix2053119869 - Fix2562915447 - Fix0390180644 + Fix1175875602, Fix1175875602)
+                + Vector256.Shuffle(differences, Vector256.Create(3, 3, 3, 3, 7, 7, 7, 7)) * Vector256.Create(
+                    Fix1175875602 - Fix0899976223, Fix1175875602 - Fix1961570560, Fix1175875602, Fix0298631336 - Fix0899976223 - Fix1961570560 + Fix1175875602,
+                    Fix1175875602 - Fix0899976223, Fix1175875602 - Fix1961570560, Fix1175875602, Fix0298631336 - Fix0899976223 - Fix1961570560 + Fix1175875602)
+                + Vector256.Create(round)) >> (ConstBits - Pass1Bits));
+
+            // Each row goes out in one store, as the column pass loads it.
+            Vector256.Create(evens.GetLower(), odds.GetLower()).StoreUnsafe(ref first, (nuint)(r * 8));
+            Vector256.Create(evens.GetUpper(), odds.GetUpper()).StoreUnsafe(ref first, (nuint)(r * 8 + 8));
         }
     }
 
