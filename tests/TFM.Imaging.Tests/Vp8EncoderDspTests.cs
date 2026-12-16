@@ -193,6 +193,46 @@ public class Vp8EncoderDspTests
         }
     }
 
+    /// <summary>The vector forward transform must give the scalar one's coefficients for any source and prediction.</summary>
+    [Fact]
+    public void ForwardDct_VectorMatchesScalar()
+    {
+        var random = new Random(80);
+        var src = new byte[4 * Bps + 8];
+        var reference = new byte[4 * Bps + 8];
+        for (int round = 0; round < 20000; round++)
+        {
+            random.NextBytes(src);
+            random.NextBytes(reference);
+            switch (round % 4)
+            {
+                case 1:
+                    for (int i = 0; i < src.Length; i++)
+                        reference[i] = (byte)Math.Clamp(src[i] + random.Next(-6, 7), 0, 255);
+                    break;
+                case 2:
+                    // The largest differences, of either sign and alternating.
+                    for (int i = 0; i < src.Length; i++)
+                    {
+                        src[i] = (byte)(((i >> (round % 3)) & 1) == 0 ? 255 : 0);
+                        reference[i] = (byte)(round % 8 == 2 ? 255 - src[i] : 0);
+                    }
+
+                    break;
+            }
+
+            // Guard values after each block show a store that runs past it.
+            int srcOff = round % 5, refOff = round % 3;
+            var expected = new short[24];
+            var actual = new short[24];
+            expected.AsSpan(16).Fill(0x5A5A);
+            actual.AsSpan(16).Fill(0x5A5A);
+            Vp8EncoderDsp.FTransform(src, srcOff, reference, refOff, expected.AsSpan(0, 16), vectorised: false);
+            Vp8EncoderDsp.FTransform(src, srcOff, reference, refOff, actual.AsSpan(0, 16), vectorised: true);
+            Assert.True(expected.AsSpan().SequenceEqual(actual), $"round {round}");
+        }
+    }
+
     [Fact]
     public void BoolWriter_IsReadBackByTheDecoder()
     {

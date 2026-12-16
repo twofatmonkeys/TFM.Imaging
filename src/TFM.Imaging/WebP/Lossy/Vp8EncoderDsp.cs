@@ -61,8 +61,18 @@ internal static class Vp8EncoderDsp
     // ---------------------------------------------------------------- transforms
 
     /// <summary>Forward DCT of the 4x4 difference src - ref (FTransform_C).</summary>
-    public static void FTransform(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output)
+    public static void FTransform(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output) =>
+        FTransform(src, srcOff, reference, refOff, output, Vector128.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void FTransform(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output, bool vectorised)
     {
+        if (vectorised)
+        {
+            FTransformVector(src, srcOff, reference, refOff, output);
+            return;
+        }
+
         Span<int> tmp = stackalloc int[16];
         for (int i = 0; i < 4; i++, srcOff += Bps, refOff += Bps)
         {
@@ -91,6 +101,62 @@ internal static class Vp8EncoderDsp
             output[8 + i] = (short)((a0 - a1 + 7) >> 4);
             output[12 + i] = (short)((a3 * 2217 - a2 * 5352 + 51000) >> 16);
         }
+    }
+
+    /// <summary>
+    /// <see cref="FTransform(ReadOnlySpan{byte}, int, ReadOnlySpan{byte}, int, Span{short}, bool)"/>
+    /// with the four rows in the lanes of a vector. A row's four bytes load as one 32-bit lane, so
+    /// shifting the lanes gives each column across the rows and the row pass is plain lane
+    /// arithmetic; the results are then turned so that the column pass is too.
+    /// </summary>
+    private static void FTransformVector(ReadOnlySpan<byte> src, int srcOff, ReadOnlySpan<byte> reference, int refOff, Span<short> output)
+    {
+        var s = Vector128.Create(
+            MemoryMarshal.Read<uint>(src.Slice(srcOff, 4)), MemoryMarshal.Read<uint>(src.Slice(srcOff + Bps, 4)),
+            MemoryMarshal.Read<uint>(src.Slice(srcOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(src.Slice(srcOff + 3 * Bps, 4)));
+        var r = Vector128.Create(
+            MemoryMarshal.Read<uint>(reference.Slice(refOff, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + Bps, 4)),
+            MemoryMarshal.Read<uint>(reference.Slice(refOff + 2 * Bps, 4)), MemoryMarshal.Read<uint>(reference.Slice(refOff + 3 * Bps, 4)));
+        var low = Vector128.Create(0xFFu);
+        var d0 = ((s & low) - (r & low)).AsInt32();
+        var d1 = (((s >> 8) & low) - ((r >> 8) & low)).AsInt32();
+        var d2 = (((s >> 16) & low) - ((r >> 16) & low)).AsInt32();
+        var d3 = ((s >> 24) - (r >> 24)).AsInt32();
+
+        var a0 = d0 + d3;
+        var a1 = d1 + d2;
+        var a2 = d1 - d2;
+        var a3 = d0 - d3;
+        var t0 = (a0 + a1) << 3;
+        var t1 = (a2 * 2217 + a3 * 5352 + Vector128.Create(1812)) >> 9;
+        var t2 = (a0 - a1) << 3;
+        var t3 = (a3 * 2217 - a2 * 5352 + Vector128.Create(937)) >> 9;
+
+        // Turn the four vectors (one per result, a lane per row) into one per row.
+        var even = Vector128.Create(0x00000000FFFFFFFFul);
+        var low01 = (t0.AsUInt64() & even) | (t1.AsUInt64() << 32);
+        var high01 = (t0.AsUInt64() >> 32) | (t1.AsUInt64() & ~even);
+        var low23 = (t2.AsUInt64() & even) | (t3.AsUInt64() << 32);
+        var high23 = (t2.AsUInt64() >> 32) | (t3.AsUInt64() & ~even);
+        var p0 = Vector128.Create(low01.ToScalar(), low23.ToScalar()).AsInt32();
+        var p1 = Vector128.Create(high01.ToScalar(), high23.ToScalar()).AsInt32();
+        var p2 = Vector128.Create(low01.GetElement(1), low23.GetElement(1)).AsInt32();
+        var p3 = Vector128.Create(high01.GetElement(1), high23.GetElement(1)).AsInt32();
+
+        a0 = p0 + p3;
+        a1 = p1 + p2;
+        a2 = p1 - p2;
+        a3 = p0 - p3;
+        var o0 = (a0 + a1 + Vector128.Create(7)) >> 4;
+
+        // One more where a3 is not zero: one, less one where it is.
+        var o1 = ((a2 * 2217 + a3 * 5352 + Vector128.Create(12000)) >> 16) + Vector128<int>.One + Vector128.Equals(a3, Vector128<int>.Zero);
+        var o2 = (a0 - a1 + Vector128.Create(7)) >> 4;
+        var o3 = (a3 * 2217 - a2 * 5352 + Vector128.Create(51000)) >> 16;
+
+        ref short target = ref MemoryMarshal.GetReference(output[..16]);
+        Vector128.Narrow(o0, o1).StoreUnsafe(ref target);
+        Vector128.Narrow(o2, o3).StoreUnsafe(ref target, 8);
     }
 
     /// <summary>Two horizontally adjacent blocks, into output[0..15] and output[16..31].</summary>
