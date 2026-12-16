@@ -227,13 +227,7 @@ internal static class JpegIdct
         var v6 = Dequantise(c6, ref q, 48);
         var v7 = Dequantise(c7, ref q, 56);
 
-        var limit = Vector256.Create(VectorLimit);
-        var range = Vector256.Create((uint)(2 * VectorLimit));
-        var outside = Vector256.GreaterThan((v0 + limit).AsUInt32(), range) | Vector256.GreaterThan((v1 + limit).AsUInt32(), range)
-            | Vector256.GreaterThan((v2 + limit).AsUInt32(), range) | Vector256.GreaterThan((v3 + limit).AsUInt32(), range)
-            | Vector256.GreaterThan((v4 + limit).AsUInt32(), range) | Vector256.GreaterThan((v5 + limit).AsUInt32(), range)
-            | Vector256.GreaterThan((v6 + limit).AsUInt32(), range) | Vector256.GreaterThan((v7 + limit).AsUInt32(), range);
-        if (outside != Vector256<uint>.Zero)
+        if ((Outside(v0) | Outside(v1) | Outside(v2) | Outside(v3) | Outside(v4) | Outside(v5) | Outside(v6) | Outside(v7)) != Vector256<uint>.Zero)
             return false;
 
         // Pass 1: the columns, a lane each.
@@ -394,8 +388,15 @@ internal static class JpegIdct
     }
 
     /// <summary>jpeg_idct_4x4: a 4x4 block from the same 8x8 coefficients, for decoding at half size.</summary>
-    public static void Idct4x4(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride)
+    public static void Idct4x4(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride) =>
+        Idct4x4(coef, quant, output, stride, Vector256.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void Idct4x4(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride, bool vectorised)
     {
+        if (vectorised && Idct4x4Vector(coef, quant, output, stride))
+            return;
+
         Span<int> ws = stackalloc int[32];
 
         for (int c = 0; c < 8; c++)
@@ -458,9 +459,103 @@ internal static class JpegIdct
         tmp2 = z1 * -Fix0509795579 + z2 * -Fix0601344887 + z3 * Fix0899976223 + z4 * Fix2562915447;
     }
 
-    /// <summary>jpeg_idct_2x2: a 2x2 block, for decoding at quarter size.</summary>
-    public static void Idct2x2(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride)
+    /// <summary>
+    /// The 4x4 IDCT in 32-bit lanes, on the terms of <see cref="Idct8x8Vector"/>: false, with
+    /// nothing written, when a coefficient it uses is beyond <see cref="VectorLimit"/>.
+    /// </summary>
+    /// <remarks>
+    /// The scalar code's shortcuts for a column or a row with only its first term give what its
+    /// full arithmetic gives, so this does the full arithmetic everywhere. The column sums stay
+    /// under 79,000 times a coefficient, within 32 bits; the row pass needs bits 19 to 28 of
+    /// each sum. Row 4 and column 4 of the coefficients are not used.
+    /// </remarks>
+    private static bool Idct4x4Vector(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride)
     {
+        ref short c = ref MemoryMarshal.GetReference(coef[..64]);
+        ref ushort q = ref MemoryMarshal.GetReference(quant[..64]);
+        output = output[..(3 * stride + 4)];
+
+        var c0 = Vector128.LoadUnsafe(ref c);
+        var c1 = Vector128.LoadUnsafe(ref c, 8);
+        var c2 = Vector128.LoadUnsafe(ref c, 16);
+        var c3 = Vector128.LoadUnsafe(ref c, 24);
+        var c5 = Vector128.LoadUnsafe(ref c, 40);
+        var c6 = Vector128.LoadUnsafe(ref c, 48);
+        var c7 = Vector128.LoadUnsafe(ref c, 56);
+
+        // Only a DC term: one value for the whole block.
+        var ac = c1 | c2 | c3 | c5 | c6 | c7 | c0.WithElement(0, (short)0);
+        if (ac == Vector128<short>.Zero)
+        {
+            int dc = coef[0] * quant[0] << Pass1Bits;
+            uint four = Limit(Descale(dc, Pass1Bits + 3)) * 0x01010101u;
+            for (int r = 0; r < 4; r++)
+                MemoryMarshal.Write(output.Slice(r * stride, 4), four);
+            return true;
+        }
+
+        var v0 = Dequantise(c0, ref q, 0);
+        var v1 = Dequantise(c1, ref q, 8);
+        var v2 = Dequantise(c2, ref q, 16);
+        var v3 = Dequantise(c3, ref q, 24);
+        var v5 = Dequantise(c5, ref q, 40);
+        var v6 = Dequantise(c6, ref q, 48);
+        var v7 = Dequantise(c7, ref q, 56);
+        if ((Outside(v0) | Outside(v1) | Outside(v2) | Outside(v3) | Outside(v5) | Outside(v6) | Outside(v7)) != Vector256<uint>.Zero)
+            return false;
+
+        // Pass 1: the columns, a lane each, to four rows of the work array.
+        Pass4(v0, v1, v2, v3, v5, v6, v7, ConstBits - Pass1Bits + 1, out var w0, out var w1, out var w2, out var w3);
+
+        // The four rows turned into their columns, four lanes used in each, so that pass 2 is
+        // lane arithmetic too.
+        Vector256<int> w4 = Vector256<int>.Zero, w5 = Vector256<int>.Zero, w6 = Vector256<int>.Zero, w7 = Vector256<int>.Zero;
+        Transpose(ref w0, ref w1, ref w2, ref w3, ref w4, ref w5, ref w6, ref w7);
+        Pass4(w0, w1, w2, w3, w5, w6, w7, ConstBits + Pass1Bits + 3 + 1, out var p0, out var p1, out var p2, out var p3);
+
+        // Each vector is a column of samples with a lane per row: the four pack into a lane's bytes.
+        var rows = (Sample(p0) | Sample(p1) << 8 | Sample(p2) << 16 | Sample(p3) << 24).AsUInt32();
+        MemoryMarshal.Write(output, rows.GetElement(0));
+        MemoryMarshal.Write(output[stride..], rows.GetElement(1));
+        MemoryMarshal.Write(output[(2 * stride)..], rows.GetElement(2));
+        MemoryMarshal.Write(output[(3 * stride)..], rows.GetElement(3));
+        return true;
+    }
+
+    /// <summary>All ones in the lanes whose coefficient is beyond <see cref="VectorLimit"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<uint> Outside(Vector256<int> v) =>
+        Vector256.GreaterThan((v + Vector256.Create(VectorLimit)).AsUInt32(), Vector256.Create((uint)(2 * VectorLimit)));
+
+    /// <summary>One pass of jpeg_idct_4x4 over seven vectors (input 4 is not used), descaled by <paramref name="shift"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Pass4(Vector256<int> v0, Vector256<int> v1, Vector256<int> v2, Vector256<int> v3, Vector256<int> v5, Vector256<int> v6, Vector256<int> v7,
+        int shift, out Vector256<int> w0, out Vector256<int> w1, out Vector256<int> w2, out Vector256<int> w3)
+    {
+        var tmp0 = (v0 << (ConstBits + 1)) + Vector256.Create(1 << (shift - 1));
+        var tmp2 = v2 * Fix1847759065 + v6 * -Fix0765366865;
+        var tmp10 = tmp0 + tmp2;
+        var tmp12 = tmp0 - tmp2;
+
+        var odd0 = v7 * -Fix0211164243 + v5 * Fix1451774981 + v3 * -Fix2172734803 + v1 * Fix1061594337;
+        var odd2 = v7 * -Fix0509795579 + v5 * -Fix0601344887 + v3 * Fix0899976223 + v1 * Fix2562915447;
+
+        w0 = (tmp10 + odd2) >> shift;
+        w3 = (tmp10 - odd2) >> shift;
+        w1 = (tmp12 + odd0) >> shift;
+        w2 = (tmp12 - odd0) >> shift;
+    }
+
+    /// <summary>jpeg_idct_2x2: a 2x2 block, for decoding at quarter size.</summary>
+    public static void Idct2x2(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride) =>
+        Idct2x2(coef, quant, output, stride, Vector256.IsHardwareAccelerated);
+
+    /// <summary>As above, with the vector path switched off when <paramref name="vectorised"/> is false, for tests.</summary>
+    internal static void Idct2x2(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride, bool vectorised)
+    {
+        if (vectorised && Idct2x2Vector(coef, quant, output, stride))
+            return;
+
         Span<int> ws = stackalloc int[16];
 
         for (int c = 0; c < 8; c++)
@@ -506,6 +601,60 @@ internal static class JpegIdct
 
     private static long Odd2(long z7, long z5, long z3, long z1) =>
         z7 * -Fix0720959822 + z5 * Fix0850430095 + z3 * -Fix1272758580 + z1 * Fix3624509785;
+
+    /// <summary>
+    /// The 2x2 IDCT in 32-bit lanes, on the terms of <see cref="Idct4x4Vector"/>. Its column sums
+    /// stay under 86,000 times a coefficient; its row pass needs bits 20 to 29 of each sum. Only
+    /// rows and columns 0, 1, 3, 5 and 7 of the coefficients are used.
+    /// </summary>
+    private static bool Idct2x2Vector(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output, int stride)
+    {
+        ref short c = ref MemoryMarshal.GetReference(coef[..64]);
+        ref ushort q = ref MemoryMarshal.GetReference(quant[..64]);
+        output = output[..(stride + 2)];
+
+        var c0 = Vector128.LoadUnsafe(ref c);
+        var c1 = Vector128.LoadUnsafe(ref c, 8);
+        var c3 = Vector128.LoadUnsafe(ref c, 24);
+        var c5 = Vector128.LoadUnsafe(ref c, 40);
+        var c7 = Vector128.LoadUnsafe(ref c, 56);
+
+        var ac = c1 | c3 | c5 | c7 | c0.WithElement(0, (short)0);
+        if (ac == Vector128<short>.Zero)
+        {
+            int dc = coef[0] * quant[0] << Pass1Bits;
+            byte level = Limit(Descale(dc, Pass1Bits + 3));
+            output[0] = output[1] = output[stride] = output[stride + 1] = level;
+            return true;
+        }
+
+        var v0 = Dequantise(c0, ref q, 0);
+        var v1 = Dequantise(c1, ref q, 8);
+        var v3 = Dequantise(c3, ref q, 24);
+        var v5 = Dequantise(c5, ref q, 40);
+        var v7 = Dequantise(c7, ref q, 56);
+        if ((Outside(v0) | Outside(v1) | Outside(v3) | Outside(v5) | Outside(v7)) != Vector256<uint>.Zero)
+            return false;
+
+        // Pass 1: the columns, a lane each, to the two rows of the work array.
+        const int shift = ConstBits - Pass1Bits + 2;
+        var tmp10 = (v0 << (ConstBits + 2)) + Vector256.Create(1 << (shift - 1));
+        var odd = v7 * -Fix0720959822 + v5 * Fix0850430095 + v3 * -Fix1272758580 + v1 * Fix3624509785;
+        Row2((tmp10 + odd) >> shift, output);
+        Row2((tmp10 - odd) >> shift, output[stride..]);
+        return true;
+    }
+
+    /// <summary>Pass 2 of the 2x2 IDCT for one row of the work array: its odd part is one sum over the lanes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void Row2(Vector256<int> w, Span<byte> output)
+    {
+        const int shift = ConstBits + Pass1Bits + 3 + 2;
+        int tmp10 = (w.ToScalar() << (ConstBits + 2)) + (1 << (shift - 1));
+        int odd = Vector256.Sum(w * Vector256.Create(0, Fix3624509785, 0, -Fix1272758580, 0, Fix0850430095, 0, -Fix0720959822));
+        output[1] = Limit((tmp10 - odd) >> shift);
+        output[0] = Limit((tmp10 + odd) >> shift);
+    }
 
     /// <summary>jpeg_idct_1x1: the DC term alone, for decoding at an eighth of the size.</summary>
     public static void Idct1x1(ReadOnlySpan<short> coef, ReadOnlySpan<ushort> quant, Span<byte> output) =>
