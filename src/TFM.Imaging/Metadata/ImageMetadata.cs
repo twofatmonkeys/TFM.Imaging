@@ -20,7 +20,10 @@ public enum MetadataKinds
     /// <summary>The ICC colour profile: what the image's colour numbers mean.</summary>
     IccProfile = 8,
 
-    All = Exif | Gps | Xmp | IccProfile
+    /// <summary>The IPTC-IIM datasets: caption, headline, keywords, byline, as news and stock photography record them.</summary>
+    Iptc = 16,
+
+    All = Exif | Gps | Xmp | IccProfile | Iptc
 }
 
 /// <summary>Choices for <see cref="ImageDecoder.ReadMetadata"/>.</summary>
@@ -65,21 +68,26 @@ public sealed record ImageMetadata
     /// <summary>The ICC colour profile.</summary>
     public IccProfile? IccProfile { get; init; }
 
+    /// <summary>The IPTC-IIM datasets.</summary>
+    public IptcData? Iptc { get; init; }
+
     /// <summary>Whether there is no metadata of any kind.</summary>
-    public bool IsEmpty => Exif is null && Xmp is null && IccProfile is null;
+    public bool IsEmpty => Exif is null && Xmp is null && IccProfile is null && Iptc is null;
 
     public override string ToString()
     {
         if (IsEmpty)
             return "No metadata";
 
-        var parts = new List<string>(3);
+        var parts = new List<string>(4);
         if (Exif is not null)
             parts.Add($"EXIF ({Exif.Count} entries)");
         if (Xmp is not null)
             parts.Add("XMP");
         if (IccProfile is not null)
             parts.Add($"ICC ({IccProfile.Description ?? IccProfile.ColourSpace.ToString()})");
+        if (Iptc is not null)
+            parts.Add($"IPTC ({Iptc.Count} datasets)");
         return string.Join(", ", parts);
     }
 
@@ -106,6 +114,10 @@ public sealed record ImageMetadata
         else if (!blocks.Xmp.IsEmpty)
             xmp = XmpData.FromOwned(blocks.Xmp.ToArray(), blocks.XmpExtensions?.ToArray() ?? []);
 
-        return exif is null && icc is null && xmp is null ? Empty : new ImageMetadata { Exif = exif, Xmp = xmp, IccProfile = icc };
+        IptcData? iptc = blocks.Iptc.IsEmpty ? null : IptcData.Read(blocks.Iptc.Span);
+
+        return exif is null && icc is null && xmp is null && iptc is null
+            ? Empty
+            : new ImageMetadata { Exif = exif, Xmp = xmp, IccProfile = icc, Iptc = iptc };
     }
 }

@@ -179,6 +179,8 @@ public class XmpTests
     [InlineData("2024-03-09T17:45:30-05:30", "2024-03-09T17:45:30-05:30")]
     [InlineData("2024-03-09T17:45:30.25+10:00", "2024-03-09T17:45:30.25+10:00")]
     [InlineData(" 2024-03-09T17:45:30 ", "2024-03-09T17:45:30+00:00")]
+    [InlineData("0001-01-01T00:00+10:00", null)]
+    [InlineData("2024-03-09T17:45+23:59", null)]
     [InlineData("2024-13-09", null)]
     [InlineData("2024-03-09T17:45:30+1000", null)]
     [InlineData("yesterday", null)]

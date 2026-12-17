@@ -24,7 +24,8 @@ package. Do not split processing into a separate package.
 | EXIF model: exact rationals, raw bytes, interoperability and thumbnail directories, `GpsData`, dates, colour space, value descriptions | Shipped |
 | ICC colour profiles: read from JPEG, PNG, WebP and TIFF, described, recognised (`IccProfile`); no pixel conversion | Shipped |
 | XMP: read from JPEG (with Extended XMP), PNG, WebP, TIFF and GIF into a property tree (`XmpData`), by its own XML reader | Shipped |
-| Metadata: IPTC, HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
+| IPTC-IIM: read from JPEG (APP13 image resources), TIFF and PNG raw profiles (`IptcData`) | Shipped |
+| Metadata: HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
@@ -245,6 +246,20 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   as the sign that properties are missing. Elsewhere: PNG `iTXt` `XML:com.adobe.xmp` (plain or
   zlib), WebP `XMP `, TIFF tag 700, GIF's "XMP DataXMP" application extension (`GifMetadata`,
   which walks every block to the trailer and, unlike the decoder, ends quietly on a short file).
+- IPTC (`Iptc/`): `IptcData.Read` walks IIM datasets (0x1C, record, dataset, a two byte length or
+  an extended one) and stops at the first that does not fit, keeping what came before; trailing
+  padding is not part of `Data`. Character set: UTF-8 when 1:90 declares it, else UTF-8 if every
+  text value is valid UTF-8, else Latin-1. `PhotoshopResources` is the one walker of image
+  resource blocks (JPEG APP13 after "Photoshop 3.0", TIFF tag 34377); a rewriter must use it too.
+  `MetadataBlocks.Iptc` always holds bare datasets: each `Locate` unwraps them (JPEG joins its
+  APP13 segments first; TIFF takes tag 33723 as Undefined, Byte or Long, since many writers store
+  it as 32-bit numbers; PNG decodes ImageMagick's hexadecimal "Raw profile type iptc" text chunk,
+  which may hold an APP13 payload, bare resources or bare datasets). The legacy raw profiles for
+  EXIF and XMP are not read: `Identify` and `Decode` would then disagree with `ReadMetadata`.
+- `Internal/MetadataDates.Create` is the one place a clock time and a UTC offset from a file
+  become a `DateTimeOffset`: both can parse and still not make a date the type holds (an offset
+  past 14 hours, an instant before year 1). EXIF, XMP and IPTC dates all go through it; building
+  one directly threw on fuzzed input (December 2026).
 - `Internal/PooledBuffer`: every pixel, alpha and intermediate buffer is rented from
   `ArrayPool<byte>.Shared` and returned when the `DecodedImage` is disposed.
 
@@ -323,7 +338,12 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   expected properties are the model flattened (node, qualifiers, children), so every spelling
   must read as the same tree. The generator splices by hand what Pillow does not write: the GIF
   application extension, a compressed `iTXt`, and Extended XMP in three out-of-order segments
-  beside a stale packet's part.
+  beside a stale packet's part. IPTC: blocks of datasets laid out by hand (`.iim`, outcome
+  "iptc": declared UTF-8, undeclared UTF-8, Latin-1, and one with a 70,000 byte caption for the
+  extended length and for two APP13 segments), spliced into JPEG among other image resources,
+  into TIFF under each tag (one retyped by hand as Long, which libtiff will not write) and into
+  PNG raw profile chunks. `.icc`, `.xmp` and `.iim` are binary in `.gitattributes`: the tests
+  compare them byte for byte with what the images hold.
 - `tests/fixtures/jpeg-decode/` (`generate_jpeg_decode.py`): JPEG samples are compared exactly with
   libjpeg-turbo's (Pillow's decoder, version recorded per entry), at full size and through
   `draft()` at 1/2, 1/4 and 1/8. Pillow writes the ordinary files; a small baseline writer in the

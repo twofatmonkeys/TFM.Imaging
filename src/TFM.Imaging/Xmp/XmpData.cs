@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using TFM.Imaging.Internal;
 using TFM.Imaging.Xmp;
 
 namespace TFM.Imaging;
@@ -369,11 +370,10 @@ public sealed class XmpData
         if (!DateTime.TryParseExact(span, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
             return false;
 
-        long utcTicks = local.Ticks - offset.Ticks;
-        if (utcTicks < DateTime.MinValue.Ticks || utcTicks > DateTime.MaxValue.Ticks)
+        if (MetadataDates.Create(local, offset) is not { } created)
             return false;
 
-        date = new DateTimeOffset(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), offset);
+        date = created;
         return true;
     }
 

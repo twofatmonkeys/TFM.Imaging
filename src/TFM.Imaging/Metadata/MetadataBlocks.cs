@@ -1,3 +1,5 @@
+using TFM.Imaging.Iptc;
+
 namespace TFM.Imaging.Metadata;
 
 /// <summary>
@@ -34,6 +36,9 @@ internal struct MetadataBlocks
     /// </summary>
     public List<(string Guid, byte[] Data)>? XmpExtensions;
 
+    /// <summary>The IPTC-IIM datasets, taken out of whatever wraps them; empty when there are none.</summary>
+    public ReadOnlyMemory<byte> Iptc;
+
     /// <summary>Whether a read of these kinds has to find the EXIF block.</summary>
     public static bool WantsExif(MetadataKinds kinds) => (kinds & (MetadataKinds.Exif | MetadataKinds.Gps)) != 0;
 
@@ -42,4 +47,16 @@ internal struct MetadataBlocks
 
     /// <summary>Whether a read of these kinds has to find the XMP packet.</summary>
     public static bool WantsXmp(MetadataKinds kinds) => (kinds & MetadataKinds.Xmp) != 0;
+
+    /// <summary>Whether a read of these kinds has to find the IPTC datasets.</summary>
+    public static bool WantsIptc(MetadataKinds kinds) => (kinds & MetadataKinds.Iptc) != 0;
+
+    /// <summary>
+    /// Takes the IPTC datasets out of Photoshop image resources, when they hold any within the limit.
+    /// </summary>
+    public void TakeIptcFrom(ReadOnlyMemory<byte> resources, int maxBytes)
+    {
+        if (PhotoshopResources.TryFind(resources.Span, PhotoshopResources.IptcId, out int start, out int length) && length <= maxBytes)
+            Iptc = resources.Slice(start, length);
+    }
 }

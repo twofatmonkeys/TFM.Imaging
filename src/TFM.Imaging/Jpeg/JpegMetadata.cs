@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using TFM.Imaging.Iptc;
 using TFM.Imaging.Metadata;
 
 namespace TFM.Imaging.Jpeg;
@@ -9,6 +10,7 @@ internal static class JpegMetadata
 {
     public const byte App1 = 0xE1;
     public const byte App2 = 0xE2;
+    public const byte App13 = 0xED;
 
     /// <summary>What an APP1 segment holding EXIF starts with.</summary>
     public static ReadOnlySpan<byte> ExifPrefix => "Exif\0\0"u8;
@@ -38,7 +40,9 @@ internal static class JpegMetadata
         bool wantsIcc = MetadataBlocks.WantsIcc(options.Kinds);
         bool wantsXmp = MetadataBlocks.WantsXmp(options.Kinds);
         List<(int Number, int Count, int Start, int Length)>? iccParts = null;
+        bool wantsIptc = MetadataBlocks.WantsIptc(options.Kinds);
         List<ExtendedXmpPart>? xmpParts = null;
+        List<(int Start, int Length)>? resourceParts = null;
 
         var segments = new JpegSegments(data.Span);
         while (segments.MoveNext())
@@ -67,6 +71,12 @@ internal static class JpegMetadata
                         segments.PayloadLength - ExtendedXmpHeaderLength));
                 }
             }
+            else if (segments.Marker == App13 && wantsIptc)
+            {
+                var prefix = PhotoshopResources.App13Prefix;
+                if (segments.Payload.StartsWith(prefix))
+                    (resourceParts ??= []).Add((segments.PayloadStart + prefix.Length, segments.PayloadLength - prefix.Length));
+            }
             else if (segments.Marker == App2 && wantsIcc)
             {
                 var payload = segments.Payload;
@@ -83,6 +93,8 @@ internal static class JpegMetadata
             AssembleIcc(data, iccParts, options.MaxBlockBytes, ref blocks);
         if (xmpParts is not null && !blocks.Xmp.IsEmpty)
             blocks.XmpExtensions = AssembleExtendedXmp(data, xmpParts, options.MaxBlockBytes);
+        if (resourceParts is not null)
+            blocks.TakeIptcFrom(JoinResources(data, resourceParts, options.MaxBlockBytes), options.MaxBlockBytes);
         if (blocks.Xmp.Length > options.MaxBlockBytes)
             blocks.Xmp = default;
         return blocks;
@@ -131,6 +143,32 @@ internal static class JpegMetadata
 
     /// <summary>One APP1 segment of Extended XMP: which packet, its whole length, and this part's place in it.</summary>
     private readonly record struct ExtendedXmpPart(string Guid, uint FullLength, uint Offset, int Start, int Length);
+
+    /// <summary>
+    /// The image resources of a JPEG: one APP13 segment's as they lie, or several segments' joined,
+    /// since resources larger than a segment simply run on into the next. Empty when over the limit.
+    /// </summary>
+    private static ReadOnlyMemory<byte> JoinResources(ReadOnlyMemory<byte> data, List<(int Start, int Length)> parts, int maxBytes)
+    {
+        if (parts.Count == 1)
+            return data.Slice(parts[0].Start, parts[0].Length);
+
+        long total = 0;
+        foreach (var part in parts)
+            total += part.Length;
+        if (total > maxBytes)
+            return default;
+
+        var joined = new byte[total];
+        int at = 0;
+        foreach (var part in parts)
+        {
+            data.Span.Slice(part.Start, part.Length).CopyTo(joined.AsSpan(at));
+            at += part.Length;
+        }
+
+        return joined;
+    }
 
     /// <summary>
     /// Joins the parts of a profile in the order of their numbers. A segment holds at most

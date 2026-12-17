@@ -10,6 +10,8 @@ internal static class TiffMetadata
 {
     private const ushort IccProfileTag = 0x8773;
     private const ushort XmpTag = 0x02BC;
+    private const ushort IptcTag = 0x83BB;
+    private const ushort PhotoshopTag = 0x8649;
 
     /// <remarks>
     /// Asks less of the file than decoding does: the header and the first directory have to be
@@ -36,16 +38,31 @@ internal static class TiffMetadata
         if (MetadataBlocks.WantsXmp(options.Kinds))
             blocks.Xmp = ValueOf(data, directory, XmpTag, options.MaxBlockBytes);
 
+        if (MetadataBlocks.WantsIptc(options.Kinds))
+        {
+            // The datasets have a tag of their own; failing that, they may be among the image resources.
+            blocks.Iptc = ValueOf(data, directory, IptcTag, options.MaxBlockBytes);
+            if (blocks.Iptc.IsEmpty)
+                blocks.TakeIptcFrom(ValueOf(data, directory, PhotoshopTag, options.MaxBlockBytes), options.MaxBlockBytes);
+        }
+
         return blocks;
     }
 
-    /// <summary>The bytes of a tag whose value is a block of bytes, or empty when it is missing or over the limit.</summary>
+    /// <summary>
+    /// The bytes of a tag whose value is a block of bytes, or empty when it is missing or over the
+    /// limit. The type is Undefined or Byte, or Long: a good many writers store the IPTC tag as
+    /// 32-bit numbers, the block padded to a multiple of four, and readers take the bytes as they lie.
+    /// </summary>
     private static ReadOnlyMemory<byte> ValueOf(ReadOnlyMemory<byte> data, List<IfdEntry> directory, ushort tag, int maxBytes)
     {
         foreach (var entry in directory)
         {
-            if (entry.Tag == tag && entry.Type is TiffFieldType.Undefined or TiffFieldType.Byte && entry.Count <= maxBytes)
-                return data.Slice((int)entry.ValueOffset, (int)entry.Count);
+            if (entry.Tag != tag || entry.Type is not (TiffFieldType.Undefined or TiffFieldType.Byte or TiffFieldType.Long))
+                continue;
+
+            long length = entry.Count * IfdReader.SizeOf(entry.Type);
+            return length <= maxBytes ? data.Slice((int)entry.ValueOffset, (int)length) : default;
         }
 
         return default;

@@ -483,5 +483,139 @@ xmp_image("xmp_extended.jpg", plain_jpeg[:after_app0] + segments + plain_jpeg[af
           expected={"properties": xmp.flatten(xmp.MODEL[:4]) + extended_nodes, "summary": SUMMARY},
           packet_file="xmp_extended_main.xmp")
 
+
+# ---- IPTC ---------------------------------------------------------------------------------
+# IIM datasets laid out by hand (IPTC IIM 4.2 chapter 1.5: a 0x1C marker, record, dataset, a two
+# byte length, or an extended length when the value is 32,768 bytes or more). Each .iim entry:
+# "outcome": "iptc" and "iptc": every dataset a reader must report (record, dataSet, name, text)
+# and what the convenience members must give. Each image entry that carries datasets has the
+# same "iptc", plus "iptcData", the file the stored datasets must equal.
+
+NAMES = {(1, 0): "EnvelopeRecordVersion", (1, 90): "CodedCharacterSet", (2, 0): "ApplicationRecordVersion",
+         (2, 5): "ObjectName", (2, 25): "Keywords", (2, 55): "DateCreated", (2, 60): "TimeCreated", (2, 80): "Byline",
+         (2, 90): "City", (2, 101): "Country", (2, 105): "Headline", (2, 110): "Credit", (2, 116): "CopyrightNotice",
+         (2, 120): "Caption", (2, 231): "2:231"}
+
+
+def dataset(record, number, value):
+    if len(value) < 0x8000:
+        return bytes([0x1C, record, number]) + struct.pack(">H", len(value)) + value
+    return bytes([0x1C, record, number]) + struct.pack(">HI", 0x8004, len(value)) + value
+
+
+def iim(fields, encoding, declare_utf8):
+    """fields: (record, dataset, text). Returns the block and the datasets a reader must report."""
+    head = [(1, 0, struct.pack(">H", 4), "4")]
+    if declare_utf8:
+        head.append((1, 90, b"\x1b%G", "UTF-8"))
+    head.append((2, 0, struct.pack(">H", 4), "4"))
+    datasets = head + [(r, d, text.encode(encoding), text) for r, d, text in fields]
+    block = b"".join(dataset(r, d, value) for r, d, value, _ in datasets)
+    return block, [{"record": r, "dataSet": d, "name": NAMES[(r, d)], "text": text} for r, d, _, text in datasets]
+
+
+def iptc_fields(caption):
+    return [(2, 5, "Harbour"), (2, 25, "harbour"), (2, 25, "dusk"), (2, 25, "café"), (2, 55, "20240309"),
+            (2, 60, "174530+1000"), (2, 80, "Ada Example"), (2, 80, "Bob Sample"), (2, 90, "Sydney"),
+            (2, 101, "Australia"), (2, 105, "Evening on the water"), (2, 110, "Example Pictures"),
+            (2, 116, "© 2024 Example"), (2, 120, caption), (2, 231, "private")]
+
+
+def iptc_summary(caption):
+    return {"objectName": "Harbour", "headline": "Evening on the water", "caption": caption,
+            "keywords": ["harbour", "dusk", "café"], "bylines": ["Ada Example", "Bob Sample"],
+            "copyrightNotice": "© 2024 Example", "credit": "Example Pictures", "city": "Sydney",
+            "country": "Australia", "dateCreated": "2024-03-09T17:45:30+10:00"}
+
+
+def iptc_entry(name, fields_caption, encoding, declare_utf8):
+    block, datasets = iim(iptc_fields(fields_caption), encoding, declare_utf8)
+    write_bytes(FOLDER, name, block)
+    expected = {"datasets": datasets, "summary": iptc_summary(fields_caption)}
+    entries.append({"file": name, "outcome": "iptc", "iptc": expected})
+    return block, expected
+
+
+CAPTION = "Boats at their moorings, late in the day – the cafés still open."
+iptc_utf8, want_iptc = iptc_entry("iptc_utf8.iim", CAPTION, "utf-8", True)
+# Nothing declared: UTF-8 is recognised because every value is valid UTF-8; Latin-1 is what is left.
+iptc_entry("iptc_undeclared_utf8.iim", CAPTION, "utf-8", False)
+iptc_entry("iptc_latin1.iim", CAPTION.replace("–", "-"), "latin-1", False)
+# A caption of 70,000 bytes: an extended length, and more than one JPEG segment holds.
+iptc_big, want_iptc_big = iptc_entry("iptc_big.iim", "Long caption. " * 5000, "utf-8", True)
+
+
+def resource(identifier, data, name=b""):
+    """A Photoshop image resource: "8BIM", id, a Pascal string name and the data, each padded to even."""
+    pascal = bytes([len(name)]) + name
+    pascal += b"\0" * (len(pascal) & 1)
+    return b"8BIM" + struct.pack(">H", identifier) + pascal + struct.pack(">I", len(data)) + data + b"\0" * (len(data) & 1)
+
+
+def resources_with(block):
+    # A resolution resource before, an odd-length named one and a digest after: a reader has to walk them.
+    return (resource(0x03ED, struct.pack(">IHHIHH", 72 << 16, 1, 1, 72 << 16, 1, 1)) + resource(0x0BB8, b"odd", name=b"nm")
+            + resource(0x0404, block) + resource(0x0425, hashlib.md5(block).digest()))
+
+
+def app13_segments(resources, size=65000):
+    out = b""
+    for at in range(0, len(resources), size):
+        payload = b"Photoshop 3.0\0" + resources[at:at + size]
+        out += b"\xff\xed" + struct.pack(">H", len(payload) + 2) + payload
+    return out
+
+
+def iptc_image(name, data, outcome, expected=want_iptc, data_file="iptc_utf8.iim"):
+    write_bytes(FOLDER, name, data)
+    entries.append({"file": name, "outcome": outcome, "width": W, "height": H, "iptc": expected, "iptcData": data_file})
+
+
+iptc_image("iptc.jpg", plain_jpeg[:after_app0] + app13_segments(resources_with(iptc_utf8)) + plain_jpeg[after_app0:], "encoded")
+big_segments = app13_segments(resources_with(iptc_big))
+assert big_segments.count(b"Photoshop 3.0\0") == 2
+iptc_image("iptc_big.jpg", plain_jpeg[:after_app0] + big_segments + plain_jpeg[after_app0:], "encoded",
+           expected=want_iptc_big, data_file="iptc_big.iim")
+assert Image.open(io.BytesIO(plain_jpeg[:after_app0] + app13_segments(resources_with(iptc_utf8)) + plain_jpeg[after_app0:])).info["photoshop"][0x0404] == iptc_utf8
+
+def retyped_as_long(tiff, tag):
+    """Rewrites one entry of a little-endian TIFF's first directory from bytes to 32-bit numbers,
+    which libtiff will not write for this tag but files in circulation have."""
+    assert tiff[:4] == b"II*\0"
+    at = struct.unpack("<I", tiff[4:8])[0]
+    for i in range(struct.unpack("<H", tiff[at:at + 2])[0]):
+        entry = at + 2 + 12 * i
+        number, kind, count = struct.unpack("<HHI", tiff[entry:entry + 8])
+        if number == tag:
+            assert kind in (1, 7) and count % 4 == 0 and count > 4
+            return tiff[:entry + 2] + struct.pack("<HI", 4, count // 4) + tiff[entry + 8:]
+    raise ValueError(tag)
+
+
+# TIFF: the datasets under their own tag (33723), as bytes and, as many writers do, as 32-bit
+# numbers padded to a multiple of four; and inside image resources (34377) with no tag of their own.
+iptc_image("iptc.tif", saved("TIFF", compression="tiff_lzw", tiffinfo={33723: iptc_utf8}), "decoded")
+padded = iptc_utf8 + b"\0" * (-len(iptc_utf8) % 4)
+iptc_image("iptc_long.tif", retyped_as_long(saved("TIFF", compression="tiff_lzw", tiffinfo={33723: padded}), 33723), "decoded")
+iptc_image("iptc_resources.tif", saved("TIFF", compression="tiff_lzw", tiffinfo={34377: resources_with(iptc_utf8)}), "decoded")
+
+
+def raw_profile(data):
+    """ImageMagick's text form of a profile: its name, its length, then hexadecimal, 36 bytes a line."""
+    text = data.hex()
+    lines = "\n".join(text[i:i + 72] for i in range(0, len(text), 72))
+    return f"\niptc\n{len(data):8d}\n{lines}\n".encode("ascii")
+
+
+def png_with_chunk(kind, payload):
+    png = saved("PNG")
+    at = png.index(b"IDAT") - 4
+    return png[:at] + png_chunk(kind, payload) + png[at:]
+
+
+app13_payload = b"Photoshop 3.0\0" + resources_with(iptc_utf8)
+iptc_image("iptc_raw_profile.png", png_with_chunk(b"zTXt", b"Raw profile type iptc\0\0" + zlib.compress(raw_profile(app13_payload))), "encoded")
+iptc_image("iptc_raw_profile_text.png", png_with_chunk(b"tEXt", b"Raw profile type iptc\0" + raw_profile(iptc_utf8)), "encoded")
+
 write_manifest(FOLDER, entries)
 print(len(entries), "metadata fixtures")

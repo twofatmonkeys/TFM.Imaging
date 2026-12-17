@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Text;
+using TFM.Imaging.Internal;
 using TFM.Imaging.Exif;
 using TFM.Imaging.Tiff;
 
@@ -514,7 +515,7 @@ public sealed class ExifData : IReadOnlyList<ExifEntry>
             ticks = long.Parse(digits, CultureInfo.InvariantCulture);
         }
 
-        return new DateTimeOffset(year, month, day, hour, minute, second, offset).AddTicks(ticks);
+        return MetadataDates.Create(new DateTime(year, month, day, hour, minute, second).AddTicks(ticks), offset);
     }
 
     private static bool IsDate(int year, int month, int day) =>

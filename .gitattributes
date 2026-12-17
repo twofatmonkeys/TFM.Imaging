@@ -27,5 +27,6 @@ README.ijg -text
 *.ico binary
 *.icc binary
 *.xmp binary
+*.iim binary
 *.pfx binary
 *.snk binary

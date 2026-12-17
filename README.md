@@ -297,7 +297,7 @@ var withoutPlace = ImageDecoder.ReadMetadata(upload, new MetadataReadOptions { K
 that carries none gives `ImageMetadata.Empty`. The result holds its own copy of everything, so
 the file's bytes need not be kept. A block too damaged to read, or larger than
 `MetadataReadOptions.MaxBlockBytes` (16 MiB by default), is left out rather than failing the call;
-only a container that cannot be walked throws. The kinds are `Exif`, `Gps`, `Xmp` and `IccProfile`.
+only a container that cannot be walked throws. The kinds are `Exif`, `Gps`, `Xmp`, `IccProfile` and `Iptc`.
 
 ### Colour profiles
 
@@ -346,6 +346,30 @@ The XML is read by the library's own reader, which accepts what a packet uses an
 rest: a document type declaration (and so any entity definition), an undefined entity, nesting
 past 64 levels or more than 100,000 properties make the packet unreadable. `IsReadable` is then
 false and there are no properties, but `Packet` still holds the bytes.
+
+### IPTC
+
+```csharp
+IptcData? iptc = ImageDecoder.ReadMetadata(upload).Iptc;
+
+string? title = iptc?.ObjectName ?? iptc?.Headline;
+string? caption = iptc?.Caption;
+IReadOnlyList<string> keywords = iptc?.Keywords ?? [];
+
+foreach (IptcEntry entry in iptc ?? [])
+    Console.WriteLine(entry);                            // "Caption = Boats at their moorings"
+```
+
+The IPTC-IIM datasets are found in JPEG (the Photoshop image resources of APP13, joined when they
+run over several segments), TIFF (tag 33723, or the image resources of tag 34377) and PNG (the
+"Raw profile type iptc" text chunk that ImageMagick writes, plain or compressed). `IptcData.Read`
+reads a block of datasets from its own bytes, and `Data` is the block to carry elsewhere. Each
+`IptcEntry` has its `Record`, `DataSet`, `Name`, `Bytes` and `Text`; `ObjectName`, `Headline`,
+`Caption`, `Keywords`, `Bylines`, `CopyrightNotice`, `Credit`, `City`, `Country` and `DateCreated`
+are the common ones.
+
+IIM text has no fixed character set: a block that declares UTF-8 is read as UTF-8; one that
+declares nothing is read as UTF-8 when all its text is valid UTF-8, and as Latin-1 otherwise.
 
 ## Performance
 
