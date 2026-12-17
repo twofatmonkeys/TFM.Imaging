@@ -31,6 +31,7 @@ using DecodedImage image = ImageDecoder.Decode(upload);
 |---|---|
 | Check what a file is, and its size, without decoding | `ImageDecoder.Identify`, `TryIdentify` |
 | Read a file's metadata without decoding | `ImageDecoder.ReadMetadata`, `TryReadMetadata` |
+| Strip or replace a file's metadata without re-encoding it | `MetadataRewriter.Strip`, `Rewrite` |
 | Embed an image in a PDF (pass-through where possible) | `ImageDecoder.Decode`, returning `DecodedImage` |
 | Process pixels: orient, crop, resize, flatten | `ImageDecoder.DecodePixels`, returning `PixelImage` |
 | Write JPEG, PNG or WebP | `ImageEncoder` |
@@ -225,8 +226,8 @@ Decoding never applies it: pixels come back as stored, and `PixelImage.Orient()`
 ## Errors and limits
 
 Every failure is an `ImagingException` with a `Kind`: `Unsupported`, `Corrupt` or
-`LimitExceeded`. No other exception escapes a decoder, `Identify`, `ReadMetadata`, `DecodePixels` or
-`ImageRenderer.Render`, whatever the input bytes (tested with 300 random mutations of every
+`LimitExceeded`. No other exception escapes a decoder, `Identify`, `ReadMetadata`, `DecodePixels`,
+`ImageRenderer.Render` or `MetadataRewriter`, whatever the input bytes (tested with 300 random mutations of every
 fixture). Encoders throw it only for a side over the format's limit or a format they cannot
 write, and `DecodedImage.ToPixels` when the working pixels would not fit in one buffer. Mistakes in
 the calling code (a crop outside the image, quality outside 1 to 100, an undefined layout, using a
@@ -475,6 +476,38 @@ A JPEG segment holds 64 KiB, so what does not fit is split (XMP, profiles, IPTC)
 written without its thumbnail. What still cannot fit (an EXIF block over a segment without a
 thumbnail, an unreadable XMP packet over a segment) is an `ImagingException` with
 `LimitExceeded`.
+
+### Changing a file's metadata without re-encoding it
+
+```csharp
+byte[] clean = MetadataRewriter.Strip(upload);                        // all metadata gone
+byte[] noPlace = MetadataRewriter.Strip(upload, MetadataKinds.Gps);   // only where it was taken
+
+// Replace: the file gets exactly this metadata. To change one kind, start from what it has.
+ImageMetadata current = ImageDecoder.ReadMetadata(upload);
+byte[] retitled = MetadataRewriter.Rewrite(upload, current with
+{
+    Xmp = XmpBuilder.From(current.Xmp!).SetLocalised(XmpNamespaces.Dc, "title", "Harbour at dusk").Build()
+});
+```
+
+`MetadataRewriter` works on JPEG, PNG and WebP (anything else is `Unsupported`) and never touches
+the picture: a JPEG from its first scan on, a PNG's image data chunks and a WebP's image chunks
+are copied byte for byte, so nothing is decoded or recompressed and no quality is lost. There are
+`Stream` overloads of both methods.
+
+- `Strip(file, kinds)` removes those kinds and leaves every other byte alone. `Gps` without
+  `Exif` rewrites the EXIF block without its GPS directory and the XMP packet without the
+  `exif:GPS...` properties (dropping XMP that cannot be read); a file that records no place comes
+  back unchanged.
+- `Rewrite(file, metadata)` gives the file that metadata in place of its own: kinds it holds are
+  written, kinds it does not hold are removed.
+- In a JPEG, IPTC shares its segment with other Photoshop image resources. Those stay; only the
+  datasets, and the digest Photoshop keeps of them, are removed or replaced.
+- A WebP in the simple layout becomes an extended one when it is given metadata, and is copied
+  unchanged when it is given none.
+- The rewriter does not look at the picture, so it is for the caller to see that an orientation
+  or a colour profile it writes suits the pixels.
 
 ## Performance
 

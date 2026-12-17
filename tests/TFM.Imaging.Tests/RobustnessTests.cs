@@ -49,9 +49,9 @@ public class RobustnessTests
     };
 
     /// <summary>
-    /// The same mutations through the header reader, the metadata reader, the working-pixel path
-    /// and the renderer, which add their own parsing (Identify, ReadMetadata), buffers
-    /// (DecodePixels) and reduced decoding (Render).
+    /// The same mutations through the header reader, the metadata reader and rewriter, the
+    /// working-pixel path and the renderer, which add their own parsing (Identify, ReadMetadata,
+    /// MetadataRewriter), buffers (DecodePixels) and reduced decoding (Render).
     /// </summary>
     [Theory]
     [MemberData(nameof(AllFixtures))]
@@ -67,7 +67,8 @@ public class RobustnessTests
             try
             {
                 ImageDecoder.TryIdentify(mutated, out _);
-                ImageDecoder.TryReadMetadata(mutated, out _);
+                if (ImageDecoder.TryReadMetadata(mutated, out var metadata))
+                    Rewrite(mutated, metadata, i);
                 if (i % 2 == 0)
                 {
                     using var pixels = ImageDecoder.DecodePixels(mutated, options);
@@ -85,6 +86,26 @@ public class RobustnessTests
             {
                 Assert.Fail($"{folder}/{file} mutation {i} threw {other.GetType().Name}: {other.Message}");
             }
+        }
+    }
+
+    /// <summary>
+    /// The rewriter walks the same damaged containers and writes them out again; like every other
+    /// entry point it may refuse a file, but only with an <see cref="ImagingException"/>.
+    /// </summary>
+    private static void Rewrite(byte[] mutated, ImageMetadata metadata, int round)
+    {
+        try
+        {
+            switch (round % 3)
+            {
+                case 0: MetadataRewriter.Strip(mutated); break;
+                case 1: MetadataRewriter.Strip(mutated, MetadataKinds.Gps); break;
+                default: MetadataRewriter.Rewrite(mutated, metadata); break;
+            }
+        }
+        catch (ImagingException)
+        {
         }
     }
 

@@ -326,7 +326,7 @@ internal static class WebPDecoder
         Lossy.Vp8Decoder.DecodeRgb(vp8, rgb);
 
     /// <summary>The image size from a bitstream chunk's header, checked as far as the container needs.</summary>
-    private static (int Width, int Height) BitstreamSize(ReadOnlySpan<byte> span, Chunk image)
+    internal static (int Width, int Height) BitstreamSize(ReadOnlySpan<byte> span, Chunk image)
     {
         var payload = span.Slice(image.Start, image.Length);
         if (image.Tag == Vp8LTag)

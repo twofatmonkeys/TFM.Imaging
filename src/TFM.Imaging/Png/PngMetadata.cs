@@ -224,4 +224,49 @@ internal static class PngMetadata
         text.Append('\n');
         return System.Text.Encoding.ASCII.GetBytes(text.ToString());
     }
+
+    /// <summary>
+    /// Copies a PNG with some of its metadata chunks left out and others put in after IHDR.
+    /// Every other chunk, the image data among them, is copied as it is, CRC and all.
+    /// </summary>
+    /// <param name="source">The file.</param>
+    /// <param name="drop">The kinds whose chunks are left out; the kinds <paramref name="insert"/> holds are always among them.</param>
+    /// <param name="insert">What to write in their place.</param>
+    /// <param name="destination">Where the new file goes.</param>
+    /// <exception cref="ImagingException">The chunks cannot be walked, or the first is not IHDR.</exception>
+    public static void Rewrite(ReadOnlyMemory<byte> source, MetadataKinds drop, ImageMetadata insert, Stream destination)
+    {
+        const uint Ihdr = 0x49484452;
+        var span = source.Span;
+        bool dropExif = MetadataBlocks.WantsExif(drop) || insert.Exif is not null;
+        bool dropXmp = MetadataBlocks.WantsXmp(drop) || insert.Xmp is not null;
+        bool dropIcc = MetadataBlocks.WantsIcc(drop) || insert.IccProfile is not null;
+        bool dropIptc = MetadataBlocks.WantsIptc(drop) || insert.Iptc is not null;
+
+        var chunks = new PngChunks(span);
+        destination.Write(span[..8]);
+        bool first = true;
+        while (chunks.MoveNext())
+        {
+            if (first && chunks.Type != Ihdr)
+                throw ImagingException.Corrupt(ImageFormat.Png, "The PNG does not start with an IHDR chunk.");
+
+            bool dropped = chunks.Type switch
+            {
+                Exif => dropExif,
+                Iccp => dropIcc,
+                Itxt => dropXmp && chunks.Payload.StartsWith(XmpKeyword),
+                Text or Ztxt => dropIptc && chunks.Payload.StartsWith(RawIptcKeyword),
+                _ => false
+            };
+            if (!dropped)
+                destination.Write(span[chunks.ChunkStart..chunks.ChunkEnd]);
+
+            if (first)
+            {
+                Write(destination, insert);
+                first = false;
+            }
+        }
+    }
 }

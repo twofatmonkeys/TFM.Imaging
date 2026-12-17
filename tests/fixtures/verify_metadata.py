@@ -9,8 +9,8 @@ Every file in the folder is checked by its extension:
   .exif   an EXIF block: Pillow must load it, follow its sub-directories and find its thumbnail
   .xmp    an XMP packet: Python's XML parser must accept it and find rdf:RDF in it
   .iim    IPTC datasets: walked here to the last byte, independently of the library
-  images  Pillow must open them and decode their pixels; where a .json of the same name sits
-          beside one, the EXIF, XMP, ICC and IPTC it lists must be what Pillow reads (IPTC in a
+  images  Pillow must open them and decode their pixels; where the file's name with .json added
+          sits beside one, the EXIF, XMP, ICC and IPTC it lists must be what Pillow reads (IPTC in a
           PNG, which Pillow hands over as an undecoded text chunk, is decoded here)
 
 Files named built.* were made by the builders from known values, which are checked too.
@@ -142,7 +142,7 @@ def raw_profile_datasets(name, text):
 def verify_image(name, data, folder):
     image = Image.open(io.BytesIO(data))
     image.load()
-    described = os.path.join(folder, os.path.splitext(name)[0] + ".json")
+    described = os.path.join(folder, name + ".json")
     if not os.path.exists(described):
         return 0
 

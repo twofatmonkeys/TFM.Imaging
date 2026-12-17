@@ -199,9 +199,9 @@ internal static class WebPEncoder
             WriteChunk(destination, "XMP "u8, xmp);
     }
 
-    private static int ChunkLength(int payload) => 8 + payload + (payload & 1);
+    internal static int ChunkLength(int payload) => 8 + payload + (payload & 1);
 
-    private static void WriteRiff(Stream destination, int size)
+    internal static void WriteRiff(Stream destination, int size)
     {
         Span<byte> header = stackalloc byte[12];
         "RIFF"u8.CopyTo(header);
@@ -211,7 +211,7 @@ internal static class WebPEncoder
     }
 
     /// <summary>A chunk whose payload is <paramref name="data"/>, padded to even length.</summary>
-    private static void WriteChunk(Stream destination, ReadOnlySpan<byte> tag, ReadOnlySpan<byte> data)
+    internal static void WriteChunk(Stream destination, ReadOnlySpan<byte> tag, ReadOnlySpan<byte> data)
     {
         int size = data.Length;
         Span<byte> header = stackalloc byte[8];

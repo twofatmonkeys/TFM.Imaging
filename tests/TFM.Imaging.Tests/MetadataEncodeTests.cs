@@ -467,7 +467,7 @@ public class MetadataEncodeTests
         if (described is not null)
         {
             var options = new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
-            File.WriteAllText(Path.Combine(folder, Path.ChangeExtension(name, ".json")), JsonSerializer.Serialize(described, options));
+            File.WriteAllText(Path.Combine(folder, name + ".json"), JsonSerializer.Serialize(described, options));
         }
     }
 }

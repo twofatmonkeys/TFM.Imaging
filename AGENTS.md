@@ -28,7 +28,7 @@ package. Do not split processing into a separate package.
 | HEIC and AVIF containers: recognised, identified (size, orientation) and read for EXIF, XMP and the colour profile; pictures not decoded | Shipped |
 | Metadata builders and block writers: `ExifBuilder`, `ExifData.ToBlock`, `XmpBuilder`, `IptcBuilder`, `ImageMetadata.Without` | Shipped |
 | Metadata written on encode (`Metadata` on each encode options record) and carried by `ImageRenderer` (`RenderOptions.Metadata`) | Shipped |
-| Metadata: rewriting a file without touching its pixels | Planned |
+| `MetadataRewriter`: strip or replace the metadata of a JPEG, PNG or WebP, the compressed picture copied byte for byte | Shipped |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
@@ -312,6 +312,22 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   Encoders write what they are given; `ImageRenderer.MetadataFor` is where metadata is made to
   fit a result (orientation upright, sizes updated, thumbnails dropped, a profile of another
   colour model dropped). `RenderOptions.Metadata` defaults to `None`: keep it so.
+- `MetadataRewriter` (`Metadata/MetadataRewriter.cs`): `Rewrite` (the file gets exactly this
+  metadata) and `Strip` (these kinds go, every other byte stays) are both one internal copy with
+  two arguments, the kinds to drop and the metadata to insert, done by each format's
+  `<Format>Metadata.Rewrite` over the shared walk. `Strip` of half the EXIF block (`Gps` or
+  `Exif` alone) cannot drop a segment: it reads the block, takes the half out with
+  `ImageMetadata.Without` and inserts the rest, and does the same for XMP's GPS properties;
+  when there is nothing of that half, nothing is dropped and the bytes are the source's. JPEG:
+  everything from the first scan is copied in one write; inserts go after the leading APP0
+  segments; APP13 image resources are gathered, rebuilt without 0x0404 and its digest 0x0425 and
+  with the new datasets, and written back, so other resources survive. PNG: chunks copied whole
+  with their CRCs, inserts after IHDR. WebP: a simple file is copied unchanged when there is
+  nothing to add and otherwise wrapped in VP8X (size from the bitstream header, the alpha flag
+  from VP8L's); an extended file keeps every chunk it does not drop, in order, with VP8X's three
+  metadata flags recomputed. Anything else is `Unsupported`. `MetadataRewriteTests` compare the
+  picture's bytes, not its decoded pixels, and `RobustnessTests` run `Strip` and `Rewrite` over
+  every mutated fixture.
 - `Internal/MetadataDates.Create` is the one place a clock time and a UTC offset from a file
   become a `DateTimeOffset`: both can parse and still not make a date the type holds (an offset
   past 14 hours, an instant before year 1). EXIF, XMP and IPTC dates all go through it; building

@@ -324,4 +324,87 @@ internal static class JpegMetadata
         destination.Write(header);
         destination.Write(data);
     }
+
+    /// <summary>
+    /// Copies a JPEG with some of its metadata segments left out and others put in. Everything
+    /// from the first scan on, which is the picture, is copied as it is; so is every segment
+    /// before it that is not one of the kinds dropped.
+    /// </summary>
+    /// <param name="source">The file.</param>
+    /// <param name="drop">The kinds whose segments are left out; the kinds <paramref name="insert"/> holds are always among them.</param>
+    /// <param name="insert">What to write in their place, after the leading APP0 segments.</param>
+    /// <param name="destination">Where the new file goes.</param>
+    public static void Rewrite(ReadOnlyMemory<byte> source, MetadataKinds drop, ImageMetadata insert, Stream destination)
+    {
+        var span = source.Span;
+        bool dropExif = MetadataBlocks.WantsExif(drop) || insert.Exif is not null;
+        bool dropXmp = MetadataBlocks.WantsXmp(drop) || insert.Xmp is not null;
+        bool dropIcc = MetadataBlocks.WantsIcc(drop) || insert.IccProfile is not null;
+        bool changeIptc = MetadataBlocks.WantsIptc(drop) || insert.Iptc is not null;
+
+        // IPTC shares its segments with other image resources, which stay: they are gathered
+        // first, so that what is written back is the others and the new datasets.
+        List<(int Start, int Length)>? resourceParts = null;
+        var segments = new JpegSegments(span);
+        while (changeIptc && segments.MoveNext())
+        {
+            if (segments.Marker == App13 && segments.Payload.StartsWith(PhotoshopResources.App13Prefix))
+            {
+                int prefix = PhotoshopResources.App13Prefix.Length;
+                (resourceParts ??= []).Add((segments.PayloadStart + prefix, segments.PayloadLength - prefix));
+            }
+        }
+
+        destination.Write(span[..2]);
+        bool inserted = false;
+        segments = new JpegSegments(span);
+        while (segments.MoveNext())
+        {
+            byte marker = segments.Marker;
+            if (!inserted && marker != 0xE0)
+            {
+                Write(destination, insert with { Iptc = null });
+                if (changeIptc)
+                    WriteResources(destination, ResourcesWith(resourceParts is null ? default : JoinResources(source, resourceParts, int.MaxValue).Span, insert.Iptc));
+                inserted = true;
+            }
+
+            if (marker == JpegSegments.StartOfScan)
+            {
+                destination.Write(span[segments.SegmentStart..]);
+                return;
+            }
+
+            var payload = segments.Payload;
+            bool dropped = marker switch
+            {
+                App1 => (dropExif && payload.StartsWith(ExifPrefix)) ||
+                        (dropXmp && (payload.StartsWith(XmpPrefix) || payload.StartsWith(ExtendedXmpPrefix))),
+                App2 => dropIcc && payload.StartsWith(IccPrefix),
+                App13 => changeIptc && payload.StartsWith(PhotoshopResources.App13Prefix),
+                _ => false
+            };
+            if (!dropped)
+                destination.Write(span[segments.SegmentStart..segments.SegmentEnd]);
+        }
+    }
+
+    /// <summary>
+    /// Image resources without the IPTC datasets and without the digest Photoshop keeps of them
+    /// (which would no longer match), then the new datasets when there are any.
+    /// </summary>
+    private static byte[] ResourcesWith(ReadOnlySpan<byte> existing, IptcData? iptc)
+    {
+        using var resources = new MemoryStream();
+        var walk = new PhotoshopResources(existing);
+        while (walk.MoveNext())
+        {
+            if (walk.Id is not (PhotoshopResources.IptcId or PhotoshopResources.IptcDigestId))
+                resources.Write(existing[walk.ResourceStart..walk.ResourceEnd]);
+        }
+
+        if (iptc is not null)
+            resources.Write(PhotoshopResources.Wrap(PhotoshopResources.IptcId, iptc.Data.Span));
+        return resources.ToArray();
+    }
 }

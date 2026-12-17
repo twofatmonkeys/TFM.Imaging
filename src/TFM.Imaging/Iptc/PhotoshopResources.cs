@@ -14,6 +14,9 @@ internal ref struct PhotoshopResources(ReadOnlySpan<byte> data)
     /// <summary>The identifier of the resource that holds the IPTC-IIM datasets.</summary>
     public const ushort IptcId = 0x0404;
 
+    /// <summary>The identifier of the resource holding the MD5 of the IPTC datasets, by which Photoshop tells whether they changed.</summary>
+    public const ushort IptcDigestId = 0x0425;
+
     private readonly ReadOnlySpan<byte> _data = data;
     private int _next;
 
