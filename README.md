@@ -16,18 +16,28 @@ dotnet add package TFM.Imaging
 ```
 
 Published to [nuget.org](https://www.nuget.org/packages/TFM.Imaging) and to GitHub Packages under
-`twofatmonkeys`. Targets `net8.0` and `net10.0`.
+`twofatmonkeys`. Targets `net8.0` and `net10.0`; an app on .NET 9 gets the `net8.0` build.
 
 ## Usage
 
 ```csharp
 using TFM.Imaging;
 
-using DecodedImage image = ImageDecoder.Decode(File.ReadAllBytes("photo.png"));
+byte[] upload = File.ReadAllBytes("photo.jpg");
+using DecodedImage image = ImageDecoder.Decode(upload);
 ```
 
-`ImageDecoder.Decode` detects the format from the data (`ImageDecoder.DetectFormat` does that on
-its own). It is static, stateless and safe to call concurrently.
+| To | Call |
+|---|---|
+| Check what a file is, and its size, without decoding | `ImageDecoder.Identify`, `TryIdentify` |
+| Embed an image in a PDF (pass-through where possible) | `ImageDecoder.Decode`, returning `DecodedImage` |
+| Process pixels: orient, crop, resize, flatten | `ImageDecoder.DecodePixels`, returning `PixelImage` |
+| Write JPEG, PNG or WebP | `ImageEncoder` |
+| Upload to thumbnail or rendition in one call | `ImageRenderer.Render` |
+
+Input is a `ReadOnlyMemory<byte>` holding the whole file (a `byte[]` converts); read a stream into
+memory first. The format is detected from the data (`ImageDecoder.DetectFormat` does that on its
+own), never from a file name. Every entry point is static, stateless and safe to call concurrently.
 
 ## Reading the headers only
 
@@ -65,7 +75,9 @@ looked up and CMYK is converted naively (255 minus ink plus black, not colour ma
 | `Crop(x, y, width, height)` | In stored coordinates; orient first to crop what the viewer sees. |
 | `Resize(options)` | Below. |
 
-Every operation returns a new image and leaves the source for its owner to dispose.
+Every operation returns a new image and leaves the source for its owner to dispose. Pixels live in
+buffers rented from `ArrayPool<byte>.Shared`, so dispose each image (a `using` declaration, as above)
+or the buffer is never returned to the pool.
 
 ## Resizing
 
@@ -110,7 +122,9 @@ byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen
 
 No encoder writes metadata: no EXIF, GPS, XMP or colour profile, so nothing about where or with what
 a photo was taken carries over. A JPEG side over 65,535 pixels, or a WebP side over 16,383, is
-`LimitExceeded`; a format this library cannot write is `Unsupported`.
+`LimitExceeded`; a format this library cannot write is `Unsupported`. `Encode(pixels, format,
+quality)` uses the defaults apart from quality, which PNG ignores, and writes lossy WebP. The
+`byte[]` overloads allocate only the returned array; the stream overloads write as they go.
 
 ## One call: ImageRenderer
 
@@ -129,8 +143,10 @@ RenderedImage result = ImageRenderer.Render(upload, new RenderOptions
 
 Reads the headers, decodes (a JPEG at 1/2, 1/4 or 1/8 when the result is that much smaller),
 resizes, turns the image upright, flattens transparency when the format has none, and encodes. The
-box applies to the upright image. It is a composition of the calls above, which can be used
-directly for anything it does not cover.
+box applies to the upright image. Defaults: JPEG at quality 85, no resize when `Resize` is null.
+It writes JPEG at 4:2:0, PNG at `Balanced` and WebP lossy only. It is a composition of the calls
+above, which can be used directly for anything it does not cover (lossless WebP, a PNG
+compression level, 4:4:4 JPEG, several sizes from one decode).
 
 ## Decoding at a smaller size
 
@@ -192,6 +208,9 @@ Set `ImageDecodeOptions.AllowEncoded = false` to decode every format instead, JP
 | BMP | Windows core, info and V2 to V5 headers; OS/2 1.x and 2.x headers; 1, 2, 4 and 8-bit palettes; 16, 24 and 32-bit, default or bit-field channel layouts, with alpha; RLE4, RLE8 and OS/2 RLE24; bottom-up and top-down. Truncated data decodes with the rest transparent. | Embedded JPEG and PNG (`BI_JPEG`, `BI_PNG`), OS/2 Huffman 1D, 64 bits per pixel, CMYK. Colour profiles are skipped. |
 | ICO | The largest image, the deepest on a tie; PNG images and BMP images (1 to 32-bit) with their AND mask as transparency. | Cursors (`.cur`), other images in the file. |
 
+Not read at all: AVIF, HEIC, JPEG XL, SVG and other formats not in the table. They are
+`Unsupported` (`DetectFormat` gives `Unknown`), so a caller can store or pass them on untouched.
+
 A still lossless WebP whose last transform is colour indexing comes back `Indexed`. A 32-bit BMP
 whose alpha bytes are all zero is opaque, and pixels an RLE BMP skips are transparent, as browsers
 show them. In an icon, a 32-bit image's own alpha wins over its AND mask, as Windows draws it.
@@ -202,8 +221,11 @@ Decoding never applies it: pixels come back as stored, and `PixelImage.Orient()`
 ## Errors and limits
 
 Every failure is an `ImagingException` with a `Kind`: `Unsupported`, `Corrupt` or
-`LimitExceeded`. No other exception escapes a decoder, `Identify` or `DecodePixels`, whatever the
-input. Mistakes in the calling code (a crop outside the image, an undefined layout, using a
+`LimitExceeded`. No other exception escapes a decoder, `Identify`, `DecodePixels` or
+`ImageRenderer.Render`, whatever the input bytes (tested with 300 random mutations of every
+fixture). Encoders throw it only for a side over the format's limit or a format they cannot
+write, and `DecodedImage.ToPixels` when the working pixels would not fit in one buffer. Mistakes in
+the calling code (a crop outside the image, quality outside 1 to 100, an undefined layout, using a
 disposed image) are `ArgumentException`, `InvalidOperationException` or `ObjectDisposedException`.
 
 `ImageDecodeOptions` (the defaults suit untrusted input):
@@ -237,20 +259,32 @@ resolution. `ExifReader.Read` reads a raw EXIF block.
 
 ## Performance
 
-Decoding to samples is faster than SixLabors.ImageSharp 3.1.12 on every PNG, GIF, TIFF, WebP and BMP
-file in the benchmark corpus. JPEG and other pass-through images take microseconds. Decoding JPEG
-samples at full size is currently 2 to 3.3 times slower than ImageSharp, and large reductions in
-`Resize` up to 3.5 times slower than SkiaSharp's (lower quality) mipmapped resize; neither has been
-tuned yet. Whole thumbnail pipelines through `ImageRenderer` are already faster than SkiaSharp's,
-thanks to reduced-size decoding; JPEG encoding takes about 1.5 times SkiaSharp's time and PNG
-encoding less than SkiaSharp's.
-Reduced-size decoding (`TargetSize`) does a fraction of the work. Figures in
+Measured against SkiaSharp 3.119 and SixLabors.ImageSharp 3.1.12 on real photographs and
+generated images (Windows x64, .NET 10, December 2026). Time as a multiple of SkiaSharp's (below 1
+is faster), unless the row names ImageSharp:
+
+| Operation | TFM.Imaging |
+|---|---|
+| JPEG decode to samples, full size | 0.68x to 0.96x; ahead of ImageSharp too, apart from two progressive files (up to 1.13x its time) |
+| PNG decode to samples, full size | 0.82x to 1.19x on real photographs, up to 1.4x on generated noise, 0.06x to 0.56x on diagrams and line art |
+| Other formats | Faster than ImageSharp on every GIF, WebP and BMP file in the corpus; on noise-filled RGBA PNG and Deflate TIFF 1.2x to 1.26x its time (zlib inflate) |
+| Pass-through decode (JPEG, `AllowEncoded`) | Microseconds: nothing is decompressed |
+| Resize, large photo to 400 / to 1600 | 1.03x / 0.19x |
+| Encode JPEG q85 | 0.28x to 0.31x |
+| Encode PNG (Balanced) | 0.47x to 0.74x |
+| Encode WebP lossless | 0.91x to 0.96x |
+| Encode WebP lossy q80 | 1.35x to 1.48x, the one encode slower than SkiaSharp |
+| Thumbnail through `ImageRenderer` | 0.14x to 0.89x; JPEG sources gain most from reduced-size decoding |
+
+The first operations in a fresh process run before the JIT has optimised them: a first thumbnail
+takes 7 to 13 times a warm one. A host that serves its first images right after starting should render one image
+at start-up, or publish with ReadyToRun. Figures, allocation and cold start in
 [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md); harness and corpus in
 [benchmarks/](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/benchmarks/README.md).
 
 ## Documentation
 
-- [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md): decode and end-to-end results against ImageSharp
+- [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md): decode, resize, encode and thumbnail results against SkiaSharp and ImageSharp
 - [docs/conventions.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/conventions.md): layout, naming, project properties
 - [docs/versioning.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/versioning.md): the `MAJOR.YY.DDD.N` schema
 - [docs/publishing.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/publishing.md): feeds, credentials, releases
