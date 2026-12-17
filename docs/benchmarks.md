@@ -490,8 +490,9 @@ row of the same run. JPEG decode is the sample decode (`TfmImagingSamples`). Raw
 ## PNG Fastest at zlib level 2
 
 On .NET 10 the BCL deflates with zlib-ng, whose level 1 (`CompressionLevel.Fastest`) wrote PNGs
-32% to 63% larger than Balanced here. The net10.0 build now uses level 2 for Fastest; the net8.0
-build, Balanced and Smallest are unchanged. `PngCompressionBenchmarks`, `--job short`, .NET 10,
+32% to 63% larger than Balanced here. The net10.0 build now uses level 2 for Fastest (and the net9.0
+and net11.0 builds added since, whose zlib behaves the same); the net8.0 build, Balanced and
+Smallest are unchanged. `PngCompressionBenchmarks`, `--job short`, .NET 10,
 run before (`9dffe15`) and after (`9171267`) one after the other. Size is the allocation per
 encode, which is the returned file within about 0.2%. Raw:
 [png-fastest](../benchmarks/results/png-fastest/).

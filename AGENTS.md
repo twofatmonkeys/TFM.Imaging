@@ -37,6 +37,11 @@ the same commit that ships a capability. Until then the README describes only wh
 Created from the TFM NuGet package scaffold. The layout, the MSBuild property split, the version
 schema and the workflows are the shared TFM standard and are documented in `docs/`.
 
+One deliberate difference from the scaffold: this repo targets `net8.0;net9.0;net10.0;net11.0`
+(the TFM default is `net8.0;net10.0`) so an app on each runtime gets its own build, chiefly so
+.NET 9 apps reach the `NET9_0_OR_GREATER` PNG path and .NET 11 apps a build compiled for their
+runtime (December 2026). `global.json` pins SDK 11 to build net11.0. Tests run on all four.
+
 ## Architecture
 
 Decoding, conversion, orientation, resizing and encoding (see Scope). No package dependencies, no
@@ -88,8 +93,8 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   Average were measured to almost never win and cost a pass each, December 2026); the
   encode direction lives in `PngFilter.Filter` beside the decoder's. `PngEncoder.OpenDeflate`
   maps `PngCompression` to deflate settings. Under `#if NET9_0_OR_GREATER` (only there does the
-  BCL take a zlib level) Fastest is level 2, because zlib-ng's level 1 on .NET 10 wrote files 71%
-  larger than Balanced (up to 662%) against 8.8% (at most 23.5%) for level 2 (December 2026).
+  BCL take a zlib level; .NET 9 to 11 all ship zlib-ng) Fastest is level 2, because zlib-ng's
+  level 1 on .NET 10 wrote files 71% larger than Balanced (up to 662%) against 8.8% (at most 23.5%) for level 2 (December 2026).
   Measured and rejected: run-length-only for Fastest (up to 114% larger on flat graphics) and
   level 9 Filtered for Smallest (larger than Balanced on some files). Sizes are not guaranteed to
   be ordered by level, so no test asserts that. No encoder writes metadata.

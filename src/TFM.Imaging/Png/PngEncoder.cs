@@ -50,8 +50,9 @@ internal static class PngEncoder
 
     /// <summary>
     /// The deflate settings behind each <see cref="PngCompression"/>. From .NET 9 the BCL takes a zlib
-    /// level (and .NET 10 ships zlib-ng), so Fastest is level 2 there. Measured December 2026 on
-    /// .NET 10 over 29 photographs and graphics, deflate alone against Balanced: zlib-ng's level 1
+    /// level and ships zlib-ng, so Fastest is level 2 there (.NET 9 and 11 checked to behave as
+    /// .NET 10 does: level 1 about 51%, level 2 about 8% over Balanced on a subset). Measured
+    /// December 2026 on .NET 10 over 29 photographs and graphics, deflate alone against Balanced: zlib-ng's level 1
     /// wrote files 71% larger (geometric mean, up to 662%) in 0.31x the time; level 2 8.8% larger,
     /// at most 23.5%, in 0.44x. Run-length-only was close on average (7.6%, 0.30x) but up to 114%
     /// larger on flat graphics, the content PNG is mostly chosen for. Smallest stays the preset:
