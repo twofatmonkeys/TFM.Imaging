@@ -487,6 +487,32 @@ row of the same run. JPEG decode is the sample decode (`TfmImagingSamples`). Raw
 - The generated rows of this run agree with the `webp-effort` run within ShortRun noise (largest
   difference: L lossless WebP 6% slower, a path no commit since touched).
 
+## PNG Fastest at zlib level 2
+
+On .NET 10 the BCL deflates with zlib-ng, whose level 1 (`CompressionLevel.Fastest`) wrote PNGs
+32% to 63% larger than Balanced here. The net10.0 build now uses level 2 for Fastest; the net8.0
+build, Balanced and Smallest are unchanged. `PngCompressionBenchmarks`, `--job short`, .NET 10,
+run before (`9dffe15`) and after (`9171267`) one after the other. Size is the allocation per
+encode, which is the returned file within about 0.2%. Raw:
+[png-fastest](../benchmarks/results/png-fastest/).
+
+| Fastest, L | Before ms | After ms | Before MB | After MB | Against Balanced, before | after | Ratio to Skia level 1, before | after |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| diagram_rgb.png | 44.08 | 46.29 | 0.41 | 0.26 | +63% | +2.2% | 0.17 | 0.19 |
+| photo_rgb.png | 451.30 | 572.78 | 12.97 | 8.34 | +60% | +3.1% | 0.68 | 0.86 |
+| real_lake.png | 378.13 | 488.65 | 10.34 | 7.18 | +58% | +9.7% | 0.62 | 0.81 |
+| real_foliage.png | 507.22 | 808.50 | 16.65 | 12.80 | +32% | +1.1% | 0.55 | 0.88 |
+
+- Balanced and Smallest, unchanged code, agree between the two runs within about 3%, so the
+  Fastest differences are the change and not drift.
+- Fastest takes 0.42x to 0.75x Balanced's time for the whole encode (filtering costs the same at
+  every level), and stays faster than Skia's level 1 everywhere. On detailed photographs such as
+  the foliage it saves only about a quarter of Balanced's time.
+- Smallest is 2.7x Skia's level 9 time on the generated noise photo (5.4 s against 2.0 s) but
+  0.71x to 0.79x on the real photographs; unrelated to this change.
+- Measured and not taken: run-length-only (as fast as level 1 but up to 114% larger than
+  Balanced on flat graphics) and level 9 Filtered for Smallest (larger than Balanced on some files).
+
 ## Reproduce
 
 ```powershell

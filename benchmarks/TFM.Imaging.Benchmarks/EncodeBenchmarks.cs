@@ -58,3 +58,49 @@ public class EncodeBenchmarks
         return data.Size;
     }
 }
+
+/// <summary>
+/// PNG at each compression level, against Skia at the zlib level each maps to before .NET 10
+/// (1, 6 and 9; Skia's default is 6). Returns the file length, so sizes show in the results.
+/// </summary>
+[MemoryDiagnoser]
+public class PngCompressionBenchmarks
+{
+    private SKBitmap _skiaSource = null!;
+    private PixelImage _tfmSource = null!;
+
+    /// <summary>The generated photo, two real photographs and a flat diagram, the content PNG is mostly chosen for.</summary>
+    [Params("L/photo_rgb.png", "L/real_lake.png", "L/real_foliage.png", "L/diagram_rgb.png")]
+    public string File { get; set; } = string.Empty;
+
+    [Params(PngCompression.Fastest, PngCompression.Balanced, PngCompression.Smallest)]
+    public PngCompression Compression { get; set; }
+
+    [GlobalSetup]
+    public void Setup()
+    {
+        var data = Corpus.Load(File);
+        _skiaSource = SkiaBaseline.Decode(data);
+        _tfmSource = ImageDecoder.DecodePixels(data);
+    }
+
+    [GlobalCleanup]
+    public void Cleanup()
+    {
+        _skiaSource.Dispose();
+        _tfmSource.Dispose();
+    }
+
+    [Benchmark]
+    public long TfmImaging() => ImageEncoder.EncodePng(_tfmSource, new PngEncodeOptions { Compression = Compression }).Length;
+
+    [Benchmark(Baseline = true)]
+    public long Skia()
+    {
+        int level = Compression switch { PngCompression.Fastest => 1, PngCompression.Smallest => 9, _ => 6 };
+        using var pixmap = _skiaSource.PeekPixels();
+        using var data = pixmap.Encode(new SKPngEncoderOptions(SKPngEncoderFilterFlags.AllFilters, level))
+            ?? throw new InvalidOperationException("SkiaSharp could not encode PNG.");
+        return data.Size;
+    }
+}
