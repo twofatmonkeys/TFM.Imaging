@@ -298,7 +298,10 @@ software is based in part on the work of the Independent JPEG Group, and IJG aut
 not be used in publicity). `Transform/Resampler.cs` follows Pillow's Resample.c (MIT-CMU). The
 licences are in `THIRD-PARTY-NOTICES.txt`, which is packed into
 the NuGet package; keep it there and name the source files in the header of any file ported from
-them.
+them. `README.ijg` at the root is libjpeg-turbo 3.2.0's copy, unchanged (the IJG licence asks for
+it with distributed source); `.gitattributes` marks it `-text` so its bytes never change. Do not
+edit it; replace it whole if the port moves to a newer libjpeg-turbo. Every licence text in the
+notices was checked word for word against its source in December 2026; keep them verbatim.
 
 ## Build and test
 

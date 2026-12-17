@@ -11,6 +11,9 @@
 *.targets text
 *.slnx    text
 
+# The IJG licence asks for its README unaltered: keep libjpeg-turbo's bytes exactly.
+README.ijg -text
+
 # Image fixtures and test data: never line-ending converted or text diffed.
 *.png binary
 *.jpg binary

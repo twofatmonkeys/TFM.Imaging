@@ -27,7 +27,8 @@ the files named above merged and reorganised; each ported file says which source
 The parts of libjpeg-turbo under its other licences (the TurboJPEG API, SIMD extensions) were not
 used.
 
-The IJG licence (README.ijg, LEGAL ISSUES):
+README.ijg, as libjpeg-turbo 3.2.0 distributes it, is included unchanged at the root of the
+source repository. Its licence section (LEGAL ISSUES, in legalese):
 
 The authors make NO WARRANTY or representation, either express or implied, with respect to this
 software, its quality, accuracy, merchantability, or fitness for a particular purpose. This
