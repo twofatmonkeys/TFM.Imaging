@@ -401,8 +401,10 @@ MetadataExtractor (see `benchmarks/`).
   `ToPixels` and `ConvertTo`, so every fixture hash also tests the conversion; compare SHA-256
   hashes. The expected hashes come from the generators, never from this code.
 - `RobustnessTests` mutates every fixture of every format and fails on any exception other than
-  `ImagingException`, once through `Decode` and once through `TryIdentify`, `DecodePixels` and
-  `Orient`. A new format's fixtures are covered automatically. Mutations are seeded with
+  `ImagingException`, once through `Decode` and once through `Fuzz.Exercise`: `TryIdentify`,
+  `Decode`, `TryReadMetadata` and everything metadata works out on first use, `MetadataRewriter`,
+  and by turns `DecodePixels` with `Orient` and `ImageRenderer.Render` with and without metadata.
+  A new format's fixtures are covered automatically. Mutations are seeded with
   `Fixtures.Seed` (a hash of the fixture's name and a per-test number), so every run is the
   same and a failure can be run again; never seed a test from `HashCode.Combine` or
   `GetHashCode`, which differ from process to process. The price is that these tests no longer
@@ -506,6 +508,13 @@ them. `README.ijg` at the root is libjpeg-turbo 3.2.0's copy, unchanged (the IJG
 it with distributed source); `.gitattributes` marks it `-text` so its bytes never change. Do not
 edit it; replace it whole if the port moves to a newer libjpeg-turbo. Every licence text in the
 notices was checked word for word against its source in December 2026; keep them verbatim.
+
+The metadata codec (`Exif/`, `Xmp/`, `Icc/`, `Iptc/`, `Heif/`, `Metadata/`, the `<Format>Metadata`
+files, `Internal/Md5.cs`) ports nothing: it is written from the specifications (TIFF 6.0, EXIF
+3.0, XMP Parts 1 and 3, ICC.1, IPTC IIM 4.2, the Photoshop resource format, ISO/IEC 14496-12 and
+23008-12, RFC 1321), so it adds no notice. Keep it so: do not copy code or tables from
+MetadataExtractor, the XMP Toolkit, ExifTool, libheif or Little CMS. They may be used to check
+output, as the benchmarks and `verify_metadata.py` do with MetadataExtractor and Pillow.
 
 ## Build and test
 

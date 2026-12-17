@@ -71,7 +71,7 @@ public enum ImageOrientation
 /// <param name="Format">The file format.</param>
 /// <param name="Width">The stored width in pixels.</param>
 /// <param name="Height">The stored height in pixels.</param>
-/// <param name="Orientation">How the stored pixels must be turned to show upright; <see cref="ImageOrientation.TopLeft"/> without EXIF.</param>
+/// <param name="Orientation">How the stored pixels must be turned to show upright; <see cref="ImageOrientation.TopLeft"/> when the file records none. From EXIF, or for HEIC and AVIF from the container.</param>
 public sealed record ImageInfo(ImageFormat Format, int Width, int Height, ImageOrientation Orientation)
 {
     /// <summary>Whether showing the image upright swaps its width and height (orientations 5 to 8).</summary>

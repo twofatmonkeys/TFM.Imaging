@@ -14,7 +14,8 @@ namespace TFM.Imaging.Jpeg;
 /// conversion (jccolor.c), downsampling (jcsample.c), edge handling and dummy blocks (jcprepct.c,
 /// jccoefct.c), forward DCT and quantiser (<see cref="JpegFdct"/>), Huffman coding (jchuff.c) and
 /// marker order (jcmarker.c) follow libjpeg-turbo, so the file is byte for byte what it writes.
-/// No metadata is written.
+/// Metadata is written only when the options carry some, by <see cref="JpegMetadata.Write"/>, after
+/// the JFIF segment; without, the file has none.
 /// </summary>
 internal static class JpegEncoder
 {

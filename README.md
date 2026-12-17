@@ -48,7 +48,7 @@ own), never from a file name. Every entry point is static, stateless and safe to
 ImageInfo info = ImageDecoder.Identify(upload);          // throws ImagingException
 if (!ImageDecoder.TryIdentify(upload, out var probe)) { /* not an image this library reads */ }
 
-// info.Format, info.Width, info.Height (as stored), info.Orientation (EXIF, TopLeft without),
+// info.Format, info.Width, info.Height (as stored), info.Orientation (TopLeft when the file records none),
 // info.DisplayWidth, info.DisplayHeight (once upright), info.SwapsAxes, info.PixelCount
 ```
 
@@ -120,13 +120,14 @@ byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen
 |---|---|
 | JPEG | Baseline, JFIF, standard tables. `Quality` 1 to 100 (default 85) on the IJG scale libjpeg, Pillow and SkiaSharp use; `Subsampling` 4:2:0 (default) or 4:4:4; one component for grey. Transparency is flattened onto `Background` (default white). The file is byte for byte what libjpeg-turbo writes at the same settings. |
 | PNG | 8-bit grey, RGB or RGBA as the image holds it, each row with its best filter, deflated at `Compression` Fastest, Balanced (default) or Smallest. Lossless. On .NET 9 and later Fastest is zlib level 2 (about 9% above Balanced in under half its deflate time); the net8.0 build uses the BCL's preset level. The levels trade time for size on typical images, but sizes are not guaranteed to be ordered: on some images Fastest is smaller than Balanced, or Smallest larger. |
-| WebP lossless | `Lossless = true`: VP8L in the simple format, alpha when any pixel uses it, every pixel kept exactly (the colour of transparent pixels too). By default it encodes at the effort SkiaSharp uses, libwebp's method 0; `HigherEffort = true` is libwebp's own default, method 4, which takes four to five times as long on a photograph for a file about a sixth smaller (more on flat artwork). `Quality` 1 to 100 (default 80) trades time for size as in libwebp, mostly with `HigherEffort`. The file is byte for byte what libwebp 1.6.0 writes at the same quality and method with `exact` set. |
+| WebP lossless | `Lossless = true`: VP8L in the simple format (the extended format when metadata is written with it), alpha when any pixel uses it, every pixel kept exactly (the colour of transparent pixels too). By default it encodes at the effort SkiaSharp uses, libwebp's method 0; `HigherEffort = true` is libwebp's own default, method 4, which takes four to five times as long on a photograph for a file about a sixth smaller (more on flat artwork). `Quality` 1 to 100 (default 80) trades time for size as in libwebp, mostly with `HigherEffort`. The file is byte for byte what libwebp 1.6.0 writes at the same quality and method with `exact` set. |
 | WebP lossy | The default. VP8 as libwebp 1.6.0 writes it at the same quality and method 3, the effort SkiaSharp uses, or method 4 (libwebp's default) with `HigherEffort = true`; the two take the same time and differ in size by a percent or so (with transparency, `HigherEffort` may code the alpha plane twice to keep the smaller). The frame is, on every case tested, byte for byte libwebp's. An image with transparency gets its alpha plane in an ALPH chunk, kept exactly, filtered and compressed as libwebp does by default (the chunk is byte for byte libwebp's), and its colour is treated as libwebp treats it without `exact`: chroma is averaged weighted by alpha, so colour hidden under transparency does not bleed into visible edges, and fully transparent areas are flattened, so the colour under alpha 0 is not kept (use `Lossless` to keep it). The one difference from libwebp's file is the size field of an odd-length `VP8 ` chunk, which libwebp writes one higher to count the pad byte. `Quality` 1 to 100, default 80. |
 
-No encoder writes metadata unless it is given some (`Metadata` on each options record, see
-[Writing metadata into a file](#writing-metadata-into-a-file)): by default there is no EXIF, GPS,
-XMP or colour profile, so nothing about where or with what a photo was taken carries over. A JPEG side over 65,535 pixels, or a WebP side over 16,383, is
-`LimitExceeded`; a format this library cannot write is `Unsupported`. `Encode(pixels, format,
+No encoder writes metadata unless it is given some (`Metadata` on each options record; see
+"Writing metadata into a file" below): by default there is no EXIF, GPS, XMP or colour profile,
+so nothing about where or with what a photo was taken carries over. A JPEG side over 65,535
+pixels, or a WebP side over 16,383, is `LimitExceeded`; a format this library cannot write is
+`Unsupported`. `Encode(pixels, format,
 quality)` uses the defaults apart from quality, which PNG ignores, and writes lossy WebP. The
 `byte[]` overloads allocate only the returned array; the stream overloads write as they go.
 
@@ -214,22 +215,27 @@ Set `ImageDecodeOptions.AllowEncoded = false` to decode every format instead, JP
 | ICO | The largest image, the deepest on a tie; PNG images and BMP images (1 to 32-bit) with their AND mask as transparency. | Cursors (`.cur`), other images in the file. |
 | HEIC, AVIF | The container only: format, size and orientation (`Identify`), and EXIF, XMP and the colour profile (`ReadMetadata`), wherever the items lie (file offsets, several extents, the `idat` box). | Decoding the picture: `Decode`, `DecodePixels` and `Render` throw `Unsupported`. Image sequences, grids as tiles. |
 
-Not read at all: AVIF, HEIC, JPEG XL, SVG and other formats not in the table. They are
-`Unsupported` (`DetectFormat` gives `Unknown`), so a caller can store or pass them on untouched.
+Not read at all: JPEG XL, SVG and other formats not in the table. They are `Unsupported`
+(`DetectFormat` gives `Unknown`), so a caller can store or pass them on untouched.
+
+The table is about pictures. Metadata is its own subject: `ImageDecoder.ReadMetadata` reads EXIF,
+XMP, colour profiles and IPTC from these formats whatever the decoder does with the picture; see
+"Metadata" below.
 
 A still lossless WebP whose last transform is colour indexing comes back `Indexed`. A 32-bit BMP
 whose alpha bytes are all zero is opaque, and pixels an RLE BMP skips are transparent, as browsers
 show them. In an icon, a 32-bit image's own alpha wins over its AND mask, as Windows draws it.
 
-Orientation is read from JPEG and WebP EXIF, the PNG `eXIf` chunk and the TIFF Orientation tag.
-Decoding never applies it: pixels come back as stored, and `PixelImage.Orient()` turns them.
+Orientation is read from JPEG and WebP EXIF, the PNG `eXIf` chunk, the TIFF Orientation tag and,
+for HEIC and AVIF, the container's own turn and mirror properties. Decoding never applies it:
+pixels come back as stored, and `PixelImage.Orient()` turns them.
 
 ## Errors and limits
 
 Every failure is an `ImagingException` with a `Kind`: `Unsupported`, `Corrupt` or
-`LimitExceeded`. No other exception escapes a decoder, `Identify`, `ReadMetadata`, `DecodePixels`,
-`ImageRenderer.Render` or `MetadataRewriter`, whatever the input bytes (tested with 300 random mutations of every
-fixture). Encoders throw it only for a side over the format's limit or a format they cannot
+`LimitExceeded`. No other exception escapes a decoder, `Identify`, `ReadMetadata`,
+`DecodePixels`, `ImageRenderer.Render` or `MetadataRewriter`, whatever the input bytes (tested
+with 300 mutations of every fixture on every build, and with a stress tool for much longer runs). Encoders throw it only for a side over the format's limit or a format they cannot
 write, and `DecodedImage.ToPixels` when the working pixels would not fit in one buffer. Mistakes in
 the calling code (a crop outside the image, quality outside 1 to 100, an undefined layout, using a
 disposed image) are `ArgumentException`, `InvalidOperationException` or `ObjectDisposedException`.
@@ -258,10 +264,11 @@ catch (ImagingException ex)
 
 ## EXIF
 
-`DecodedImage.Exif` holds the primary, EXIF and GPS directories, by tag name (`Make`, `FNumber`,
-`GPSLatitude`). `ExifData.Orientation` gives the orientation (`TopLeft` when missing or invalid),
-`ExifData.TryGetGpsPosition` signed decimal degrees and `ExifData.TryGetResolution` the declared
-resolution. `ExifReader.Read` reads a raw EXIF block.
+`DecodedImage.Exif`, and `ImageMetadata.Exif` from `ReadMetadata`, hold the entries of the EXIF
+block by tag name (`Make`, `FNumber`, `GPSLatitude`): the primary, EXIF and GPS directories, then
+the interoperability directory and the thumbnail's. `ExifData.Orientation` gives the orientation
+(`TopLeft` when missing or invalid), `ExifData.TryGetGpsPosition` signed decimal degrees and
+`ExifData.TryGetResolution` the declared resolution. `ExifReader.Read` reads a raw EXIF block.
 
 ```csharp
 ExifData exif = ImageDecoder.ReadMetadata(upload).Exif!;
@@ -298,11 +305,21 @@ if (metadata.Exif is { } exif && exif.TryGetGpsPosition(out double latitude, out
 var withoutPlace = ImageDecoder.ReadMetadata(upload, new MetadataReadOptions { Kinds = MetadataKinds.Exif });
 ```
 
-`ReadMetadata` walks the container (JPEG, PNG, WebP, TIFF, GIF, HEIC, AVIF) and reads the blocks it finds; a format
-that carries none gives `ImageMetadata.Empty`. The result holds its own copy of everything, so
-the file's bytes need not be kept. A block too damaged to read, or larger than
+`ReadMetadata` walks the container (JPEG, PNG, WebP, TIFF, GIF, HEIC, AVIF) and reads the blocks
+it finds; a format that carries none gives `ImageMetadata.Empty`. The result holds its own copy
+of everything, so the file's bytes need not be kept. A block too damaged to read, or larger than
 `MetadataReadOptions.MaxBlockBytes` (16 MiB by default), is left out rather than failing the call;
-only a container that cannot be walked throws. The kinds are `Exif`, `Gps`, `Xmp`, `IccProfile` and `Iptc`.
+only a container that cannot be walked throws. The kinds are `Exif`, `Gps`, `Xmp`, `IccProfile`
+and `Iptc`.
+
+| Kind | JPEG | PNG | WebP | TIFF | GIF | HEIC, AVIF |
+|---|---|---|---|---|---|---|
+| EXIF and GPS | yes | yes | yes | yes | | yes |
+| XMP | yes | yes | yes | yes | yes | yes |
+| ICC profile | yes | yes | yes | yes | | yes |
+| IPTC | yes | yes | | yes | | |
+
+The sections below say where each is found. Maker notes are carried as bytes, not decoded.
 
 ### Colour profiles
 
@@ -349,8 +366,10 @@ look properties up by namespace (`XmpNamespaces`) and name; `Title`, `Descriptio
 
 The XML is read by the library's own reader, which accepts what a packet uses and refuses the
 rest: a document type declaration (and so any entity definition), an undefined entity, nesting
-past 64 levels or more than 100,000 properties make the packet unreadable. `IsReadable` is then
-false and there are no properties, but `Packet` still holds the bytes.
+past 64 levels, more than 100,000 properties, a property in no namespace, or a name with
+characters other than letters, digits, `.`, `-` and `_` make the packet unreadable. `IsReadable`
+is then false and there are no properties, but `Packet` still holds the bytes. Whatever does read
+can be rebuilt and written again.
 
 ### IPTC
 
@@ -361,7 +380,7 @@ string? title = iptc?.ObjectName ?? iptc?.Headline;
 string? caption = iptc?.Caption;
 IReadOnlyList<string> keywords = iptc?.Keywords ?? [];
 
-foreach (IptcEntry entry in iptc ?? [])
+foreach (IptcEntry entry in (IEnumerable<IptcEntry>?)iptc ?? [])
     Console.WriteLine(entry);                            // "Caption = Boats at their moorings"
 ```
 
@@ -486,9 +505,10 @@ byte[] noPlace = MetadataRewriter.Strip(upload, MetadataKinds.Gps);   // only wh
 
 // Replace: the file gets exactly this metadata. To change one kind, start from what it has.
 ImageMetadata current = ImageDecoder.ReadMetadata(upload);
+XmpBuilder xmp = current.Xmp is { IsReadable: true } packet ? XmpBuilder.From(packet) : new XmpBuilder();
 byte[] retitled = MetadataRewriter.Rewrite(upload, current with
 {
-    Xmp = XmpBuilder.From(current.Xmp!).SetLocalised(XmpNamespaces.Dc, "title", "Harbour at dusk").Build()
+    Xmp = xmp.SetLocalised(XmpNamespaces.Dc, "title", "Harbour at dusk").Build()
 });
 ```
 
@@ -514,7 +534,7 @@ are copied byte for byte, so nothing is decoded or recompressed and no quality i
 
 Measured against SkiaSharp 3.119 and SixLabors.ImageSharp 3.1.12 on real photographs and
 generated images (Windows x64, .NET 10, December 2026). Time as a multiple of SkiaSharp's (below 1
-is faster), unless the row names ImageSharp:
+is faster), unless the row names another library:
 
 | Operation | TFM.Imaging |
 |---|---|
@@ -538,7 +558,7 @@ at start-up, or publish with ReadyToRun. Figures, allocation and cold start in
 
 ## Documentation
 
-- [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md): decode, resize, encode and thumbnail results against SkiaSharp and ImageSharp
+- [docs/benchmarks.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/benchmarks.md): decode, resize, encode and thumbnail results against SkiaSharp and ImageSharp, and metadata against MetadataExtractor
 - [docs/conventions.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/conventions.md): layout, naming, project properties
 - [docs/versioning.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/versioning.md): the `MAJOR.YY.DDD.N` schema
 - [docs/publishing.md](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/docs/publishing.md): feeds, credentials, releases
@@ -549,6 +569,7 @@ at start-up, or publish with ReadyToRun. Figures, allocation and cold start in
 MIT. See [LICENSE.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/LICENSE.txt). The WebP decoder and encoders port parts of libwebp (BSD 3-Clause). The JPEG
 decoder and encoder port algorithms from libjpeg as libjpeg-turbo distributes it: this software is based in
 part on the work of the Independent JPEG Group. The resampler follows Pillow's (MIT-CMU). The
+metadata code is written from the specifications and ports nothing. The
 licences, and libwebp's patent grant, are in
 [THIRD-PARTY-NOTICES.txt](https://github.com/twofatmonkeys/TFM.Imaging/blob/master/THIRD-PARTY-NOTICES.txt).
 

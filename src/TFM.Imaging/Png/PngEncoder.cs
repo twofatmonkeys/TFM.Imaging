@@ -8,7 +8,8 @@ namespace TFM.Imaging.Png;
 /// Writes PNG from working pixels: grey, RGB or RGBA at 8 bits, not interlaced, each row given the
 /// filter, of Sub, Up and Paeth, whose output has the smallest sum of absolute values (libpng's
 /// heuristic over three of its five filters), deflated with
-/// the BCL's zlib. Only IHDR, IDAT and IEND are written: no metadata, no gamma or colour profile.
+/// the BCL's zlib. Only IHDR, IDAT and IEND are written, and no gamma; metadata chunks, a colour
+/// profile among them, only when the options carry some (<see cref="PngMetadata.Write"/>).
 /// </summary>
 internal static class PngEncoder
 {

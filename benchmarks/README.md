@@ -11,7 +11,7 @@ reading metadata) on a generated corpus that also holds four real photographs. R
 #    the real photographs (25 MB) into benchmarks/corpus/cache, gitignored too.
 python benchmarks/corpus/generate_corpus.py
 
-# 2. Run everything (about an hour on a quiet machine, 436 rows; the committed results use this job)
+# 2. Run everything (about an hour on a quiet machine; 436 rows before MetadataBenchmarks added 24; the committed results use this job)
 dotnet run -c Release --project benchmarks/TFM.Imaging.Benchmarks -- --filter '*' --job short
 
 # One file, or one size, with CORPUS_FILTER (a substring of "SIZE/name.ext")

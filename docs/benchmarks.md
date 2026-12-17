@@ -521,9 +521,9 @@ encode, which is the returned file within about 0.2%. Raw:
 otherwise read metadata with. The input is a corpus photograph (1024x768) given what a camera and
 an editor leave in one, written by this library's own `MetadataRewriter`: an EXIF block of about
 50 entries with a GPS directory, an 8 KiB maker note and a thumbnail, an XMP packet of 24
-properties, an ICC profile and 17 IPTC datasets. MetadataExtractor reads every directory from these files
-(EXIF, GPS, the thumbnail's, XMP, ICC, the Photoshop resources and IPTC) and throws nothing
-inside, so both sides do the same work.
+properties, an ICC profile and 17 IPTC datasets. MetadataExtractor reads every directory from
+these files (EXIF, GPS, the thumbnail's, XMP, ICC, the Photoshop resources and IPTC) and throws
+nothing inside, so both sides do the same work.
 
 This run was on a different machine from the tables above: Intel Xeon Gold 6138 (20 cores),
 Windows 11, .NET 10.0.16, x64, 6 warm-up and 12 measured iterations (December 2026). Mean
@@ -564,6 +564,9 @@ written again.
 ```powershell
 python benchmarks/corpus/generate_corpus.py
 dotnet run -c Release --project benchmarks/TFM.Imaging.Benchmarks -- --filter '*' --job short
+
+# The metadata table alone, as it was measured
+dotnet run -c Release --project benchmarks/TFM.Imaging.Benchmarks -- --filter '*MetadataBenchmarks*' --warmupCount 6 --iterationCount 12 --launchCount 1
 ```
 
 Cold start and end to end: see [benchmarks/README.md](../benchmarks/README.md).
