@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using TFM.Imaging.Internal;
 using TFM.Imaging.Xmp;
 
 namespace TFM.Imaging;
@@ -184,6 +185,46 @@ public sealed class XmpBuilder
 
     /// <summary>Writes the packet. The builder can go on being used.</summary>
     public XmpData Build() => XmpData.FromOwned(XmpWriter.Write(_properties, _prefixes), []);
+
+    /// <summary>
+    /// The packet split for a JPEG, whose segments hold 65,502 bytes of packet at most (XMP
+    /// specification Part 3, section 1.1.3.1): a main packet that fits, and the rest as an
+    /// Extended XMP packet named by the MD5 of its bytes, which the main packet records in
+    /// xmpNote:HasExtendedXMP. The largest properties are moved first, so that the main packet
+    /// keeps as many as it can for readers that do not follow the note.
+    /// </summary>
+    internal (byte[] Main, byte[]? Extended, string? Guid) BuildForJpeg(int limit)
+    {
+        Remove(XmpNamespaces.XmpNote, "HasExtendedXMP");
+        byte[] whole = XmpWriter.Write(_properties, _prefixes);
+        if (whole.Length <= limit)
+            return (whole, null, null);
+
+        var main = new List<XmpProperty>(_properties);
+        var extended = new List<XmpProperty>();
+        var note = New(XmpNamespaces.XmpNote, "HasExtendedXMP");
+        note.Value = new string('0', 32);
+        main.Add(note);
+
+        var bySize = _properties
+            .Select(p => (Property: p, Size: XmpWriter.Write([p], _prefixes, wrapper: false).Length))
+            .OrderByDescending(p => p.Size)
+            .ToList();
+        foreach (var (property, _) in bySize)
+        {
+            if (XmpWriter.Write(main, _prefixes).Length <= limit)
+                break;
+            main.Remove(property);
+            extended.Add(property);
+        }
+
+        // The extended packet keeps the properties in the order they had.
+        extended.Sort((a, b) => _properties.IndexOf(a).CompareTo(_properties.IndexOf(b)));
+        byte[] rest = XmpWriter.Write(extended, _prefixes, wrapper: false);
+        string guid = Md5.HashToHex(rest);
+        note.Value = guid;
+        return (XmpWriter.Write(main, _prefixes), rest, guid);
+    }
 
     /// <summary>Removes the top-level properties a test picks out.</summary>
     internal XmpBuilder RemoveWhere(Predicate<XmpProperty> match)

@@ -30,6 +30,15 @@ public sealed record JpegEncodeOptions
     /// <summary>JPEG has no alpha: an <see cref="PixelLayout.Rgba8"/> image is flattened onto this first. Defaults to white.</summary>
     public RgbColour Background { get; init; } = RgbColour.White;
 
+    /// <summary>
+    /// Metadata to write into the file: EXIF, XMP (split into Extended XMP when it is too large for one segment), the ICC profile and IPTC. <see langword="null"/> (the default) writes none,
+    /// and the file is byte for byte what it is without this option. The metadata is written as
+    /// given: it is for the caller to see that it suits the pixels (an orientation the pixels
+    /// still need, a colour profile of the image's colour model). <see cref="ImageRenderer"/>
+    /// does that when it carries metadata across.
+    /// </summary>
+    public ImageMetadata? Metadata { get; init; }
+
     internal void Validate()
     {
         if (Quality is < 1 or > 100)
@@ -63,6 +72,15 @@ public sealed record PngEncodeOptions
 {
     /// <summary>Defaults to <see cref="PngCompression.Balanced"/>.</summary>
     public PngCompression Compression { get; init; } = PngCompression.Balanced;
+
+    /// <summary>
+    /// Metadata to write into the file: the ICC profile (iCCP), EXIF (eXIf), XMP (iTXt) and IPTC (the "Raw profile type iptc" text chunk). <see langword="null"/> (the default) writes none,
+    /// and the file is byte for byte what it is without this option. The metadata is written as
+    /// given: it is for the caller to see that it suits the pixels (an orientation the pixels
+    /// still need, a colour profile of the image's colour model). <see cref="ImageRenderer"/>
+    /// does that when it carries metadata across.
+    /// </summary>
+    public ImageMetadata? Metadata { get; init; }
 
     internal void Validate()
     {
@@ -102,6 +120,15 @@ public sealed record WebPEncodeOptions
     /// </summary>
     public bool HigherEffort { get; init; }
 
+    /// <summary>
+    /// Metadata to write into the file: the ICC profile, EXIF and XMP, in the extended file format. WebP has no place for IPTC, which is left out. <see langword="null"/> (the default) writes none,
+    /// and the file is byte for byte what it is without this option. The metadata is written as
+    /// given: it is for the caller to see that it suits the pixels (an orientation the pixels
+    /// still need, a colour profile of the image's colour model). <see cref="ImageRenderer"/>
+    /// does that when it carries metadata across.
+    /// </summary>
+    public ImageMetadata? Metadata { get; init; }
+
     internal void Validate()
     {
         if (Quality is < 1 or > 100)
@@ -111,8 +138,8 @@ public sealed record WebPEncodeOptions
 
 /// <summary>
 /// Encodes working pixels to a file format. Pure managed code, safe to call concurrently. No
-/// metadata is ever written: no EXIF, GPS, XMP or colour profile, so nothing about where or with
-/// what an image was taken leaks into the output.
+/// metadata is written unless the options are given some: by default there is no EXIF, GPS, XMP
+/// or colour profile, so nothing about where or with what an image was taken leaks into the output.
 /// </summary>
 public static class ImageEncoder
 {

@@ -10,7 +10,8 @@ Every file in the folder is checked by its extension:
   .xmp    an XMP packet: Python's XML parser must accept it and find rdf:RDF in it
   .iim    IPTC datasets: walked here to the last byte, independently of the library
   images  Pillow must open them and decode their pixels; where a .json of the same name sits
-          beside one, the EXIF, XMP, ICC and IPTC it lists must be what Pillow reads
+          beside one, the EXIF, XMP, ICC and IPTC it lists must be what Pillow reads (IPTC in a
+          PNG, which Pillow hands over as an undecoded text chunk, is decoded here)
 
 Files named built.* were made by the builders from known values, which are checked too.
 Exits 1 if anything fails."""
@@ -117,6 +118,27 @@ def verify_iim(name, block):
     return len(datasets)
 
 
+def raw_profile_datasets(name, text):
+    """The datasets in ImageMagick's text form of an IPTC profile, which is how a PNG carries one and
+    which Pillow hands over undecoded: a name line, a length line, hexadecimal; inside, image
+    resources, of which 0x0404 is the datasets."""
+    lines = text.strip("\n").split("\n")
+    check(lines[0].strip() == "iptc", name, f"the raw profile is named {lines[0]!r}")
+    data = bytes.fromhex("".join(lines[2:]))
+    check(len(data) == int(lines[1]), name, "the raw profile's length line is wrong")
+    pos = 0
+    while pos + 12 <= len(data):
+        check(data[pos:pos + 4] == b"8BIM", name, "the raw profile does not hold image resources")
+        identifier = struct.unpack(">H", data[pos + 4:pos + 6])[0]
+        pos += 6 + ((1 + data[pos + 6] + 1) & ~1)
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        if identifier == 0x0404:
+            return walk_iim(name, data[pos + 4:pos + 4 + length])
+        pos += 4 + length + (length & 1)
+    check(False, name, "the raw profile has no IPTC resource")
+    return []
+
+
 def verify_image(name, data, folder):
     image = Image.open(io.BytesIO(data))
     image.load()
@@ -160,6 +182,8 @@ def verify_image(name, data, folder):
     if "objectName" in want:
         iptc = IptcImagePlugin.getiptcinfo(image) or {}
         value = iptc.get((2, 5))
+        if value is None and "Raw profile type iptc" in image.info:
+            value = dict(((r, n), v) for r, n, v in raw_profile_datasets(name, image.info["Raw profile type iptc"])).get((2, 5))
         check(value is not None and value.decode("utf-8") == want["objectName"], name, f"the IPTC object name is {value!r}")
         checked += 1
     if "width" in want:

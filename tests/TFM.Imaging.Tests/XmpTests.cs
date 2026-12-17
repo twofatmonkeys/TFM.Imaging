@@ -102,7 +102,7 @@ public class XmpTests
         var good = XmpData.FromPacket(Encoding.UTF8.GetBytes(Rdf($"<rdf:Description {Dc}><dc:format>a &lt;b&gt; &amp; &#169; &#x1F600; &quot;c&apos;</dc:format></rdf:Description>")));
         var bad = XmpData.FromPacket(Encoding.UTF8.GetBytes(Rdf($"<rdf:Description {Dc}><dc:format>&nbsp;</dc:format></rdf:Description>")));
 
-        Assert.Equal("a <b> & © \U0001F600 \"c'", good.GetText(XmpNamespaces.Dc, "format"));
+        Assert.Equal("a <b> & \u00A9 \U0001F600 \"c'", good.GetText(XmpNamespaces.Dc, "format"));
         Assert.False(bad.IsReadable);
     }
 

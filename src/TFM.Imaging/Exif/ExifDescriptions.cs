@@ -280,7 +280,7 @@ internal static class ExifDescriptions
             case 0x0014: // GPSDestLatitude
             case 0x0016: // GPSDestLongitude
                 return numbers.Count == 3
-                    ? string.Create(Invariant, $"{Number(numbers[0])}° {Number(numbers[1])}' {numbers[2]:0.##}\"")
+                    ? string.Create(Invariant, $"{Number(numbers[0])}\u00B0 {Number(numbers[1])}' {numbers[2]:0.##}\"")
                     : null;
             case 0x0005: // GPSAltitudeRef
                 return numbers.Count > 0 ? numbers[0] switch { 0 => "Above sea level", 1 => "Below sea level", _ => null } : null;
@@ -304,7 +304,7 @@ internal static class ExifDescriptions
             case 0x000F: // GPSTrack
             case 0x0011: // GPSImgDirection
             case 0x0018: // GPSDestBearing
-                return numbers.Count > 0 ? Number(numbers[0]) + "°" : null;
+                return numbers.Count > 0 ? Number(numbers[0]) + "\u00B0" : null;
             case 0x0019: // GPSDestDistanceRef
                 return text switch { "K" => "Kilometres", "M" => "Miles", "N" => "Nautical miles", _ => null };
             case 0x001B: // GPSProcessingMethod

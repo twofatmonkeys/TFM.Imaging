@@ -121,8 +121,9 @@ byte[] any = ImageEncoder.Encode(pixels, ImageFormat.Png, 85);  // format chosen
 | WebP lossless | `Lossless = true`: VP8L in the simple format, alpha when any pixel uses it, every pixel kept exactly (the colour of transparent pixels too). By default it encodes at the effort SkiaSharp uses, libwebp's method 0; `HigherEffort = true` is libwebp's own default, method 4, which takes four to five times as long on a photograph for a file about a sixth smaller (more on flat artwork). `Quality` 1 to 100 (default 80) trades time for size as in libwebp, mostly with `HigherEffort`. The file is byte for byte what libwebp 1.6.0 writes at the same quality and method with `exact` set. |
 | WebP lossy | The default. VP8 as libwebp 1.6.0 writes it at the same quality and method 3, the effort SkiaSharp uses, or method 4 (libwebp's default) with `HigherEffort = true`; the two take the same time and differ in size by a percent or so (with transparency, `HigherEffort` may code the alpha plane twice to keep the smaller). The frame is, on every case tested, byte for byte libwebp's. An image with transparency gets its alpha plane in an ALPH chunk, kept exactly, filtered and compressed as libwebp does by default (the chunk is byte for byte libwebp's), and its colour is treated as libwebp treats it without `exact`: chroma is averaged weighted by alpha, so colour hidden under transparency does not bleed into visible edges, and fully transparent areas are flattened, so the colour under alpha 0 is not kept (use `Lossless` to keep it). The one difference from libwebp's file is the size field of an odd-length `VP8 ` chunk, which libwebp writes one higher to count the pad byte. `Quality` 1 to 100, default 80. |
 
-No encoder writes metadata: no EXIF, GPS, XMP or colour profile, so nothing about where or with what
-a photo was taken carries over. A JPEG side over 65,535 pixels, or a WebP side over 16,383, is
+No encoder writes metadata unless it is given some (`Metadata` on each options record, see
+[Writing metadata into a file](#writing-metadata-into-a-file)): by default there is no EXIF, GPS,
+XMP or colour profile, so nothing about where or with what a photo was taken carries over. A JPEG side over 65,535 pixels, or a WebP side over 16,383, is
 `LimitExceeded`; a format this library cannot write is `Unsupported`. `Encode(pixels, format,
 quality)` uses the defaults apart from quality, which PNG ignores, and writes lossy WebP. The
 `byte[]` overloads allocate only the returned array; the stream overloads write as they go.
@@ -138,6 +139,7 @@ RenderedImage result = ImageRenderer.Render(upload, new RenderOptions
     WebPHigherEffort = false,                                     // WebP only: true is slower and a little smaller
     Background = RgbColour.White,                                 // what transparency becomes in JPEG
     Decode = new ImageDecodeOptions { MaxPixels = 50_000_000 },
+    Metadata = MetadataKinds.IccProfile,                          // what to carry over; None by default
 });
 // result.Bytes, result.Width, result.Height, result.Format
 ```
@@ -435,6 +437,44 @@ ImageMetadata publishable = read.Without(MetadataKinds.Gps);  // the place gone 
 - `ImageMetadata.Without(kinds)` takes kinds out. `Gps` removes the EXIF GPS directory and the
   `exif:GPS...` properties XMP mirrors from it, and takes out XMP that cannot be read, since what
   it says cannot be checked.
+
+### Writing metadata into a file
+
+```csharp
+// Encoding pixels: give the encoder the metadata.
+ImageMetadata metadata = ImageDecoder.ReadMetadata(upload).Without(MetadataKinds.Gps);
+byte[] jpeg = ImageEncoder.EncodeJpeg(pixels, new JpegEncodeOptions { Metadata = metadata });
+byte[] png = ImageEncoder.EncodePng(pixels, new PngEncodeOptions { Metadata = metadata });
+byte[] webp = ImageEncoder.EncodeWebP(pixels, new WebPEncodeOptions { Metadata = metadata });
+
+// Rendering: say which kinds of the source's metadata to carry.
+var rendition = ImageRenderer.Render(upload, new RenderOptions
+{
+    Resize = new ResizeOptions { Width = 1600, Height = 1600 },
+    Metadata = MetadataKinds.IccProfile | MetadataKinds.Exif       // not Gps: the place stays behind
+});
+```
+
+| | EXIF | XMP | ICC profile | IPTC |
+|---|---|---|---|---|
+| JPEG | APP1 | APP1, and Extended XMP when over 65,502 bytes | APP2, in parts when over 65,519 bytes | APP13 image resource |
+| PNG | `eXIf` | `iTXt` | `iCCP` | "Raw profile type iptc" text chunk |
+| WebP | `EXIF` | `XMP ` | `ICCP` | no place for it: left out |
+
+With `Metadata` null, or with nothing in it a format can hold, a file is byte for byte what it is
+without the option. Metadata does not touch the pixels: the same pixels decode with or without it.
+
+An encoder writes metadata as it is given. `ImageRenderer` makes what it carries fit the result:
+the orientation becomes upright, since the pixels were turned; recorded pixel sizes (EXIF, and
+the `tiff:` and `exif:` properties XMP mirrors) become the result's; thumbnails, pictures of the
+source, are dropped; a colour profile is dropped when it is not of the result's colour model (a
+CMYK source rendered to RGB, a grey result with an RGB profile). The default is
+`MetadataKinds.None`.
+
+A JPEG segment holds 64 KiB, so what does not fit is split (XMP, profiles, IPTC) or, for EXIF,
+written without its thumbnail. What still cannot fit (an EXIF block over a segment without a
+thumbnail, an unreadable XMP packet over a segment) is an `ImagingException` with
+`LimitExceeded`.
 
 ## Performance
 

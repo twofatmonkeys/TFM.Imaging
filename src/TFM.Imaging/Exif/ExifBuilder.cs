@@ -58,7 +58,7 @@ public sealed class ExifBuilder
         ArgumentNullException.ThrowIfNull(value);
         foreach (char c in value)
         {
-            if (c is '\0' or > 'ÿ')
+            if (c is '\0' or > '\u00FF')
                 throw new ArgumentException($"EXIF text holds Latin-1 characters only; '{c}' is not one.", nameof(value));
         }
 

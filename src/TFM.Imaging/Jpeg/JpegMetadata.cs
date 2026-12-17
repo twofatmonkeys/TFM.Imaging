@@ -211,4 +211,117 @@ internal static class JpegMetadata
 
         blocks.IccOwned = profile;
     }
+
+    /// <summary>The most a segment's payload can be: its two byte length counts itself.</summary>
+    private const int MaxPayload = 65533;
+
+    /// <summary>The most XMP packet one segment is to hold (XMP specification Part 3, section 1.1.3.1).</summary>
+    internal const int MaxXmpPacket = 65502;
+
+    /// <summary>
+    /// Writes the metadata as segments, in the order writers put them after JFIF's APP0: EXIF,
+    /// XMP (with Extended XMP when it does not fit in one segment), the ICC profile in as many
+    /// parts as it needs, and IPTC as a Photoshop image resource.
+    /// </summary>
+    /// <exception cref="ImagingException">
+    /// <see cref="ImagingErrorKind.LimitExceeded"/> when a block cannot be made to fit the format:
+    /// an EXIF block over one segment even without its thumbnail, an unreadable XMP packet over
+    /// one segment, or a profile over 255 parts.
+    /// </exception>
+    public static void Write(Stream destination, ImageMetadata metadata)
+    {
+        if (metadata.Exif is { } exif)
+            WriteExif(destination, exif);
+        if (metadata.Xmp is { } xmp)
+            WriteXmp(destination, xmp);
+        if (metadata.IccProfile is { } profile)
+            WriteIcc(destination, profile.Data.Span);
+        if (metadata.Iptc is { } iptc)
+            WriteResources(destination, PhotoshopResources.Wrap(PhotoshopResources.IptcId, iptc.Data.Span));
+    }
+
+    private static void WriteExif(Stream destination, ExifData exif)
+    {
+        if (exif.Count == 0 && exif.Unnamed.Length == 0)
+            return;
+
+        // The thumbnail is the one part of a block that can be given up to make it fit.
+        byte[] block = exif.ToBlock();
+        int room = MaxPayload - ExifPrefix.Length;
+        if (block.Length > room && !exif.Thumbnail.IsEmpty)
+            block = ExifBuilder.From(exif).RemoveDirectory(ExifDirectory.Thumbnail).Build().ToBlock();
+        if (block.Length > room)
+            throw ImagingException.LimitExceeded(ImageFormat.Jpeg, $"The EXIF block is {block.Length:N0} bytes; a JPEG segment holds {room:N0}.");
+
+        WriteSegment(destination, App1, ExifPrefix, default, block);
+    }
+
+    private static void WriteXmp(Stream destination, XmpData xmp)
+    {
+        // A packet read from a JPEG with Extended XMP is split again from its merged properties;
+        // any other is written as it stands when it fits.
+        ReadOnlyMemory<byte> main = xmp.Packet;
+        byte[]? extended = null;
+        string? guid = null;
+        if (xmp.HasExtensions || main.Length > MaxXmpPacket)
+        {
+            if (!xmp.IsReadable)
+                throw ImagingException.LimitExceeded(ImageFormat.Jpeg, $"The XMP packet is {main.Length:N0} bytes, a JPEG segment holds {MaxXmpPacket:N0}, and the packet cannot be read to be split.");
+            (byte[] split, extended, guid) = XmpBuilder.From(xmp).BuildForJpeg(MaxXmpPacket);
+            main = split;
+        }
+
+        WriteSegment(destination, App1, XmpPrefix, default, main.Span);
+        if (extended is null)
+            return;
+
+        // Each part: the GUID, the whole packet's length, and where this part goes in it.
+        const int PartSize = MaxPayload - ExtendedXmpHeaderLength;
+        Span<byte> header = stackalloc byte[40];
+        Encoding.ASCII.GetBytes(guid!, header);
+        BinaryPrimitives.WriteUInt32BigEndian(header[32..], (uint)extended.Length);
+        for (int at = 0; at < extended.Length; at += PartSize)
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(header[36..], (uint)at);
+            WriteSegment(destination, App1, ExtendedXmpPrefix, header, extended.AsSpan(at, Math.Min(PartSize, extended.Length - at)));
+        }
+    }
+
+    private static void WriteIcc(Stream destination, ReadOnlySpan<byte> profile)
+    {
+        const int PartSize = MaxPayload - 14;
+        int parts = (profile.Length + PartSize - 1) / PartSize;
+        if (parts > 255)
+            throw ImagingException.LimitExceeded(ImageFormat.Jpeg, $"The ICC profile is {profile.Length:N0} bytes; a JPEG holds one of up to {255 * PartSize:N0}.");
+
+        Span<byte> numbering = stackalloc byte[2];
+        numbering[1] = (byte)parts;
+        for (int part = 0; part < parts; part++)
+        {
+            numbering[0] = (byte)(part + 1);
+            int at = part * PartSize;
+            WriteSegment(destination, App2, IccPrefix, numbering, profile.Slice(at, Math.Min(PartSize, profile.Length - at)));
+        }
+    }
+
+    /// <summary>Image resources as APP13 segments; resources longer than one segment run on into the next.</summary>
+    internal static void WriteResources(Stream destination, ReadOnlySpan<byte> resources)
+    {
+        int partSize = MaxPayload - PhotoshopResources.App13Prefix.Length;
+        for (int at = 0; at < resources.Length; at += partSize)
+            WriteSegment(destination, App13, PhotoshopResources.App13Prefix, default, resources.Slice(at, Math.Min(partSize, resources.Length - at)));
+    }
+
+    /// <summary>One segment: the marker, the length of all that follows it, and the payload in up to three pieces.</summary>
+    private static void WriteSegment(Stream destination, byte marker, ReadOnlySpan<byte> prefix, ReadOnlySpan<byte> header, ReadOnlySpan<byte> data)
+    {
+        Span<byte> start = stackalloc byte[4];
+        start[0] = 0xFF;
+        start[1] = marker;
+        BinaryPrimitives.WriteUInt16BigEndian(start[2..], (ushort)(2 + prefix.Length + header.Length + data.Length));
+        destination.Write(start);
+        destination.Write(prefix);
+        destination.Write(header);
+        destination.Write(data);
+    }
 }

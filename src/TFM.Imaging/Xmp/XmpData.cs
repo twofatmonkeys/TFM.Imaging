@@ -212,6 +212,17 @@ public sealed class XmpData
     /// <summary>The packet as stored: XML, with its <c>xpacket</c> wrapper when the file has one.</summary>
     public ReadOnlyMemory<byte> Packet => _packet;
 
+    /// <summary>Whether a JPEG stored part of the metadata beside the packet, as Extended XMP.</summary>
+    internal bool HasExtensions => _extensions.Length > 0;
+
+    /// <summary>
+    /// The metadata as one packet, for a container that holds XMP whole: the packet itself, or,
+    /// when a JPEG had split it, one rebuilt from all its properties. An unreadable packet is
+    /// given as it is.
+    /// </summary>
+    internal ReadOnlyMemory<byte> WholePacket =>
+        HasExtensions && IsReadable ? XmpBuilder.From(this).Build().Packet : _packet;
+
     /// <summary>Whether the packet could be read. When not, there are no properties.</summary>
     public bool IsReadable
     {
@@ -430,6 +441,6 @@ public sealed class XmpData
         }
 
         string text = encoding.GetString(packet);
-        return text.Length > 0 && text[0] == '﻿' ? text[1..] : text;
+        return text.Length > 0 && text[0] == '\uFEFF' ? text[1..] : text;
     }
 }

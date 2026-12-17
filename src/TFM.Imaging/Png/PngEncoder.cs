@@ -31,6 +31,8 @@ internal static class PngEncoder
         header[8] = 8;
         header[9] = colourType;
         WriteChunk(destination, "IHDR"u8, header);
+        if (options.Metadata is { IsEmpty: false } metadata)
+            PngMetadata.Write(destination, metadata);
 
         using (var idat = new IdatStream(destination))
         using (var zlib = OpenDeflate(idat, options.Compression))
@@ -104,7 +106,7 @@ internal static class PngEncoder
         return candidates.Slice(best * length, length);
     }
 
-    private static void WriteChunk(Stream destination, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+    internal static void WriteChunk(Stream destination, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
     {
         Span<byte> prefix = stackalloc byte[8];
         BinaryPrimitives.WriteUInt32BigEndian(prefix, (uint)data.Length);

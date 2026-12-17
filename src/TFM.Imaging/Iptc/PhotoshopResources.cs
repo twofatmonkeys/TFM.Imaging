@@ -76,4 +76,15 @@ internal ref struct PhotoshopResources(ReadOnlySpan<byte> data)
         start = length = 0;
         return false;
     }
+
+    /// <summary>One resource with no name: "8BIM", the identifier, an empty Pascal string, the length and the data, padded to even.</summary>
+    public static byte[] Wrap(ushort id, ReadOnlySpan<byte> data)
+    {
+        var resource = new byte[12 + data.Length + (data.Length & 1)];
+        "8BIM"u8.CopyTo(resource);
+        BinaryPrimitives.WriteUInt16BigEndian(resource.AsSpan(4), id);
+        BinaryPrimitives.WriteUInt32BigEndian(resource.AsSpan(8), (uint)data.Length);
+        data.CopyTo(resource.AsSpan(12));
+        return resource;
+    }
 }

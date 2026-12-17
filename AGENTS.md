@@ -27,7 +27,8 @@ package. Do not split processing into a separate package.
 | IPTC-IIM: read from JPEG (APP13 image resources), TIFF and PNG raw profiles (`IptcData`) | Shipped |
 | HEIC and AVIF containers: recognised, identified (size, orientation) and read for EXIF, XMP and the colour profile; pictures not decoded | Shipped |
 | Metadata builders and block writers: `ExifBuilder`, `ExifData.ToBlock`, `XmpBuilder`, `IptcBuilder`, `ImageMetadata.Without` | Shipped |
-| Metadata: writing on encode; rewriting a file | Planned |
+| Metadata written on encode (`Metadata` on each encode options record) and carried by `ImageRenderer` (`RenderOptions.Metadata`) | Shipped |
+| Metadata: rewriting a file without touching its pixels | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
@@ -105,9 +106,10 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   level 1 on .NET 10 wrote files 71% larger than Balanced (up to 662%) against 8.8% (at most 23.5%) for level 2 (December 2026).
   Measured and rejected: run-length-only for Fastest (up to 114% larger on flat graphics) and
   level 9 Filtered for Smallest (larger than Balanced on some files). Sizes are not guaranteed to
-  be ordered by level, so no test asserts that. No encoder writes metadata.
-- Lossless WebP: `WebP/WebPEncoder.cs` writes RIFF + one `VP8L` chunk (no VP8X, so no metadata;
-  sides up to 16,383); `WebP/Lossless/Vp8LEncoder.cs` and its helpers (`Vp8LBackwardRefs*`,
+  be ordered by level, so no test asserts that. No encoder writes metadata unless its options
+  carry some (see "Writing metadata into files" below).
+- Lossless WebP: `WebP/WebPEncoder.cs` writes RIFF + one `VP8L` chunk (no VP8X unless there is
+  metadata to carry; sides up to 16,383); `WebP/Lossless/Vp8LEncoder.cs` and its helpers (`Vp8LBackwardRefs*`,
   `Vp8LHistogram*`, `Vp8LPredictorEncoder`, `Vp8LEntropy`, `Vp8LHuffmanEncoder`, `Vp8LBitWriter`)
   port libwebp 1.6.0's lossless encoder at methods 0 to 4 with `exact` on. From method 1: entropy
   analysis picks palette or subtract green, predictor and cross-colour; hash-chain LZ77 (standard
@@ -229,7 +231,7 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   comparing within 0.004, and requires a tone curve that is not linear. Do not replace that with
   a table of colorants or a match on description strings. No pixel conversion: that is out of
   scope. Where the profile is: JPEG APP2 `ICC_PROFILE` parts (must be exactly 1 to N of N, any
-  order), PNG `iCCP` (through `Internal/Inflater`, which stops at `MaxBlockBytes`), WebP `ICCP`,
+  order), PNG `iCCP` (through `Internal/Zlib`, which stops inflating at `MaxBlockBytes`), WebP `ICCP`,
   TIFF tag 34675.
 - XMP (`Xmp/`): `XmpData` keeps the packet's bytes and parses on first use, so carrying a packet
   costs nothing and an unreadable one is still carried (`IsReadable` false, no properties).
@@ -295,6 +297,21 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
     what they produce for `tests/fixtures/verify_metadata.py`, which checks it with Pillow,
     Python's XML parser and its own walk of the IIM datasets. Run it before committing a change
     to any writer.
+- Writing metadata into files. `Metadata` (an `ImageMetadata`) on `JpegEncodeOptions`,
+  `PngEncodeOptions` and `WebPEncodeOptions`; null or empty takes the code path there always
+  was, so every byte-for-byte pin holds, and `MetadataEncodeTests` asserts the bytes are equal.
+  Each format's `<Format>Metadata.Write` (WebP: `WebPEncoder.WriteExtended`) is the one place its
+  metadata is laid out, for the encoder and for the rewriter. JPEG: after JFIF's APP0, APP1 EXIF
+  (without its thumbnail if that is what makes it too big), APP1 XMP, APP2 profile parts of
+  65,519 bytes, APP13 IPTC as an image resource. XMP over 65,502 bytes, or read from a JPEG that
+  had split it, goes through `XmpBuilder.BuildForJpeg`: the largest properties move to an
+  Extended XMP packet named by its MD5 (`Internal/Md5.cs`: the platform's MD5 does not exist in a
+  browser) until the main packet fits. PNG: iCCP, eXIf, iTXt and a zTXt raw profile for IPTC,
+  between IHDR and IDAT. WebP: metadata forces the extended layout (VP8X flags 0x20 profile, 0x10
+  alpha, 0x08 EXIF, 0x04 XMP; order ICCP, ALPH, image, EXIF, XMP); it has no place for IPTC.
+  Encoders write what they are given; `ImageRenderer.MetadataFor` is where metadata is made to
+  fit a result (orientation upright, sizes updated, thumbnails dropped, a profile of another
+  colour model dropped). `RenderOptions.Metadata` defaults to `None`: keep it so.
 - `Internal/MetadataDates.Create` is the one place a clock time and a UTC offset from a file
   become a `DateTimeOffset`: both can parse and still not make a date the type holds (an offset
   past 14 hours, an instant before year 1). EXIF, XMP and IPTC dates all go through it; building

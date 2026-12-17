@@ -120,7 +120,7 @@ internal static class JpegEncoder
         var writer = new JpegWriter(destination);
         try
         {
-            WriteHeaders(ref writer, components, width, height, luminance, chrominance, grey);
+            WriteHeaders(ref writer, components, width, height, luminance, chrominance, grey, options.Metadata);
 
             Span<uint> divisors = stackalloc uint[2 * JpegFdct.DivisorsLength];
             JpegFdct.Divisors(luminance, divisors[..JpegFdct.DivisorsLength]);
@@ -164,12 +164,20 @@ internal static class JpegEncoder
 
     /// <summary>jcmarker.c order: SOI, JFIF APP0, a DQT per table, SOF0, a DHT per table, SOS.</summary>
     private static void WriteHeaders(ref JpegWriter writer, Component[] components, int width, int height,
-        ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> chrominance, bool grey)
+        ReadOnlySpan<byte> luminance, ReadOnlySpan<byte> chrominance, bool grey, ImageMetadata? metadata)
     {
         writer.WriteMarker(0xD8);
 
         writer.WriteMarker(0xE0);
         writer.WriteBytes([0x00, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+
+        // Metadata segments go straight after JFIF's, where readers look for them.
+        if (metadata is not null && !metadata.IsEmpty)
+        {
+            using var segments = new Internal.PooledStream(4096);
+            JpegMetadata.Write(segments, metadata);
+            writer.WriteBytes(segments.Written);
+        }
 
         WriteQuantTable(ref writer, 0, luminance);
         if (!grey)

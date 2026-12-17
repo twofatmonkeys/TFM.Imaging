@@ -28,6 +28,21 @@ public sealed record RenderOptions
 
     /// <summary>Limits for reading the source. Defaults to <see cref="ImageDecodeOptions.Default"/>.</summary>
     public ImageDecodeOptions Decode { get; init; } = ImageDecodeOptions.Default;
+
+    /// <summary>
+    /// Which kinds of the source's metadata to carry into the result. Defaults to
+    /// <see cref="MetadataKinds.None"/>: nothing about where or with what the image was taken
+    /// leaves with it. <see cref="MetadataKinds.IccProfile"/> alone keeps colours meaning what
+    /// they meant, which matters for a source in a space wider than sRGB.
+    /// </summary>
+    /// <remarks>
+    /// What is carried is made to fit the result: the orientation is set to upright, since the
+    /// pixels have been turned; recorded pixel sizes become the result's; the embedded thumbnail,
+    /// a picture of the source, is dropped; a colour profile is dropped when it is not of the
+    /// result's colour model (a CMYK source becomes RGB, a grey result has no use for an RGB
+    /// profile). WebP has no place for IPTC, which is left out there.
+    /// </remarks>
+    public MetadataKinds Metadata { get; init; } = MetadataKinds.None;
 }
 
 /// <summary>The encoded result of <see cref="ImageRenderer.Render"/>.</summary>
@@ -95,11 +110,12 @@ public static class ImageRenderer
             }
 
             using var upright = (resized ?? decoded).Orient();
+            var metadata = options.Metadata == MetadataKinds.None ? null : MetadataFor(source, options.Metadata, upright);
             var bytes = options.Format switch
             {
-                ImageFormat.Jpeg => ImageEncoder.EncodeJpeg(upright, new JpegEncodeOptions { Quality = options.Quality, Background = options.Background }),
-                ImageFormat.WebP => ImageEncoder.EncodeWebP(upright, new WebPEncodeOptions { Quality = options.Quality, HigherEffort = options.WebPHigherEffort }),
-                _ => ImageEncoder.EncodePng(upright)
+                ImageFormat.Jpeg => ImageEncoder.EncodeJpeg(upright, new JpegEncodeOptions { Quality = options.Quality, Background = options.Background, Metadata = metadata }),
+                ImageFormat.WebP => ImageEncoder.EncodeWebP(upright, new WebPEncodeOptions { Quality = options.Quality, HigherEffort = options.WebPHigherEffort, Metadata = metadata }),
+                _ => ImageEncoder.EncodePng(upright, new PngEncodeOptions { Metadata = metadata })
             };
             return new RenderedImage(bytes, upright.Width, upright.Height, options.Format);
         }
@@ -107,5 +123,74 @@ public static class ImageRenderer
         {
             resized?.Dispose();
         }
+    }
+
+    /// <summary>
+    /// The source's metadata of the kinds asked for, changed to describe <paramref name="output"/>
+    /// rather than the source: see <see cref="RenderOptions.Metadata"/>. <see langword="null"/>
+    /// when nothing is left to carry.
+    /// </summary>
+    private static ImageMetadata? MetadataFor(ReadOnlyMemory<byte> source, MetadataKinds kinds, PixelImage output)
+    {
+        var read = ImageDecoder.ReadMetadata(source, new MetadataReadOptions { Kinds = kinds });
+        if (read.IsEmpty)
+            return null;
+
+        var exif = read.Exif;
+        if (exif is not null)
+        {
+            var builder = ExifBuilder.From(exif)
+                .RemoveDirectory(ExifDirectory.Thumbnail)
+                .Remove(0x0100, ExifDirectory.Primary)
+                .Remove(0x0101, ExifDirectory.Primary);
+
+            // An Orientation is written only where there was a block to say it in: a block that
+            // holds the GPS directory alone is left as that.
+            if ((kinds & MetadataKinds.Exif) != 0)
+                builder.SetOrientation(ImageOrientation.TopLeft);
+            if (exif.Find(0xA002, ExifDirectory.Exif) is not null)
+                builder.SetLong(0xA002, ExifDirectory.Exif, (uint)output.Width);
+            if (exif.Find(0xA003, ExifDirectory.Exif) is not null)
+                builder.SetLong(0xA003, ExifDirectory.Exif, (uint)output.Height);
+            exif = builder.Build();
+        }
+
+        var xmp = read.Xmp;
+        if (xmp is { IsReadable: true } && xmp.Properties.Any(IsAboutThePixels))
+        {
+            var builder = XmpBuilder.From(xmp);
+            string width = output.Width.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string height = output.Height.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            foreach (var property in xmp.Properties.Where(IsAboutThePixels))
+            {
+                switch (property.Name)
+                {
+                    case "Orientation": builder.Set(property.Namespace, property.Name, "1"); break;
+                    case "ImageWidth" or "PixelXDimension": builder.Set(property.Namespace, property.Name, width); break;
+                    case "ImageLength" or "PixelYDimension": builder.Set(property.Namespace, property.Name, height); break;
+                    default: builder.Remove(property.Namespace, property.Name); break;
+                }
+            }
+
+            xmp = builder.Build();
+        }
+
+        var profile = read.IccProfile;
+        var model = output.Layout == PixelLayout.Grey8 ? IccColourSpace.Grey : IccColourSpace.Rgb;
+        if (profile is not null && profile.ColourSpace != model)
+            profile = null;
+
+        var metadata = new ImageMetadata { Exif = exif, Xmp = xmp, IccProfile = profile, Iptc = read.Iptc };
+        return metadata.IsEmpty ? null : metadata;
+
+        // The properties XMP mirrors from TIFF and EXIF that describe the stored pixels, and the
+        // thumbnails XMP can hold: all of them describe the source.
+        static bool IsAboutThePixels(XmpProperty property) => property.Namespace switch
+        {
+            XmpNamespaces.Tiff => property.Name is "Orientation" or "ImageWidth" or "ImageLength",
+            XmpNamespaces.Exif => property.Name is "PixelXDimension" or "PixelYDimension",
+            XmpNamespaces.Xmp => property.Name is "Thumbnails",
+            _ => false
+        };
     }
 }

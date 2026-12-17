@@ -66,7 +66,7 @@ public class MetadataWriteTests
 
         var built = new ExifBuilder()
             .SetText(0x010F, ExifDirectory.Primary, "Acme")
-            .SetText(0x013B, ExifDirectory.Primary, "Zoë")
+            .SetText(0x013B, ExifDirectory.Primary, "Zo\u00EB")
             .SetOrientation(ImageOrientation.RightTop)
             .SetRational(0x829D, ExifDirectory.Exif, new Rational(28, 10))
             .SetSignedRational(0x9204, ExifDirectory.Exif, new Rational(-1, 3))
@@ -84,7 +84,7 @@ public class MetadataWriteTests
         foreach (var exif in new[] { built, ExifReader.Read(built.ToBlock())! })
         {
             Assert.Equal("Acme", exif.Find("Make")!.Text);
-            Assert.Equal("Zoë", exif.Find("Artist")!.Text);
+            Assert.Equal("Zo\u00EB", exif.Find("Artist")!.Text);
             Assert.Equal(ImageOrientation.RightTop, exif.Orientation);
             Assert.Equal("f/2.8", exif.Find("FNumber")!.Description);
             Assert.Equal(new Rational(-1, 3), exif.Find("ExposureBiasValue")!.Rationals[0]);
@@ -189,7 +189,7 @@ public class MetadataWriteTests
     {
         var builder = new ExifBuilder();
 
-        Assert.Throws<ArgumentException>(() => builder.SetText(0x010F, ExifDirectory.Primary, "日本"));
+        Assert.Throws<ArgumentException>(() => builder.SetText(0x010F, ExifDirectory.Primary, "\u65E5\u672C"));
         Assert.Throws<ArgumentException>(() => builder.SetText(0x010F, ExifDirectory.Primary, "a\0b"));
         Assert.Throws<ArgumentException>(() => builder.SetLong(0x8769, ExifDirectory.Primary, 8));
         Assert.Throws<ArgumentException>(() => builder.SetLong(0x8825, ExifDirectory.Exif, 8));
@@ -255,7 +255,7 @@ public class MetadataWriteTests
         var xmp = new XmpBuilder()
             .SetLocalised(XmpNamespaces.Dc, "title", "Hafen", "de")
             .SetLocalised(XmpNamespaces.Dc, "title", "Harbour <at> dusk & \"more\"")
-            .SetLocalised(XmpNamespaces.Dc, "title", "Hafen bei Dämmerung \U0001F305", "de")
+            .SetLocalised(XmpNamespaces.Dc, "title", "Hafen bei D\u00E4mmerung \U0001F305", "de")
             .SetItems(XmpNamespaces.Dc, "subject", ["harbour", "", "a\r\nb\tc"])
             .SetItems(XmpNamespaces.Dc, "creator", ["Ada", "Bob"], XmpValueKind.Seq)
             .Set(XmpNamespaces.Xmp, "Rating", "5")
@@ -271,7 +271,7 @@ public class MetadataWriteTests
 
         Assert.True(xmp.IsReadable);
         Assert.Equal("Harbour <at> dusk & \"more\"", xmp.Title);
-        Assert.Equal("Hafen bei Dämmerung \U0001F305", xmp.GetLocalisedText(XmpNamespaces.Dc, "title", "de"));
+        Assert.Equal("Hafen bei D\u00E4mmerung \U0001F305", xmp.GetLocalisedText(XmpNamespaces.Dc, "title", "de"));
         Assert.Equal(["x-default", "de"], xmp.Find(XmpNamespaces.Dc, "title")!.Children.Select(c => c.Language));
         Assert.Equal(["harbour", "", "a\r\nb\tc"], xmp.Keywords);
         Assert.Equal(XmpValueKind.Seq, xmp.Find(XmpNamespaces.Dc, "creator")!.Kind);
@@ -354,7 +354,7 @@ public class MetadataWriteTests
     {
         var iptc = new IptcBuilder()
             .Set(2, 5, "old title")
-            .Set(2, 5, "Harbour – café")
+            .Set(2, 5, "Harbour \u2013 caf\u00E9")
             .Add(2, 80, "Ada")
             .Add(2, 80, "Bob")
             .SetKeywords(["one", "two"])
@@ -365,7 +365,7 @@ public class MetadataWriteTests
             .Remove(2, 110)
             .Build();
 
-        Assert.Equal("Harbour – café", iptc.ObjectName);
+        Assert.Equal("Harbour \u2013 caf\u00E9", iptc.ObjectName);
         Assert.Equal(["Ada", "Bob"], iptc.Bylines);
         Assert.Equal(["harbour", "dusk"], iptc.Keywords);
         Assert.Equal(40_000, iptc.Caption!.Length);

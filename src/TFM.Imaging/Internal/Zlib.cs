@@ -5,10 +5,11 @@ using System.Runtime.InteropServices;
 namespace TFM.Imaging.Internal;
 
 /// <summary>
-/// Inflates a small zlib stream whose inflated size is not known beforehand, as compressed
-/// metadata is stored, up to a limit: a few bytes of zlib data can claim to expand without end.
+/// Compresses and decompresses the small zlib streams metadata is stored in. Inflating is to a
+/// limit, since the inflated size is not known beforehand and a few bytes of zlib data can claim
+/// to expand without end.
 /// </summary>
-internal static class Inflater
+internal static class Zlib
 {
     /// <summary>
     /// The inflated bytes, or <see langword="null"/> when the stream is not valid zlib data or
@@ -62,5 +63,14 @@ internal static class Inflater
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>The data as a zlib stream.</summary>
+    public static byte[] Deflate(ReadOnlySpan<byte> data)
+    {
+        using var compressed = new MemoryStream(Math.Max(64, data.Length / 2));
+        using (var deflate = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+            deflate.Write(data);
+        return compressed.ToArray();
     }
 }

@@ -18,14 +18,20 @@ internal static class XmpWriter
 {
     private const string PacketId = "W5M0MpCehiHzreSzNTczkc9d";
 
-    public static byte[] Write(IReadOnlyList<XmpProperty> properties, IReadOnlyDictionary<string, string> prefixes)
+    /// <param name="properties">The top-level properties.</param>
+    /// <param name="prefixes">The prefix of every namespace the properties use.</param>
+    /// <param name="wrapper">
+    /// Whether to write the <c>xpacket</c> wrapper. Extended XMP is stored without one.
+    /// </param>
+    public static byte[] Write(IReadOnlyList<XmpProperty> properties, IReadOnlyDictionary<string, string> prefixes, bool wrapper = true)
     {
         var used = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var property in properties)
             CollectNamespaces(property, prefixes, used);
 
         var xml = new StringBuilder(1024);
-        xml.Append("<?xpacket begin=\"﻿\" id=\"").Append(PacketId).Append("\"?>\n");
+        if (wrapper)
+            xml.Append("<?xpacket begin=\"\uFEFF\" id=\"").Append(PacketId).Append("\"?>\n");
         xml.Append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n");
         xml.Append("<rdf:RDF xmlns:rdf=\"").Append(XmpNamespaces.Rdf).Append("\">\n");
         xml.Append("<rdf:Description rdf:about=\"\"");
@@ -48,7 +54,9 @@ internal static class XmpWriter
             xml.Append("</rdf:Description>\n");
         }
 
-        xml.Append("</rdf:RDF>\n</x:xmpmeta>\n<?xpacket end=\"w\"?>");
+        xml.Append("</rdf:RDF>\n</x:xmpmeta>");
+        if (wrapper)
+            xml.Append("\n<?xpacket end=\"w\"?>");
         return Encoding.UTF8.GetBytes(xml.ToString());
     }
 
@@ -168,7 +176,7 @@ internal static class XmpWriter
                     xml.Append("&#13;");
                     break;
                 case < ' ' when c is not ('\t' or '\n'):
-                case '￾' or '￿':
+                case '\uFFFE' or '\uFFFF':
                     break;
                 default:
                     if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))

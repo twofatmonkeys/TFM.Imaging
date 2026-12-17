@@ -73,7 +73,7 @@ internal static class PngMetadata
         if (nameEnd is < 1 or > 79 || nameEnd + 2 >= payload.Length || payload.Span[nameEnd + 1] != 0)
             return null;
 
-        return Inflater.TryInflate(payload[(nameEnd + 2)..], maxBytes);
+        return Zlib.TryInflate(payload[(nameEnd + 2)..], maxBytes);
     }
 
     /// <summary>
@@ -107,7 +107,7 @@ internal static class PngMetadata
         }
         else if (compressed == 1 && method == 0)
         {
-            blocks.XmpOwned = Inflater.TryInflate(payload[at..], maxBytes);
+            blocks.XmpOwned = Zlib.TryInflate(payload[at..], maxBytes);
         }
     }
 
@@ -121,7 +121,7 @@ internal static class PngMetadata
     {
         if (compressed)
         {
-            if (text.IsEmpty || text.Span[0] != 0 || Inflater.TryInflate(text[1..], Math.Min(maxBytes, int.MaxValue / 3) * 3) is not { } inflated)
+            if (text.IsEmpty || text.Span[0] != 0 || Zlib.TryInflate(text[1..], Math.Min(maxBytes, int.MaxValue / 3) * 3) is not { } inflated)
                 return;
             text = inflated;
         }
@@ -172,5 +172,56 @@ internal static class PngMetadata
             blocks.Iptc = profile;
         else
             blocks.TakeIptcFrom(profile, maxBytes);
+    }
+
+    /// <summary>
+    /// Writes the metadata as chunks, to go between IHDR and the image data: the profile as iCCP
+    /// (which must come before the pixels), EXIF as eXIf, XMP as an uncompressed iTXt as its
+    /// specification asks, and IPTC as the "Raw profile type iptc" text chunk, PNG having no
+    /// chunk of its own for it.
+    /// </summary>
+    public static void Write(Stream destination, ImageMetadata metadata)
+    {
+        if (metadata.IccProfile is { } profile)
+        {
+            // The name is for people; readers ignore it. Method 0 is deflate.
+            byte[] compressed = Zlib.Deflate(profile.Data.Span);
+            byte[] payload = [.. "ICC Profile\0\0"u8, .. compressed];
+            PngEncoder.WriteChunk(destination, "iCCP"u8, payload);
+        }
+
+        if (metadata.Exif is { } exif && (exif.Count > 0 || exif.Unnamed.Length > 0))
+            PngEncoder.WriteChunk(destination, "eXIf"u8, exif.ToBlock());
+
+        if (metadata.Xmp is { } xmp)
+        {
+            // Keyword, not compressed, method 0, no language tag, no translated keyword.
+            byte[] payload = [.. XmpKeyword, 0, 0, 0, 0, .. xmp.WholePacket.Span];
+            PngEncoder.WriteChunk(destination, "iTXt"u8, payload);
+        }
+
+        if (metadata.Iptc is { } iptc)
+        {
+            byte[] text = RawProfileText("iptc", PhotoshopResources.Wrap(PhotoshopResources.IptcId, iptc.Data.Span));
+            byte[] payload = [.. RawIptcKeyword, 0, .. Zlib.Deflate(text)];
+            PngEncoder.WriteChunk(destination, "zTXt"u8, payload);
+        }
+    }
+
+    /// <summary>ImageMagick's text form of a profile: a line with its name, a line with its length, then hexadecimal, 36 bytes to a line.</summary>
+    private static byte[] RawProfileText(string name, ReadOnlySpan<byte> profile)
+    {
+        var text = new System.Text.StringBuilder(profile.Length * 2 + profile.Length / 36 + 32);
+        text.Append('\n').Append(name).Append('\n');
+        text.Append(profile.Length.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(8)).Append('\n');
+        for (int i = 0; i < profile.Length; i++)
+        {
+            text.Append(profile[i].ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
+            if (i % 36 == 35)
+                text.Append('\n');
+        }
+
+        text.Append('\n');
+        return System.Text.Encoding.ASCII.GetBytes(text.ToString());
     }
 }
