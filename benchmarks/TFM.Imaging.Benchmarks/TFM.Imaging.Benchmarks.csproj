@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Measures TFM.Imaging against SixLabors.ImageSharp and SkiaSharp on the corpus from
-    ..\corpus\generate_corpus.py. Both are referenced here only, for comparison; neither is ever
-    a dependency of the TFM.Imaging package.
+    Measures TFM.Imaging against SixLabors.ImageSharp, SkiaSharp and MetadataExtractor on the
+    corpus from ..\corpus\generate_corpus.py. They are referenced here only, for comparison; none
+    is ever a dependency of the TFM.Imaging package.
   -->
 
   <ItemGroup>
@@ -18,6 +18,9 @@
     <!-- 3.119.2 is the version the TFM server projects use, so it is the "before" for decoding,
          resizing and encoding there. -->
     <PackageReference Include="SkiaSharp" Version="3.119.2" />
+    <!-- 2.9.3 is the version the TFM server projects read metadata with, so it is the "before"
+         for MetadataBenchmarks. -->
+    <PackageReference Include="MetadataExtractor" Version="2.9.3" />
   </ItemGroup>
 
 </Project>

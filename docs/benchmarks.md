@@ -1,6 +1,7 @@
 # Benchmarks
 
-TFM.Imaging against SixLabors.ImageSharp 3.1.12, the version TFM.Scryber.Core 1.x shipped.
+TFM.Imaging against SixLabors.ImageSharp 3.1.12, the version TFM.Scryber.Core 1.x shipped, against
+SkiaSharp, and for metadata against MetadataExtractor.
 
 Machine: Intel Core Ultra 7 165H (16 cores, 22 threads), Windows 11, .NET 10.0.16, x64. Raw results
 are in [benchmarks/results](../benchmarks/results); the harness is described in
@@ -513,6 +514,50 @@ encode, which is the returned file within about 0.2%. Raw:
   0.71x to 0.79x on the real photographs; unrelated to this change.
 - Measured and not taken: run-length-only (as fast as level 1 but up to 114% larger than
   Balanced on flat graphics) and level 9 Filtered for Smallest (larger than Balanced on some files).
+
+## Metadata against MetadataExtractor
+
+`MetadataBenchmarks`, against MetadataExtractor 2.9.3, the library a media catalogue would
+otherwise read metadata with. The input is a corpus photograph (1024x768) given what a camera and
+an editor leave in one, written by this library's own `MetadataRewriter`: an EXIF block of about
+50 entries with a GPS directory, an 8 KiB maker note and a thumbnail, an XMP packet of 24
+properties, an ICC profile and 17 IPTC datasets. MetadataExtractor reads every directory from these files
+(EXIF, GPS, the thumbnail's, XMP, ICC, the Photoshop resources and IPTC) and throws nothing
+inside, so both sides do the same work.
+
+This run was on a different machine from the tables above: Intel Xeon Gold 6138 (20 cores),
+Windows 11, .NET 10.0.16, x64, 6 warm-up and 12 measured iterations (December 2026). Mean
+microseconds; raw results in `benchmarks/results/metadata/`.
+
+| Work | File | MetadataExtractor | TFM.Imaging | Time | Allocated |
+|---|---|---:|---:|---:|---:|
+| Read | JPEG | 313 | 18.5 | 0.06x | 28.9 KB against 168 KB |
+| Read | PNG | 325 | 44.8 | 0.14x | 30.3 KB against 167 KB |
+| Read | WebP | 278 | 14.1 | 0.05x | 24.8 KB against 191 KB |
+| Read and describe every value | JPEG | 489 | 107 | 0.22x | 66.9 KB against 193 KB |
+| Read and describe every value | PNG | 692 | 158 | 0.23x | 68.3 KB against 192 KB |
+| Read and describe every value | WebP | 425 | 103 | 0.24x | 62.8 KB against 214 KB |
+| GPS position only | JPEG | 315 | 5.5 | 0.02x | 3.3 KB against 169 KB |
+| GPS position only | PNG | 337 | 5.9 | 0.02x | 3.3 KB against 168 KB |
+| GPS position only | WebP | 286 | 5.3 | 0.02x | 3.3 KB against 192 KB |
+
+- **Read** is each library's call that finds and parses the metadata. MetadataExtractor parses
+  everything then; TFM.Imaging parses EXIF and leaves the XMP packet until a property is asked
+  for, which is most of the difference. The PNG is slower than the others because its profile has
+  to be inflated.
+- **Read and describe** is the catalogue's whole job: every EXIF value as text, every XMP
+  property, the profile's name, every IPTC dataset. Both sides have then parsed and formatted
+  everything, so this is the like-for-like row: 4.1 to 4.6 times faster.
+- **GPS position only** asks one question. `MetadataReadOptions.Kinds = Gps` reads the GPS
+  directory and nothing else; MetadataExtractor has no way to read less than everything.
+- MetadataExtractor's own timings varied by 6% to 25% from iteration to iteration (TFM.Imaging's
+  by 1% to 4%), so read its figures as about 0.3 ms rather than to the microsecond.
+
+Writing has no counterpart, since MetadataExtractor only reads. Removing all metadata without
+re-encoding (`MetadataRewriter.Strip`) took 8 microseconds for the 42 KB WebP, 146 for the 119 KB
+JPEG and 486 for the 1 MB PNG: the time is the copy of the file. Removing only the GPS position
+took 112, 301 and 886, since the EXIF block and the XMP packet are read and the EXIF block is
+written again.
 
 ## Reproduce
 

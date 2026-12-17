@@ -1,8 +1,8 @@
 # Benchmarks
 
-Measures TFM.Imaging against SixLabors.ImageSharp 3.1.12 (the version TFM.Scryber.Core shipped) and
-SkiaSharp 3.119.2 (the version server-side image pipelines use) on a generated corpus that also
-holds four real photographs. Results: [docs/benchmarks.md](../docs/benchmarks.md) and `results/`.
+Measures TFM.Imaging against SixLabors.ImageSharp 3.1.12 (the version TFM.Scryber.Core shipped),
+SkiaSharp 3.119.2 (the version server-side image pipelines use) and MetadataExtractor 2.9.3 (for
+reading metadata) on a generated corpus that also holds four real photographs. Results: [docs/benchmarks.md](../docs/benchmarks.md) and `results/`.
 
 ## Run
 
@@ -106,6 +106,7 @@ pass-through formats.
 | `results/webp-effort/` | Encode and thumbnail classes after WebP moved to SkiaSharp's effort by default (`bbcf346`) |
 | `results/png-fastest/` | `PngCompressionBenchmarks` before (`9dffe15`) and after (`9171267`) PNG Fastest moved to zlib level 2 on .NET 10 |
 | `results/real-photos/` | Every class, full `--job short` run with the real photographs, after lossy WebP with transparency matched libwebp (`ad3a00d`) |
+| `results/metadata/` | `MetadataBenchmarks` against MetadataExtractor 2.9.3, 12 iterations, after the metadata codec was complete |
 | `results/skia-baseline.md` | SkiaSharp rows before any TFM.Imaging processing exists: JPEG decode, resize, encode, thumbnail pipelines |
 
 ## What each method measures
@@ -131,6 +132,8 @@ enlarging). TFM.Imaging rows are added as each capability ships.
 | `EncodeBenchmarks` | Decoded M and L photos, and `L/real_lake.png` and `L/real_foliage.png`, to JPEG q85, PNG, WebP q80, lossless WebP |
 | `PngCompressionBenchmarks` | L generated photo, `real_lake`, `real_foliage` and `diagram_rgb` to PNG at Fastest, Balanced and Smallest, against SkiaSharp at zlib level 1, 6 and 9. Allocated is about the file size |
 | `ThumbnailBenchmarks` | Bytes to bytes: JPEG to a 400 JPEG thumbnail; the 12 megapixel phone photo rotated upright to a 600 JPEG; PNG to a 1280 WebP rendition; PNG with alpha flattened onto white as JPEG. The first three again on real photographs: `L/real_bridge.jpg`, `Phone/real_lake_orient6.jpg`, `L/real_room.png` |
+
+| `MetadataBenchmarks` | `M/real_lake.jpg`, `M/real_lake.png` and `M/photo_lossy_q80.webp`, each given an EXIF block (GPS, maker note, thumbnail), an XMP packet, an ICC profile and IPTC by `MetadataRewriter` in set-up (the profile comes from `tests/fixtures/metadata`). Against MetadataExtractor: read; read and describe every value; the GPS position alone. TFM.Imaging only: strip everything, strip the position. Set-up fails if the two libraries do not find the same metadata |
 
 The real-photo cases sit beside the generated ones and replace none of them, so earlier results
 stay comparable.

@@ -13,8 +13,8 @@
     <PackageId>TFM.Imaging</PackageId>
     <Title>TFM.Imaging</Title>
     <RootNamespace>TFM.Imaging</RootNamespace>
-    <Description>Pure managed .NET image library. Decodes JPEG, PNG, GIF, TIFF, WebP, BMP and ICO, with EXIF; orients, crops and resizes; encodes JPEG, PNG and WebP, with JPEG and WebP ported from libjpeg-turbo and libwebp. Decodes to PDF image layout too, passing JPEG, PNG and CCITT through undecoded where a PDF can embed them. No native code, no dependencies, no unsafe. A SkiaSharp alternative for servers, PDF output and Blazor WebAssembly.</Description>
-    <PackageTags>image;imaging;image-processing;decoder;encoder;resize;thumbnail;crop;orientation;exif;jpeg;png;gif;tiff;webp;bmp;ico;ccitt;libjpeg-turbo;libwebp;pdf;skiasharp-alternative;blazor;webassembly;wasm;managed</PackageTags>
+    <Description>Pure managed .NET image library. Decodes JPEG, PNG, GIF, TIFF, WebP, BMP and ICO; orients, crops and resizes; encodes JPEG, PNG and WebP, with JPEG and WebP ported from libjpeg-turbo and libwebp. Reads, builds and writes metadata from the specifications: EXIF, GPS, XMP, ICC colour profiles and IPTC, also from HEIC and AVIF, and strips or replaces it in a file without re-encoding. Decodes to PDF image layout too, passing JPEG, PNG and CCITT through undecoded where a PDF can embed them. No native code, no dependencies, no unsafe. A SkiaSharp and MetadataExtractor alternative for servers, PDF output and Blazor WebAssembly.</Description>
+    <PackageTags>image;imaging;image-processing;decoder;encoder;resize;thumbnail;crop;orientation;metadata;exif;gps;xmp;icc;iptc;heic;avif;jpeg;png;gif;tiff;webp;bmp;ico;ccitt;libjpeg-turbo;libwebp;pdf;skiasharp-alternative;blazor;webassembly;wasm;managed</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

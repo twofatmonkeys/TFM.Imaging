@@ -1,8 +1,9 @@
 # TFM.Imaging
 
-Pure managed image decoding, resizing and encoding for .NET: reads JPEG, PNG, GIF, TIFF, WebP, BMP
-and ICO, with EXIF and orientation; writes JPEG, PNG and WebP. Built for PDF output, server-side image
-pipelines and Blazor WebAssembly. No package dependencies, no native code, no `unsafe`.
+Pure managed image decoding, resizing, encoding and metadata for .NET: reads JPEG, PNG, GIF, TIFF,
+WebP, BMP and ICO; writes JPEG, PNG and WebP; reads and writes EXIF, GPS, XMP, ICC colour profiles
+and IPTC, and reads them from HEIC and AVIF too. Built for PDF output, server-side image pipelines
+and Blazor WebAssembly. No package dependencies, no native code, no `unsafe`.
 
 ```csharp
 // An upload to a 400 pixel thumbnail, upright, as JPEG:
@@ -527,6 +528,7 @@ is faster), unless the row names ImageSharp:
 | Encode WebP lossless | 0.91x to 0.96x |
 | Encode WebP lossy q80 | 1.35x to 1.48x, the one encode slower than SkiaSharp |
 | Thumbnail through `ImageRenderer` | 0.14x to 0.89x; JPEG sources gain most from reduced-size decoding |
+| Read a photograph's metadata | Against MetadataExtractor 2.9.3: 0.05x to 0.14x its time to read, 0.22x to 0.24x to read and describe every value, 0.02x for the GPS position alone |
 
 The first operations in a fresh process run before the JIT has optimised them: a first thumbnail
 takes 7 to 13 times a warm one. A host that serves its first images right after starting should render one image

@@ -5,7 +5,8 @@ Repo level notes for anyone, human or agent, working in this repo.
 ## What this repo is
 
 `TFM.Imaging`: fast, pure managed image decoding and processing for JPEG, PNG, GIF, TIFF, WebP and
-BMP, with EXIF, built for PDF output, server-side image pipelines and Blazor WebAssembly. Its first
+BMP, with a metadata codec (EXIF, GPS, XMP, ICC profiles, IPTC: read, built, written, rewritten),
+built for PDF output, server-side image pipelines and Blazor WebAssembly. Its first
 consumer is TFM.Scryber.Core, which replaces SixLabors.ImageSharp with it. The widened scope
 replaces SkiaSharp in the TFM server projects so they need no native image library and no
 fontconfig or freetype in their containers.
@@ -337,7 +338,8 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
 
 ## Performance rules
 
-Performance is a primary requirement, measured against ImageSharp (see `benchmarks/`).
+Performance is a primary requirement, measured against ImageSharp, SkiaSharp and, for metadata,
+MetadataExtractor (see `benchmarks/`).
 
 - Work on spans over rented buffers. No per-pixel virtual calls, delegates, LINQ, boxing or
   allocation. Branch on format, colour model and bit depth once per row or per image, not per
