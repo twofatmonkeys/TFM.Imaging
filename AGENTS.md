@@ -406,8 +406,23 @@ MetadataExtractor (see `benchmarks/`).
   `Fixtures.Seed` (a hash of the fixture's name and a per-test number), so every run is the
   same and a failure can be run again; never seed a test from `HashCode.Combine` or
   `GetHashCode`, which differ from process to process. The price is that these tests no longer
-  explore: when touching a parser, also run a long stress loop with other seeds, which is how
-  the two metadata defects of December 2026 were found.
+  explore, so there is `tests/TFM.Imaging.Stress` for that.
+- `tests/TFM.Imaging.Stress` is a console program, run by hand and not in the solution, that
+  does what the second robustness test does for as long as it is told to, with a seed of its
+  choosing. What a mutation is and which entry points it is put through live once, in
+  `tests/TFM.Imaging.Tests/Fuzz.cs`, which the program compiles in: add a new entry point that
+  reads untrusted bytes to `Fuzz.Exercise` and both get it. Run it when a parser or a container
+  walk changes, on the oldest and newest target frameworks, since the two metadata defects of
+  December 2026 each showed about once in 150,000 mutations and one only on some runtimes:
+
+  ```powershell
+  dotnet run -c Release -f net8.0  --project tests/TFM.Imaging.Stress -- --mutations 150000 --seed 2 metadata/
+  dotnet run -c Release -f net11.0 --project tests/TFM.Imaging.Stress -- --mutations 150000 --seed 2 metadata/
+  ```
+
+  It exits 1 and lists each distinct stray exception with the fixture, a count and the first
+  mutation that caused it; the same seed and filter reproduce it. All 709 fixtures at 2,000
+  mutations take under three minutes; the few large fixtures take minutes each at 150,000.
 - `IdentifyTests` checks `Identify` against every manifest entry that decodes, so a new format's
   fixtures need `width` and `height` in the manifest.
 - `tests/fixtures/orientation/` stores one image in all eight orientations as PNG `eXIf`, WebP

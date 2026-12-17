@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A long fuzzing run over the fixtures, by hand: see Program.cs. It is a console program, not a
+    test project, so it undoes what ..\Directory.Build.props sets up for test projects, and like
+    the benchmarks it is not in the solution, so CI neither builds nor runs it.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>false</IsTestProject>
+    <GenerateProgramFile>false</GenerateProgramFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Remove="Microsoft.NET.Test.Sdk" />
+    <PackageReference Remove="xunit" />
+    <PackageReference Remove="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TFM.Imaging\TFM.Imaging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The mutations and the entry points exercised are the robustness tests' own, compiled in. -->
+    <Compile Include="..\TFM.Imaging.Tests\Fuzz.cs" Link="Fuzz.cs" />
+  </ItemGroup>
+
+</Project>
