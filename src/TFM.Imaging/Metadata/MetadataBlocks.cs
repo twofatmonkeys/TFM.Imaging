@@ -22,9 +22,24 @@ internal struct MetadataBlocks
     /// <summary>The ICC profile as a new array, when it was assembled from pieces or inflated.</summary>
     public byte[]? IccOwned;
 
+    /// <summary>The XMP packet, when it lies in the file in one piece; empty otherwise.</summary>
+    public ReadOnlyMemory<byte> Xmp;
+
+    /// <summary>The XMP packet as a new array, when it was inflated.</summary>
+    public byte[]? XmpOwned;
+
+    /// <summary>
+    /// The Extended XMP a JPEG stores beside its packet, put together by GUID: which of them
+    /// belongs to the packet is known only once the packet has been read.
+    /// </summary>
+    public List<(string Guid, byte[] Data)>? XmpExtensions;
+
     /// <summary>Whether a read of these kinds has to find the EXIF block.</summary>
     public static bool WantsExif(MetadataKinds kinds) => (kinds & (MetadataKinds.Exif | MetadataKinds.Gps)) != 0;
 
     /// <summary>Whether a read of these kinds has to find the colour profile.</summary>
     public static bool WantsIcc(MetadataKinds kinds) => (kinds & MetadataKinds.IccProfile) != 0;
+
+    /// <summary>Whether a read of these kinds has to find the XMP packet.</summary>
+    public static bool WantsXmp(MetadataKinds kinds) => (kinds & MetadataKinds.Xmp) != 0;
 }

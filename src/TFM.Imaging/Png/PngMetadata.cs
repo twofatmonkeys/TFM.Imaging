@@ -8,6 +8,10 @@ internal static class PngMetadata
 {
     public const uint Exif = 0x65584966;
     public const uint Iccp = 0x69434350;
+    public const uint Itxt = 0x69545874;
+
+    /// <summary>The keyword of the iTXt chunk that holds the XMP packet (XMP specification Part 3).</summary>
+    private static ReadOnlySpan<byte> XmpKeyword => "XML:com.adobe.xmp\0"u8;
 
     /// <exception cref="ImagingException">The chunks cannot be walked.</exception>
     public static MetadataBlocks Locate(ReadOnlyMemory<byte> data, MetadataReadOptions options)
@@ -15,7 +19,9 @@ internal static class PngMetadata
         var blocks = new MetadataBlocks();
         bool wantsExif = MetadataBlocks.WantsExif(options.Kinds);
         bool wantsIcc = MetadataBlocks.WantsIcc(options.Kinds);
+        bool wantsXmp = MetadataBlocks.WantsXmp(options.Kinds);
         bool iccSeen = false;
+        bool xmpSeen = false;
 
         var chunks = new PngChunks(data.Span);
         while (chunks.MoveNext())
@@ -30,6 +36,11 @@ internal static class PngMetadata
                 case Iccp when wantsIcc && !iccSeen:
                     iccSeen = true;
                     blocks.IccOwned = InflateProfile(data.Slice(chunks.PayloadStart, chunks.PayloadLength), options.MaxBlockBytes);
+                    break;
+
+                case Itxt when wantsXmp && !xmpSeen && chunks.Payload.StartsWith(XmpKeyword):
+                    xmpSeen = true;
+                    ReadXmp(data.Slice(chunks.PayloadStart, chunks.PayloadLength), options.MaxBlockBytes, ref blocks);
                     break;
             }
         }
@@ -48,5 +59,40 @@ internal static class PngMetadata
             return null;
 
         return Inflater.TryInflate(payload[(nameEnd + 2)..], maxBytes);
+    }
+
+    /// <summary>
+    /// An iTXt chunk: the keyword and a NUL, a compression flag, a compression method, a language
+    /// tag and a NUL, a translated keyword and a NUL, then the text in UTF-8, which is a zlib
+    /// stream when the flag is 1. XMP is meant to be stored uncompressed; both are read.
+    /// </summary>
+    private static void ReadXmp(ReadOnlyMemory<byte> payload, int maxBytes, ref MetadataBlocks blocks)
+    {
+        var span = payload.Span;
+        int at = XmpKeyword.Length;
+        if (at + 2 > span.Length)
+            return;
+
+        byte compressed = span[at];
+        byte method = span[at + 1];
+        at += 2;
+
+        for (int field = 0; field < 2; field++)
+        {
+            int end = span[at..].IndexOf((byte)0);
+            if (end < 0)
+                return;
+            at += end + 1;
+        }
+
+        if (compressed == 0)
+        {
+            if (span.Length - at <= maxBytes)
+                blocks.Xmp = payload[at..];
+        }
+        else if (compressed == 1 && method == 0)
+        {
+            blocks.XmpOwned = Inflater.TryInflate(payload[at..], maxBytes);
+        }
     }
 }

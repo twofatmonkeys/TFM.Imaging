@@ -12,11 +12,17 @@ entry (directory, tag, name, type, count, then text, numbers, rationals or the S
 bytes, and the description a reader should give), the GPS summary, the three dates, the colour
 space and the SHA-256 of the thumbnail.
 
-ICC profiles come from icc_profiles.py, which writes each one by hand; see the section at the end."""
+ICC profiles come from icc_profiles.py and XMP packets from xmp_packets.py, each written by hand;
+see the sections at the end."""
 import io
 import struct
 from PIL import Image
+import hashlib
+import os
+import zlib
 import icc_profiles as icc
+import xmp_packets as xmp
+from common import HERE
 from common import photo_rgb, sha256, write_bytes, write_manifest
 
 FOLDER = "metadata"
@@ -361,6 +367,121 @@ big_jpeg = image_with("icc_big.jpg", "JPEG", "big_srgb.icc", big, "encoded", qua
 assert big_jpeg.count(b"ICC_PROFILE\0") == 3
 image_with("icc_big.png", "PNG", "big_srgb.icc", big, "encoded")
 image_with("icc_and_exif.jpg", "JPEG", "srgb_v4.icc", srgb, "encoded", exif_block=b"Exif\0\0" + build_exif("<")[0], quality=90)
+
+
+# ---- XMP ----------------------------------------------------------------------------------
+# xmp_packets.py holds one model of properties and writes it in each spelling RDF/XML allows.
+# Each .xmp entry: "outcome": "packet" and "xmp": every node a reader must report, in order
+# (path, kind, value), and what the convenience members must give. Each image entry that carries
+# a packet has the same "xmp", plus "xmpPacket", the file the stored packet must equal.
+
+SUMMARY = {
+    "title": "Harbour at dusk", "description": None, "creators": ["Ada Example", "Bob Sample"],
+    "keywords": ["harbour", "dusk", "boats & <ships>"], "rights": "© 2024 Example",
+    "createDate": "2024-03-09T17:45:30.25+10:00", "rating": 4, "creatorTool": "FixtureGen 1.0",
+    # Asked for German, for English (only en-AU is there) and for French (falls back to the default).
+    "localisedTitle": {"de": "Hafen bei Dämmerung", "en": "Harbour, late", "fr": "Harbour at dusk"},
+}
+
+
+def packet_entry(name, data, properties, summary=SUMMARY):
+    write_bytes(FOLDER, name, data)
+    expected = {"properties": properties, "summary": summary}
+    entries.append({"file": name, "outcome": "packet", "xmp": expected})
+    return expected
+
+
+canonical_text, canonical_nodes = xmp.canonical()
+compact_text, compact_nodes = xmp.compact()
+canonical_bytes = canonical_text.encode("utf-8")
+want_canonical = packet_entry("xmp_canonical.xmp", canonical_bytes, canonical_nodes)
+packet_entry("xmp_compact.xmp", compact_text.encode("utf-8"), compact_nodes)
+packet_entry("xmp_utf16.xmp", b"\xff\xfe" + canonical_text.encode("utf-16-le"), canonical_nodes)
+packet_entry("xmp_utf16be_no_bom.xmp", xmp.canonical(wrapper=False)[0].encode("utf-16-be"), canonical_nodes)
+
+
+def xmp_image(name, data, outcome, expected=want_canonical, packet_file="xmp_canonical.xmp"):
+    write_bytes(FOLDER, name, data)
+    entries.append({"file": name, "outcome": outcome, "width": W, "height": H, "xmp": expected, "xmpPacket": packet_file})
+
+
+def saved(fmt, **kw):
+    buf = io.BytesIO()
+    source.save(buf, fmt, **kw)
+    return buf.getvalue()
+
+
+def png_chunk(kind, payload):
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+
+
+def png_with_itxt(compressed):
+    """A PNG with the packet in an iTXt chunk before IDAT, stored plain or as a zlib stream."""
+    png = saved("PNG")
+    text = zlib.compress(canonical_bytes) if compressed else canonical_bytes
+    payload = b"XML:com.adobe.xmp\0" + bytes([1 if compressed else 0, 0]) + b"\0" + b"\0" + text
+    at = png.index(b"IDAT") - 4
+    return png[:at] + png_chunk(b"iTXt", payload) + png[at:]
+
+
+jpeg = saved("JPEG", quality=90, xmp=canonical_bytes)
+assert b"http://ns.adobe.com/xap/1.0/\0" + canonical_bytes in jpeg
+xmp_image("xmp.jpg", jpeg, "encoded")
+xmp_image("xmp.png", png_with_itxt(False), "encoded")
+xmp_image("xmp_compressed.png", png_with_itxt(True), "encoded")
+webp = saved("WEBP", lossless=True, exact=True, xmp=canonical_bytes)
+assert canonical_bytes in webp
+xmp_image("xmp.webp", webp, "decoded")
+tiff = saved("TIFF", compression="tiff_lzw", tiffinfo={700: canonical_bytes})
+assert canonical_bytes in tiff
+xmp_image("xmp.tif", tiff, "decoded")
+for name in ("xmp.png", "xmp_compressed.png"):
+    with open(os.path.join(HERE, FOLDER, name), "rb") as f:
+        assert Image.open(f).info["XML:com.adobe.xmp"] == canonical_text, name
+
+# GIF: an application extension "XMP Data" + "XMP", the packet as it is, then the magic trailer
+# that lets a reader which skips sub-blocks find its way out (XMP specification Part 3).
+gif = saved("GIF")
+assert gif[-1:] == b";"
+magic = bytes([1]) + bytes(range(255, -1, -1)) + bytes([0])
+assert len(magic) == 258
+xmp_image("xmp.gif", gif[:-1] + b"\x21\xff\x0bXMP DataXMP" + canonical_bytes + magic + b";", "decoded")
+
+# Extended XMP: a packet too large for one JPEG segment. The main packet keeps some properties
+# and names the rest's GUID (the MD5 of the extended packet); the rest is stored without an
+# xpacket wrapper in as many segments as it takes, each saying where it goes. Stored here out of
+# order, with a part of some other, stale packet beside them, which must be ignored.
+big = {"q": "test:Big", "kind": "Seq", "items": [xmp.li(f"item {i} " + "x" * 60) for i in range(1500)]}
+extended_text, extended_nodes = xmp.canonical([big] + xmp.MODEL[4:], wrapper=False)
+extended_bytes = extended_text.encode("utf-8")
+guid = hashlib.md5(extended_bytes).hexdigest().upper()
+main_model = xmp.MODEL[:4] + [{"q": "xmpNote:HasExtendedXMP", "value": guid}]
+main_text, _ = xmp.canonical(main_model)
+main_bytes = main_text.encode("utf-8")
+
+
+def app1(payload):
+    assert len(payload) + 2 <= 0xFFFF
+    return b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+
+
+def extension_parts(data, packet_guid, size=60000):
+    return [app1(b"http://ns.adobe.com/xmp/extension/\0" + packet_guid.encode("ascii") + struct.pack(">II", len(data), at)
+                 + data[at:at + size]) for at in range(0, len(data), size)]
+
+
+stale_bytes = xmp.canonical([{"q": "test:Stale", "value": "must not be read"}], wrapper=False)[0].encode("utf-8")
+parts = extension_parts(extended_bytes, guid)
+assert len(parts) == 3
+plain_jpeg = saved("JPEG", quality=90)
+after_app0 = 4 + struct.unpack(">H", plain_jpeg[4:6])[0]
+segments = parts[2] + extension_parts(stale_bytes, "0" * 32)[0] + parts[0] + app1(b"http://ns.adobe.com/xap/1.0/\0" + main_bytes) + parts[1]
+write_bytes(FOLDER, "xmp_extended_main.xmp", main_bytes)
+entries.append({"file": "xmp_extended_main.xmp", "outcome": "packet",
+                "xmp": {"properties": xmp.flatten(main_model), "summary": dict(SUMMARY, createDate=None, rating=None, creatorTool=None)}})
+xmp_image("xmp_extended.jpg", plain_jpeg[:after_app0] + segments + plain_jpeg[after_app0:], "encoded",
+          expected={"properties": xmp.flatten(xmp.MODEL[:4]) + extended_nodes, "summary": SUMMARY},
+          packet_file="xmp_extended_main.xmp")
 
 write_manifest(FOLDER, entries)
 print(len(entries), "metadata fixtures")

@@ -14,10 +14,13 @@ public enum MetadataKinds
     /// <summary>The GPS directory of the EXIF block: where the image was taken.</summary>
     Gps = 2,
 
+    /// <summary>The XMP packet: titles, descriptions, keywords, rights and whatever else software has recorded.</summary>
+    Xmp = 4,
+
     /// <summary>The ICC colour profile: what the image's colour numbers mean.</summary>
     IccProfile = 8,
 
-    All = Exif | Gps | IccProfile
+    All = Exif | Gps | Xmp | IccProfile
 }
 
 /// <summary>Choices for <see cref="ImageDecoder.ReadMetadata"/>.</summary>
@@ -56,20 +59,25 @@ public sealed record ImageMetadata
     /// <summary>EXIF, with its GPS directory.</summary>
     public ExifData? Exif { get; init; }
 
+    /// <summary>XMP.</summary>
+    public XmpData? Xmp { get; init; }
+
     /// <summary>The ICC colour profile.</summary>
     public IccProfile? IccProfile { get; init; }
 
     /// <summary>Whether there is no metadata of any kind.</summary>
-    public bool IsEmpty => Exif is null && IccProfile is null;
+    public bool IsEmpty => Exif is null && Xmp is null && IccProfile is null;
 
     public override string ToString()
     {
         if (IsEmpty)
             return "No metadata";
 
-        var parts = new List<string>(2);
+        var parts = new List<string>(3);
         if (Exif is not null)
             parts.Add($"EXIF ({Exif.Count} entries)");
+        if (Xmp is not null)
+            parts.Add("XMP");
         if (IccProfile is not null)
             parts.Add($"ICC ({IccProfile.Description ?? IccProfile.ColourSpace.ToString()})");
         return string.Join(", ", parts);
@@ -92,6 +100,12 @@ public sealed record ImageMetadata
         else if (!blocks.Icc.IsEmpty)
             IccProfile.TryParse(blocks.Icc.Span, out icc);
 
-        return exif is null && icc is null ? Empty : new ImageMetadata { Exif = exif, IccProfile = icc };
+        XmpData? xmp = null;
+        if (blocks.XmpOwned is not null)
+            xmp = XmpData.FromOwned(blocks.XmpOwned, []);
+        else if (!blocks.Xmp.IsEmpty)
+            xmp = XmpData.FromOwned(blocks.Xmp.ToArray(), blocks.XmpExtensions?.ToArray() ?? []);
+
+        return exif is null && icc is null && xmp is null ? Empty : new ImageMetadata { Exif = exif, Xmp = xmp, IccProfile = icc };
     }
 }

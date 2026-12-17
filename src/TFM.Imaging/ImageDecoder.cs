@@ -178,7 +178,8 @@ public static class ImageDecoder
             ImageFormat.Png => PngMetadata.Locate(data, options),
             ImageFormat.WebP => WebPMetadata.Locate(data, options),
             ImageFormat.Tiff => TiffMetadata.Locate(data, options),
-            ImageFormat.Gif or ImageFormat.Bmp or ImageFormat.Ico => default,
+            ImageFormat.Gif => GifMetadata.Locate(data, options),
+            ImageFormat.Bmp or ImageFormat.Ico => default,
             _ => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format.")
         };
 

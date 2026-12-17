@@ -23,7 +23,8 @@ package. Do not split processing into a separate package.
 | Metadata reading without decoding (`ImageDecoder.ReadMetadata`, `ImageMetadata`): EXIF and GPS | Shipped |
 | EXIF model: exact rationals, raw bytes, interoperability and thumbnail directories, `GpsData`, dates, colour space, value descriptions | Shipped |
 | ICC colour profiles: read from JPEG, PNG, WebP and TIFF, described, recognised (`IccProfile`); no pixel conversion | Shipped |
-| Metadata: XMP, IPTC, HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
+| XMP: read from JPEG (with Extended XMP), PNG, WebP, TIFF and GIF into a property tree (`XmpData`), by its own XML reader | Shipped |
+| Metadata: IPTC, HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
@@ -227,6 +228,23 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   scope. Where the profile is: JPEG APP2 `ICC_PROFILE` parts (must be exactly 1 to N of N, any
   order), PNG `iCCP` (through `Internal/Inflater`, which stops at `MaxBlockBytes`), WebP `ICCP`,
   TIFF tag 34675.
+- XMP (`Xmp/`): `XmpData` keeps the packet's bytes and parses on first use, so carrying a packet
+  costs nothing and an unreadable one is still carried (`IsReadable` false, no properties).
+  `XmlTokeniser` is the library's own XML reader, on purpose smaller than XML: no document type
+  declaration (so no entity definitions and no expansion attacks), only the five predefined
+  entities and numeric references, nesting limited to 64, failure by return value, never by
+  exception. Do not swap it for `System.Xml` (payload in WebAssembly, and its limits are not
+  ours to set). An empty element is reported as a start then an end. `XmpReader` implements the
+  RDF/XML subset of XMP Part 1 section 7.9 in every spelling (property attributes, nested
+  `rdf:Description`, `parseType="Resource"`, attributes of an empty element, `rdf:resource`,
+  `rdf:value` with qualifiers, typed nodes) and passes over what XMP forbids (other parse types, a
+  second value node) with the element that uses it; 100,000 nodes at most. Properties keep a
+  parent so `Path` is built on demand. JPEG Extended XMP: `JpegMetadata` joins each GUID's parts
+  (all packets together within `MaxBlockBytes`), and `XmpData` merges the one the main packet's
+  `xmpNote:HasExtendedXMP` names, dropping the note; when that packet is missing the note stays,
+  as the sign that properties are missing. Elsewhere: PNG `iTXt` `XML:com.adobe.xmp` (plain or
+  zlib), WebP `XMP `, TIFF tag 700, GIF's "XMP DataXMP" application extension (`GifMetadata`,
+  which walks every block to the trailer and, unlike the decoder, ends quietly on a short file).
 - `Internal/PooledBuffer`: every pixel, alpha and intermediate buffer is rented from
   `ArrayPool<byte>.Shared` and returned when the `DecodedImage` is disposed.
 
@@ -300,6 +318,12 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   4 forms, a linear one, grey, CMYK, and one too large for a single JPEG segment), with colorants
   from its own implementation of the chromaticity maths, asserted against published values; the
   `.icc` files have outcome "profile", and images that carry one name it under "icc".
+  `xmp_packets.py` holds one model of XMP properties and writes it in each RDF spelling
+  (canonical elements, compact attributes, UTF-16 with and without a byte order mark); the
+  expected properties are the model flattened (node, qualifiers, children), so every spelling
+  must read as the same tree. The generator splices by hand what Pillow does not write: the GIF
+  application extension, a compressed `iTXt`, and Extended XMP in three out-of-order segments
+  beside a stale packet's part.
 - `tests/fixtures/jpeg-decode/` (`generate_jpeg_decode.py`): JPEG samples are compared exactly with
   libjpeg-turbo's (Pillow's decoder, version recorded per entry), at full size and through
   `draft()` at 1/2, 1/4 and 1/8. Pillow writes the ordinary files; a small baseline writer in the

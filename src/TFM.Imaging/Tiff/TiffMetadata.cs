@@ -9,6 +9,7 @@ namespace TFM.Imaging.Tiff;
 internal static class TiffMetadata
 {
     private const ushort IccProfileTag = 0x8773;
+    private const ushort XmpTag = 0x02BC;
 
     /// <remarks>
     /// Asks less of the file than decoding does: the header and the first directory have to be
@@ -31,6 +32,9 @@ internal static class TiffMetadata
 
         if (MetadataBlocks.WantsIcc(options.Kinds))
             blocks.Icc = ValueOf(data, directory, IccProfileTag, options.MaxBlockBytes);
+
+        if (MetadataBlocks.WantsXmp(options.Kinds))
+            blocks.Xmp = ValueOf(data, directory, XmpTag, options.MaxBlockBytes);
 
         return blocks;
     }
