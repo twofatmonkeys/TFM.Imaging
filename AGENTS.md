@@ -20,6 +20,8 @@ package. Do not split processing into a separate package.
 | Decode to native layout (`ImageDecoder`, `DecodedImage`), ICO included | Shipped |
 | Header probe without decoding (`ImageDecoder.Identify`, `ImageInfo`) | Shipped |
 | EXIF reading (`ExifReader`, `ExifData`) | Shipped |
+| Metadata reading without decoding (`ImageDecoder.ReadMetadata`, `ImageMetadata`): EXIF and GPS | Shipped |
+| Metadata: ICC profiles, XMP, IPTC, HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
@@ -187,6 +189,22 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
 - `ExifReader` / `ExifData`: lenient EXIF reading over the shared `Tiff/IfdReader`. Tag names and
   "is a list" definitions are in the generated `Exif/ExifTagNames.cs` and must stay as they are:
   consumers key metadata by these names.
+- Container walks live once per format and are shared: `Jpeg/JpegSegments` (segments up to the
+  first scan) and `Png/PngChunks` are ref struct walkers used by the header readers and by the
+  metadata code; WebP's `Chunk`, `ReadFirstChunk` and `TryReadChunk` in `WebPDecoder` serve both
+  too. Never write a second walk of a container: a reader and a rewriter that disagree about where
+  a segment is corrupt files. `JpegSegments.MoveNext` is inlined with its throws out of line;
+  without that the JPEG header walk ran 14% slower than the loop it replaced (1.16 against 1.02
+  microseconds on a phone JPEG, December 2026).
+- `ImageDecoder.ReadMetadata` (`Metadata/ImageMetadata.cs`): each format's `<Format>Metadata.Locate`
+  returns `MetadataBlocks`, slices of the file found by the shared walk; `ImageMetadata.From`
+  then parses them, so the result never refers to the caller's memory. `MetadataKinds` chooses
+  what is looked for and parsed (`Gps` is the GPS directory of the EXIF block; `ExifReader` walks
+  the EXIF directory even when it is not wanted, since it can hold the GPS pointer). Lenient like
+  `ExifReader`: a damaged or oversized (`MetadataReadOptions.MaxBlockBytes`) block is left out; only
+  a container that cannot be walked throws. `TiffMetadata.Locate` asks only for a readable header
+  and first directory, so a TIFF this library cannot decode still gives its tags. `Identify` and
+  `Decode` keep reading EXIF alone, through the same walk.
 - `Internal/PooledBuffer`: every pixel, alpha and intermediate buffer is rented from
   `ArrayPool<byte>.Shared` and returned when the `DecodedImage` is disposed.
 

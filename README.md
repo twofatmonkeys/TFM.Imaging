@@ -30,6 +30,7 @@ using DecodedImage image = ImageDecoder.Decode(upload);
 | To | Call |
 |---|---|
 | Check what a file is, and its size, without decoding | `ImageDecoder.Identify`, `TryIdentify` |
+| Read a file's metadata without decoding | `ImageDecoder.ReadMetadata`, `TryReadMetadata` |
 | Embed an image in a PDF (pass-through where possible) | `ImageDecoder.Decode`, returning `DecodedImage` |
 | Process pixels: orient, crop, resize, flatten | `ImageDecoder.DecodePixels`, returning `PixelImage` |
 | Write JPEG, PNG or WebP | `ImageEncoder` |
@@ -221,7 +222,7 @@ Decoding never applies it: pixels come back as stored, and `PixelImage.Orient()`
 ## Errors and limits
 
 Every failure is an `ImagingException` with a `Kind`: `Unsupported`, `Corrupt` or
-`LimitExceeded`. No other exception escapes a decoder, `Identify`, `DecodePixels` or
+`LimitExceeded`. No other exception escapes a decoder, `Identify`, `ReadMetadata`, `DecodePixels` or
 `ImageRenderer.Render`, whatever the input bytes (tested with 300 random mutations of every
 fixture). Encoders throw it only for a side over the format's limit or a format they cannot
 write, and `DecodedImage.ToPixels` when the working pixels would not fit in one buffer. Mistakes in
@@ -256,6 +257,22 @@ catch (ImagingException ex)
 `GPSLatitude`). `ExifData.Orientation` gives the orientation (`TopLeft` when missing or invalid),
 `ExifData.TryGetGpsPosition` signed decimal degrees and `ExifData.TryGetResolution` the declared
 resolution. `ExifReader.Read` reads a raw EXIF block.
+
+## Metadata
+
+```csharp
+ImageMetadata metadata = ImageDecoder.ReadMetadata(upload);     // no pixels decoded
+if (metadata.Exif is { } exif && exif.TryGetGpsPosition(out double latitude, out double longitude)) { /* ... */ }
+
+// Only what is asked for is read: here EXIF without its GPS directory.
+var withoutPlace = ImageDecoder.ReadMetadata(upload, new MetadataReadOptions { Kinds = MetadataKinds.Exif });
+```
+
+`ReadMetadata` walks the container (JPEG, PNG, WebP, TIFF) and reads the blocks it finds; a format
+that carries none gives `ImageMetadata.Empty`. The result holds its own copy of everything, so
+the file's bytes need not be kept. A block too damaged to read, or larger than
+`MetadataReadOptions.MaxBlockBytes` (16 MiB by default), is left out rather than failing the call;
+only a container that cannot be walked throws. Today the kinds are `Exif` and `Gps`.
 
 ## Performance
 

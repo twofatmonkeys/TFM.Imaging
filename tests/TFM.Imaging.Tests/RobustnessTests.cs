@@ -49,8 +49,9 @@ public class RobustnessTests
     };
 
     /// <summary>
-    /// The same mutations through the header reader, the working-pixel path and the renderer,
-    /// which add their own parsing (Identify), buffers (DecodePixels) and reduced decoding (Render).
+    /// The same mutations through the header reader, the metadata reader, the working-pixel path
+    /// and the renderer, which add their own parsing (Identify, ReadMetadata), buffers
+    /// (DecodePixels) and reduced decoding (Render).
     /// </summary>
     [Theory]
     [MemberData(nameof(AllFixtures))]
@@ -66,6 +67,7 @@ public class RobustnessTests
             try
             {
                 ImageDecoder.TryIdentify(mutated, out _);
+                ImageDecoder.TryReadMetadata(mutated, out _);
                 if (i % 2 == 0)
                 {
                     using var pixels = ImageDecoder.DecodePixels(mutated, options);

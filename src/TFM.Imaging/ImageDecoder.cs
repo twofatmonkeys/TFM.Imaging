@@ -155,6 +155,52 @@ public static class ImageDecoder
     }
 
     /// <summary>
+    /// Reads the metadata an image file carries, without decoding its pixels. Formats that carry
+    /// none give <see cref="ImageMetadata.Empty"/>.
+    /// </summary>
+    /// <remarks>
+    /// Metadata is secondary to the image, so a block too damaged to read is left out rather than
+    /// failing the call. Only a container that cannot be walked to find the blocks throws. The
+    /// result holds its own copy of everything; <paramref name="data"/> is not kept.
+    /// </remarks>
+    /// <param name="data">The whole image file.</param>
+    /// <param name="options">Which kinds to read, and limits; <see cref="MetadataReadOptions.Default"/> if omitted.</param>
+    /// <exception cref="ImagingException">The data is not a recognised image, or its container is damaged.</exception>
+    public static ImageMetadata ReadMetadata(ReadOnlyMemory<byte> data, MetadataReadOptions? options = null)
+    {
+        options ??= MetadataReadOptions.Default;
+        options.Validate();
+
+        var format = DetectFormat(data.Span);
+        var blocks = format switch
+        {
+            ImageFormat.Jpeg => JpegMetadata.Locate(data, options.Kinds),
+            ImageFormat.Png => PngMetadata.Locate(data, options.Kinds),
+            ImageFormat.WebP => WebPMetadata.Locate(data, options.Kinds),
+            ImageFormat.Tiff => TiffMetadata.Locate(data, options.Kinds),
+            ImageFormat.Gif or ImageFormat.Bmp or ImageFormat.Ico => default,
+            _ => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format.")
+        };
+
+        return ImageMetadata.From(blocks, options);
+    }
+
+    /// <summary>As <see cref="ReadMetadata"/>, returning <see langword="false"/> instead of throwing.</summary>
+    public static bool TryReadMetadata(ReadOnlyMemory<byte> data, [NotNullWhen(true)] out ImageMetadata? metadata, MetadataReadOptions? options = null)
+    {
+        try
+        {
+            metadata = ReadMetadata(data, options);
+            return true;
+        }
+        catch (ImagingException)
+        {
+            metadata = null;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Decodes an image to working pixels whatever its format, JPEG included: 8 bits per sample,
     /// <see cref="PixelLayout.Grey8"/> for an opaque grey image, <see cref="PixelLayout.Rgb8"/> for
     /// any other opaque image, and <see cref="PixelLayout.Rgba8"/> when it has an alpha plane or a

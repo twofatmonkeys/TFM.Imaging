@@ -26,7 +26,14 @@ public static class ExifReader
     /// Reads an EXIF block. An "Exif\0\0" prefix, as JPEG and some WebP writers include, is
     /// accepted and skipped. Returns <see langword="null"/> if the block holds no readable entry.
     /// </summary>
-    public static ExifData? Read(ReadOnlyMemory<byte> block)
+    public static ExifData? Read(ReadOnlyMemory<byte> block) => Read(block, general: true, gps: true);
+
+    /// <summary>
+    /// As <see cref="Read(ReadOnlyMemory{byte})"/>, keeping only the kinds asked for:
+    /// <paramref name="general"/> is the primary and EXIF directories, <paramref name="gps"/> the
+    /// GPS directory.
+    /// </summary>
+    internal static ExifData? Read(ReadOnlyMemory<byte> block, bool general, bool gps)
     {
         if (block.Span.StartsWith("Exif\0\0"u8))
             block = block[6..];
@@ -42,19 +49,21 @@ public static class ExifReader
         long exifOffset = 0;
         long gpsOffset = 0;
         if (visited.Add(reader.FirstDirectoryOffset) && reader.TryReadDirectory(reader.FirstDirectoryOffset, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Primary, entries, ref exifOffset, ref gpsOffset);
+            Collect(reader, scratch, ExifDirectory.Primary, general, entries, ref exifOffset, ref gpsOffset);
 
+        // The EXIF directory is walked even when its entries are not wanted: it may hold the
+        // pointer to the GPS directory.
         long unused = 0;
         if (exifOffset > 0 && visited.Add(exifOffset) && reader.TryReadDirectory(exifOffset, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Exif, entries, ref unused, ref gpsOffset);
+            Collect(reader, scratch, ExifDirectory.Exif, general, entries, ref unused, ref gpsOffset);
 
-        if (gpsOffset > 0 && visited.Add(gpsOffset) && reader.TryReadDirectory(gpsOffset, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Gps, entries, ref unused, ref unused);
+        if (gps && gpsOffset > 0 && visited.Add(gpsOffset) && reader.TryReadDirectory(gpsOffset, scratch, out _))
+            Collect(reader, scratch, ExifDirectory.Gps, keep: true, entries, ref unused, ref unused);
 
         return entries.Count == 0 ? null : new ExifData([.. entries]);
     }
 
-    private static void Collect(IfdReader reader, List<IfdEntry> directory, ExifDirectory kind, List<ExifEntry> into,
+    private static void Collect(IfdReader reader, List<IfdEntry> directory, ExifDirectory kind, bool keep, List<ExifEntry> into,
         ref long exifOffset, ref long gpsOffset)
     {
         foreach (var entry in directory)
@@ -75,7 +84,7 @@ public static class ExifReader
 
             // GPS tags reuse low numbers that mean something else elsewhere, so a tag below 0x20
             // only names a GPS field inside the GPS directory.
-            if ((entry.Tag < 0x20) != (kind == ExifDirectory.Gps))
+            if (!keep || (entry.Tag < 0x20) != (kind == ExifDirectory.Gps))
                 continue;
 
             if (!ExifTagNames.TryGet(entry.Tag, out string name, out bool isArray))

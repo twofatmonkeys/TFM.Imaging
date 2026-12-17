@@ -24,16 +24,16 @@ internal static class WebPDecoder
     private const int AnmfHeaderSize = 16;
     private const byte AnimationFlag = 0x02;
 
-    private const uint Vp8Tag = 'V' | 'P' << 8 | '8' << 16 | (uint)' ' << 24;
-    private const uint Vp8LTag = 'V' | 'P' << 8 | '8' << 16 | (uint)'L' << 24;
-    private const uint Vp8XTag = 'V' | 'P' << 8 | '8' << 16 | (uint)'X' << 24;
+    internal const uint Vp8Tag = 'V' | 'P' << 8 | '8' << 16 | (uint)' ' << 24;
+    internal const uint Vp8LTag = 'V' | 'P' << 8 | '8' << 16 | (uint)'L' << 24;
+    internal const uint Vp8XTag = 'V' | 'P' << 8 | '8' << 16 | (uint)'X' << 24;
     private const uint AlphTag = 'A' | 'L' << 8 | 'P' << 16 | (uint)'H' << 24;
     private const uint AnimTag = 'A' | 'N' << 8 | 'I' << 16 | (uint)'M' << 24;
     private const uint AnmfTag = 'A' | 'N' << 8 | 'M' << 16 | (uint)'F' << 24;
-    private const uint ExifTag = 'E' | 'X' << 8 | 'I' << 16 | (uint)'F' << 24;
+    internal const uint ExifTag = 'E' | 'X' << 8 | 'I' << 16 | (uint)'F' << 24;
 
     /// <summary>A chunk's tag and the position and length of its payload.</summary>
-    private readonly record struct Chunk(uint Tag, int Start, int Length);
+    internal readonly record struct Chunk(uint Tag, int Start, int Length);
 
     public static DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
@@ -96,7 +96,7 @@ internal static class WebPDecoder
     }
 
     /// <summary>Checks the RIFF header and reads the first chunk; <paramref name="end"/> is where the RIFF data stops.</summary>
-    private static Chunk ReadFirstChunk(ReadOnlySpan<byte> span, out int pos, out int end)
+    internal static Chunk ReadFirstChunk(ReadOnlySpan<byte> span, out int pos, out int end)
     {
         if (span.Length < RiffHeaderSize || !span.StartsWith("RIFF"u8) || !span.Slice(8, 4).SequenceEqual("WEBP"u8))
             throw Corrupt("The data does not start with a RIFF WEBP header.");
@@ -371,7 +371,7 @@ internal static class WebPDecoder
     /// when no whole chunk fits before <paramref name="end"/>. A pad byte missing at the very end is
     /// tolerated, as libwebp does.
     /// </summary>
-    private static bool TryReadChunk(ReadOnlySpan<byte> span, ref int pos, int end, out Chunk chunk)
+    internal static bool TryReadChunk(ReadOnlySpan<byte> span, ref int pos, int end, out Chunk chunk)
     {
         chunk = default;
         if (pos > end - ChunkHeaderSize)
@@ -394,7 +394,7 @@ internal static class WebPDecoder
 
     private static int ReadUInt24(ReadOnlySpan<byte> s) => s[0] | s[1] << 8 | s[2] << 16;
 
-    private static string TagText(uint tag)
+    internal static string TagText(uint tag)
     {
         Span<char> text = stackalloc char[4];
         for (int i = 0; i < 4; i++)

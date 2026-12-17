@@ -15,11 +15,8 @@ namespace TFM.Imaging.Jpeg;
 /// </remarks>
 internal static class JpegReader
 {
-    private const byte StartOfImage = 0xD8;
-    private const byte EndOfImage = 0xD9;
-    private const byte StartOfScan = 0xDA;
     private const byte App0 = 0xE0;
-    private const byte App1 = 0xE1;
+    private const byte App1 = JpegMetadata.App1;
     private const byte App14 = 0xEE;
 
     /// <summary>
@@ -44,49 +41,21 @@ internal static class JpegReader
     /// <summary>Walks the segments up to the first scan and returns what they say.</summary>
     private static JpegHeader ReadHeader(ReadOnlyMemory<byte> data, bool readExif)
     {
-        var span = data.Span;
-        if (span.Length < 4 || span[0] != 0xFF || span[1] != StartOfImage)
-            throw ImagingException.Corrupt(ImageFormat.Jpeg, "The data does not start with a JPEG start of image marker.");
-
         int width = 0, height = 0, components = 0;
         bool frameFound = false;
         bool adobe = false;
         var jfifResolution = Resolution.Unknown;
         ExifData? exif = null;
 
-        int pos = 2;
-        while (true)
+        var segments = new JpegSegments(data.Span);
+        while (segments.MoveNext())
         {
-            // Segments are separated by a marker: 0xFF, any number of 0xFF fill bytes, then the
-            // marker code. Bytes between segments are not allowed, but some writers leave them, so
-            // they are skipped rather than rejected.
-            while (pos < span.Length && span[pos] != 0xFF)
-                pos++;
-            while (pos < span.Length && span[pos] == 0xFF)
-                pos++;
-            if (pos >= span.Length)
-                throw ImagingException.Corrupt(ImageFormat.Jpeg, "The JPEG ends before its first scan.");
-
-            byte marker = span[pos++];
-
-            if (marker == 0x00 || marker == 0x01 || marker is >= 0xD0 and <= 0xD7)
-                continue;
-
-            if (marker == EndOfImage)
-                throw ImagingException.Corrupt(ImageFormat.Jpeg, "The JPEG ends before its first scan.");
-
-            if (pos + 2 > span.Length)
-                throw ImagingException.Corrupt(ImageFormat.Jpeg, "A JPEG segment is truncated.");
-
-            int length = BinaryPrimitives.ReadUInt16BigEndian(span[pos..]);
-            if (length < 2 || pos + length > span.Length)
-                throw ImagingException.Corrupt(ImageFormat.Jpeg, $"A JPEG segment (marker 0x{marker:X2}) is truncated.");
-
-            var payload = span.Slice(pos + 2, length - 2);
+            byte marker = segments.Marker;
+            var payload = segments.Payload;
 
             switch (marker)
             {
-                case StartOfScan:
+                case JpegSegments.StartOfScan:
                     if (!frameFound)
                         throw ImagingException.Corrupt(ImageFormat.Jpeg, "The JPEG has a scan before its frame header.");
                     return new JpegHeader(width, height, components, adobe, jfifResolution, exif);
@@ -112,8 +81,8 @@ internal static class JpegReader
                     break;
 
                 case App1:
-                    if (exif is null && readExif && payload.StartsWith("Exif\0\0"u8))
-                        exif = ExifReader.Read(data.Slice(pos + 2 + 6, length - 2 - 6));
+                    if (exif is null && readExif && payload.StartsWith(JpegMetadata.ExifPrefix))
+                        exif = ExifReader.Read(data.Slice(segments.PayloadStart + 6, segments.PayloadLength - 6));
                     break;
 
                 case App14:
@@ -121,9 +90,10 @@ internal static class JpegReader
                         adobe = true;
                     break;
             }
-
-            pos += length;
         }
+
+        // The walk returns the scan segment before it ends, and the scan case returns above.
+        throw ImagingException.Corrupt(ImageFormat.Jpeg, "The JPEG ends before its first scan.");
     }
 
     private static (int Width, int Height, int Components) ReadFrame(ReadOnlySpan<byte> payload)

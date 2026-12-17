@@ -20,10 +20,9 @@ internal static class PngDecoder
     private const uint Ihdr = 0x49484452;
     private const uint Plte = 0x504C5445;
     private const uint Idat = 0x49444154;
-    private const uint Iend = 0x49454E44;
     private const uint Trns = 0x74524E53;
     private const uint Phys = 0x70485973;
-    private const uint Exif = 0x65584966;
+    private const uint Exif = PngMetadata.Exif;
 
     public static DecodedImage Decode(ReadOnlyMemory<byte> data, ImageDecodeOptions options)
     {
@@ -132,8 +131,7 @@ internal static class PngDecoder
     private static PngFile ReadChunks(ReadOnlyMemory<byte> data, bool readExif)
     {
         var span = data.Span;
-        if (span.Length < 8 || !span[..8].SequenceEqual(ImageDecoder.PngSignature))
-            throw ImagingException.Corrupt(Format, "The data does not start with the PNG signature.");
+        var chunks = new PngChunks(span);
 
         PngHeader? header = null;
         int paletteOffset = -1, paletteLength = 0;
@@ -145,24 +143,11 @@ internal static class PngDecoder
         ExifData? exif = null;
         bool exifSeen = false;
 
-        // CRCs are not verified: every read below is bounds checked, so a damaged chunk cannot do
-        // harm, and checking them would cost a pass over the whole file for no gain in safety.
-        int pos = 8;
-        while (pos < span.Length)
+        while (chunks.MoveNext())
         {
-            if (span.Length - pos < 12)
-                throw ImagingException.Corrupt(Format, "A PNG chunk is truncated.");
-
-            uint length = BinaryPrimitives.ReadUInt32BigEndian(span[pos..]);
-            uint type = BinaryPrimitives.ReadUInt32BigEndian(span[(pos + 4)..]);
-            if (length > (uint)(span.Length - pos - 12))
-                throw ImagingException.Corrupt(Format, $"The PNG chunk {TypeName(type)} is truncated.");
-            if (!IsChunkType(type))
-                throw ImagingException.Corrupt(Format, "A PNG chunk has an invalid type code.");
-
-            int payload = pos + 8;
-            int size = (int)length;
-            pos = payload + size + 4;
+            uint type = chunks.Type;
+            int payload = chunks.PayloadStart;
+            int size = chunks.PayloadLength;
 
             if (header is null && type != Ihdr)
                 throw ImagingException.Corrupt(Format, "The PNG does not start with an IHDR chunk.");
@@ -217,15 +202,14 @@ internal static class PngDecoder
                     }
                     break;
 
-                case Iend:
-                    pos = span.Length;
+                case PngChunks.Iend:
                     break;
 
                 default:
                     // Bit 5 of the first byte clear marks a critical chunk, which a decoder that
                     // does not know it must not ignore.
                     if ((type & 0x2000_0000) == 0)
-                        throw ImagingException.Unsupported(Format, $"The PNG has a critical chunk {TypeName(type)} this library does not know.");
+                        throw ImagingException.Unsupported(Format, $"The PNG has a critical chunk {PngChunks.TypeName(type)} this library does not know.");
                     break;
             }
         }
@@ -252,26 +236,6 @@ internal static class PngDecoder
             _ => Resolution.Unknown
         };
     }
-
-    private static bool IsChunkType(uint type)
-    {
-        for (int shift = 24; shift >= 0; shift -= 8)
-        {
-            uint c = (type >> shift) & 0xFF;
-            if (!(c is >= 'A' and <= 'Z' or >= 'a' and <= 'z'))
-                return false;
-        }
-
-        return true;
-    }
-
-    private static string TypeName(uint type) => IsChunkType(type)
-        ? string.Create(4, type, static (chars, t) =>
-        {
-            for (int i = 0; i < 4; i++)
-                chars[i] = (char)((t >> (24 - 8 * i)) & 0xFF);
-        })
-        : $"0x{type:X8}";
 }
 
 /// <summary>Where one IDAT payload sits in the file.</summary>
