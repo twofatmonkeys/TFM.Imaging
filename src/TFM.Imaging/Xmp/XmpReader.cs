@@ -127,6 +127,11 @@ internal sealed class XmpReader
     /// <summary>A property element, from its start to its end, added to <paramref name="owner"/>.</summary>
     private bool ReadProperty(XmpProperty owner)
     {
+        // Every XMP name is in a namespace; an element without one is not XMP, and could not be
+        // written back.
+        if (_xml.NamespaceUri.Length == 0)
+            return false;
+
         var property = new XmpProperty(_xml.NamespaceUri, _xml.Prefix, _xml.LocalName);
         string? resource = null, valueAttribute = null, parseType = null;
         List<XmpProperty>? fields = null;

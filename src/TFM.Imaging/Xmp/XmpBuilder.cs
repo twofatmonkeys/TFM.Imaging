@@ -304,18 +304,6 @@ public sealed class XmpBuilder
             throw new ArgumentException($"'{name}' is not a name XML allows: letters, digits, '.', '-' and '_', not starting with a digit, '.' or '-'.", parameter);
     }
 
-    /// <summary>Whether text is an XML name without a colon, which is what a prefix and a local name must be.</summary>
-    internal static bool IsName(string text)
-    {
-        if (text.Length == 0 || !(char.IsLetter(text[0]) || text[0] == '_'))
-            return false;
+    private static bool IsName(string text) => XmlTokeniser.IsName(text);
 
-        foreach (char c in text)
-        {
-            if (!(char.IsLetterOrDigit(c) || c is '.' or '-' or '_'))
-                return false;
-        }
-
-        return true;
-    }
 }

@@ -145,6 +145,50 @@ public class XmpTests
         Assert.Equal(["3", "n"], thing.Children.Select(c => c.Value));
     }
 
+    [Theory]
+    [InlineData("<Unqualified>x</Unqualified>")]
+    [InlineData("<t:Fine><rdf:Description><NoNamespace>x</NoNamespace></rdf:Description></t:Fine>")]
+    [InlineData("<t:Li)nk>x</t:Li)nk>")]
+    [InlineData("<t:Fine t:bad\uFFFDname='x'/>")]
+    public void NamesThatCouldNotBeWrittenBack_MakeThePacketUnreadable(string property)
+    {
+        // Found by fuzzing: such a packet used to read, and rebuilding it (to split it for a
+        // JPEG, or to take the place out of it) then threw ArgumentException.
+        var xmp = XmpData.FromPacket(Encoding.UTF8.GetBytes(Rdf($"<rdf:Description xmlns:t='http://example.com/t/'>{property}</rdf:Description>")));
+
+        Assert.False(xmp.IsReadable);
+        Assert.Throws<ArgumentException>(() => XmpBuilder.From(xmp));
+
+        using var picture = new PixelImage(4, 4, PixelLayout.Rgb8);
+        byte[] png = ImageEncoder.EncodePng(picture, new PngEncodeOptions { Metadata = new ImageMetadata { Xmp = xmp } });
+        Assert.Null(ImageDecoder.ReadMetadata(MetadataRewriter.Strip(png, MetadataKinds.Gps)).Xmp);
+        Assert.NotNull(ImageRenderer.Render(png, new RenderOptions { Format = ImageFormat.Png, Metadata = MetadataKinds.All }).Bytes);
+    }
+
+    [Fact]
+    public void EveryReadablePacket_CanBeRebuilt()
+    {
+        // The other side of the same promise, over mutations of a packet with every form in it.
+        var original = Fixtures.Load(Folder, "xmp_compact.xmp");
+        var random = new Random(77);
+        int rebuilt = 0;
+        for (int i = 0; i < 4000; i++)
+        {
+            var mutated = (byte[])original.Clone();
+            for (int c = 1 + random.Next(3); c > 0; c--)
+                mutated[random.Next(mutated.Length)] = (byte)random.Next(256);
+
+            var xmp = XmpData.FromPacket(mutated);
+            if (!xmp.IsReadable)
+                continue;
+
+            Assert.True(XmpBuilder.From(xmp).Build().IsReadable);
+            rebuilt++;
+        }
+
+        Assert.True(rebuilt > 100);
+    }
+
     [Fact]
     public void DeepNesting_IsRefused_NotFollowed()
     {

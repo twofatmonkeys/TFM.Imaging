@@ -267,12 +267,14 @@ internal sealed class XmlTokeniser(string xml)
             int colon = name.IndexOf(':');
             if (colon < 0)
             {
+                if (!IsName(name))
+                    return false;
                 _attributes.Add(new XmlAttribute(string.Empty, string.Empty, name.ToString(), value));
                 continue;
             }
 
             var prefix = name[..colon];
-            if (colon == 0 || colon == name.Length - 1 || Resolve(prefix) is not { } uri)
+            if (!IsName(prefix) || !IsName(name[(colon + 1)..]) || Resolve(prefix) is not { } uri)
                 return false;
             _attributes.Add(new XmlAttribute(uri, prefix.ToString(), name[(colon + 1)..].ToString(), value));
         }
@@ -318,7 +320,7 @@ internal sealed class XmlTokeniser(string xml)
     {
         int colon = name.IndexOf(':');
         var prefix = colon < 0 ? default : name[..colon];
-        if (colon == 0 || colon == name.Length - 1)
+        if ((colon >= 0 && !IsName(prefix)) || !IsName(name[(colon + 1)..]))
             return false;
 
         // An element without a prefix is in the default namespace, if one is declared.
@@ -342,6 +344,25 @@ internal sealed class XmlTokeniser(string xml)
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether text is a name without a colon: a prefix, or the part after one. Letters, digits,
+    /// '.', '-' and '_', starting with a letter or '_'. That is narrower than XML's own rule, and
+    /// is the one the writer holds names to, so that whatever is read can be written again.
+    /// </summary>
+    public static bool IsName(ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty || !(char.IsLetter(text[0]) || text[0] == '_'))
+            return false;
+
+        foreach (char c in text)
+        {
+            if (!(char.IsLetterOrDigit(c) || c is '.' or '-' or '_'))
+                return false;
+        }
+
+        return true;
     }
 
     private bool ReadName(ref int at, out int start, out int length)

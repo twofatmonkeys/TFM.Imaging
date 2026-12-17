@@ -249,7 +249,13 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   RDF/XML subset of XMP Part 1 section 7.9 in every spelling (property attributes, nested
   `rdf:Description`, `parseType="Resource"`, attributes of an empty element, `rdf:resource`,
   `rdf:value` with qualifiers, typed nodes) and passes over what XMP forbids (other parse types, a
-  second value node) with the element that uses it; 100,000 nodes at most. Properties keep a
+  second value node) with the element that uses it; 100,000 nodes at most. Whatever reads must
+  be writable again: the tokeniser holds names to the rule the writer does (`XmlTokeniser.IsName`)
+  and the reader refuses a property with no namespace, so `XmpBuilder.From` cannot throw on a
+  readable packet. Before that held, a damaged packet could read and then throw
+  `ArgumentException` out of `MetadataRewriter` or `ImageRenderer` when it was rebuilt (found by
+  a 150,000-mutation stress run, December 2026); `XmpTests.EveryReadablePacket_CanBeRebuilt`
+  pins it. Properties keep a
   parent so `Path` is built on demand. JPEG Extended XMP: `JpegMetadata` joins each GUID's parts
   (all packets together within `MaxBlockBytes`), and `XmpData` merges the one the main packet's
   `xmpNote:HasExtendedXMP` names, dropping the note; when that packet is missing the note stays,
