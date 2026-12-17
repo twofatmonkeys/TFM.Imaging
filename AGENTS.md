@@ -26,6 +26,7 @@ package. Do not split processing into a separate package.
 | XMP: read from JPEG (with Extended XMP), PNG, WebP, TIFF and GIF into a property tree (`XmpData`), by its own XML reader | Shipped |
 | IPTC-IIM: read from JPEG (APP13 image resources), TIFF and PNG raw profiles (`IptcData`) | Shipped |
 | HEIC and AVIF containers: recognised, identified (size, orientation) and read for EXIF, XMP and the colour profile; pictures not decoded | Shipped |
+| Metadata builders and block writers: `ExifBuilder`, `ExifData.ToBlock`, `XmpBuilder`, `IptcBuilder`, `ImageMetadata.Without` | Shipped |
 | Metadata: writing on encode; rewriting a file | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
@@ -270,6 +271,30 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   top and bottom, 1 left and right (the 2022 edition's wording, which libheif follows). Fields
   are read through `Cursor`, which goes past the end by setting `Failed`, never by throwing.
   `Decode` reaches its default arm and throws `Unsupported`.
+- Writing metadata. Each kind has a builder that gives back the type reading gives, so there is
+  one model: `ExifBuilder` to `ExifData`, `XmpBuilder` to `XmpData`, `IptcBuilder` to `IptcData`.
+  - EXIF: `ExifData` keeps no block, so `ToBlock` always lays one out (`Exif/ExifWriter.cs`):
+    IFD0, EXIF, interoperability, GPS, IFD1 and the thumbnail, each directory followed by its
+    values in tag order at even offsets. Pointer entries (`ExifReader.IsPointer`) are never
+    copied or settable: the writer works them out. Entries without a name are kept by the reader
+    in `ExifData.Unnamed` only so that a rewrite does not lose them. An entry copied from a
+    block of the other byte order has its numbers reversed element by element; undefined data is
+    left alone, which is why `From` keeps the source's byte order. The maker note is padded back
+    to the offset it was read at (`ExifEntry.ValueOffset`) when what precedes it has not grown.
+    A TIFF file's own directory, written as a block, leaves its image structure tags behind
+    (`IsImageStructure`). The thumbnail's directory is written only with a thumbnail.
+  - XMP: `XmpWriter` writes the canonical form (one `rdf:Description`, every property an element,
+    structures as `parseType="Resource"`, qualifiers other than `xml:lang` as `rdf:value` with
+    siblings), UTF-8, no padding. `XmpBuilder` owns a deep copy of every property and a prefix
+    table, inventing `ns1`, `ns2` for namespaces with no usable prefix. Building from a packet
+    and building again gives the same bytes.
+  - IPTC: always UTF-8 with 1:90 saying so and both record versions; those three datasets are
+    the builder's. Latin-1 text is converted for named datasets; an unnamed one keeps its bytes.
+  - `ImageMetadata.Without`: `Gps` also removes XMP's `exif:GPS*` and drops unreadable XMP.
+  - `MetadataWriteTests` round trip everything and, with `TFM_IMAGING_METADATA_DUMP` set, write
+    what they produce for `tests/fixtures/verify_metadata.py`, which checks it with Pillow,
+    Python's XML parser and its own walk of the IIM datasets. Run it before committing a change
+    to any writer.
 - `Internal/MetadataDates.Create` is the one place a clock time and a UTC offset from a file
   become a `DateTimeOffset`: both can parse and still not make a date the type holds (an offset
   past 14 hours, an instant before year 1). EXIF, XMP and IPTC dates all go through it; building

@@ -45,6 +45,7 @@ public static class ExifReader
             return null;
 
         var entries = new List<ExifEntry>();
+        var unnamed = new List<ExifEntry>();
         var scratch = new List<IfdEntry>();
         var visited = new HashSet<long>();
         var pointers = new Pointers();
@@ -52,7 +53,7 @@ public static class ExifReader
         long thumbnailOffset = 0;
         if (visited.Add(reader.FirstDirectoryOffset) && reader.TryReadDirectory(reader.FirstDirectoryOffset, scratch, out long next))
         {
-            Collect(reader, scratch, ExifDirectory.Primary, general, entries, ref pointers);
+            Collect(reader, scratch, ExifDirectory.Primary, general, entries, unnamed, ref pointers);
             if (!tiffFile)
                 thumbnailOffset = next;
         }
@@ -60,26 +61,26 @@ public static class ExifReader
         // The EXIF directory is walked even when its entries are not wanted: it may hold the
         // pointer to the GPS directory.
         if (pointers.Exif > 0 && visited.Add(pointers.Exif) && reader.TryReadDirectory(pointers.Exif, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Exif, general, entries, ref pointers);
+            Collect(reader, scratch, ExifDirectory.Exif, general, entries, unnamed, ref pointers);
 
         if (gps && pointers.Gps > 0 && visited.Add(pointers.Gps) && reader.TryReadDirectory(pointers.Gps, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Gps, keep: true, entries, ref pointers);
+            Collect(reader, scratch, ExifDirectory.Gps, keep: true, entries, unnamed, ref pointers);
 
         if (general && pointers.Interop > 0 && visited.Add(pointers.Interop) && reader.TryReadDirectory(pointers.Interop, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Interop, keep: true, entries, ref pointers);
+            Collect(reader, scratch, ExifDirectory.Interop, keep: true, entries, unnamed, ref pointers);
 
         byte[]? thumbnail = null;
         if (general && thumbnailOffset > 0 && visited.Add(thumbnailOffset) && reader.TryReadDirectory(thumbnailOffset, scratch, out _))
         {
-            Collect(reader, scratch, ExifDirectory.Thumbnail, keep: true, entries, ref pointers);
+            Collect(reader, scratch, ExifDirectory.Thumbnail, keep: true, entries, unnamed, ref pointers);
             thumbnail = ReadThumbnail(reader, scratch);
         }
 
-        return entries.Count == 0 ? null : new ExifData([.. entries], thumbnail);
+        return entries.Count == 0 ? null : new ExifData([.. entries], thumbnail, [.. unnamed], reader.BigEndian, tiffFile);
     }
 
     private static void Collect(IfdReader reader, List<IfdEntry> directory, ExifDirectory kind, bool keep, List<ExifEntry> into,
-        ref Pointers pointers)
+        List<ExifEntry> unnamed, ref Pointers pointers)
     {
         foreach (var entry in directory)
         {
@@ -101,14 +102,27 @@ public static class ExifReader
                     continue;
             }
 
-            if (!keep || !TryName(entry.Tag, kind, out string name, out bool isArray))
+            if (!keep)
                 continue;
 
-            into.Add(Convert(reader, entry, name, kind, isArray));
+            // A tag without a name is not reported, but it is kept for writing the block back.
+            if (TryName(entry.Tag, kind, out string name, out bool isArray))
+                into.Add(Convert(reader, entry, name, kind, isArray));
+            else if (!IsPointer(entry.Tag, kind))
+                unnamed.Add(Convert(reader, entry, string.Empty, kind, isArray: false));
         }
     }
 
-    private static bool TryName(ushort tag, ExifDirectory kind, out string name, out bool isArray)
+    /// <summary>
+    /// Whether a tag locates something in the block rather than describing the image: the
+    /// sub-directory pointers, and the thumbnail's offset and length. A writer lays these out
+    /// itself, so they are never set or copied.
+    /// </summary>
+    internal static bool IsPointer(ushort tag, ExifDirectory kind) =>
+        tag is ExifPointerTag or GpsPointerTag or InteropPointerTag ||
+        (kind == ExifDirectory.Thumbnail && tag is ThumbnailOffsetTag or ThumbnailLengthTag);
+
+    internal static bool TryName(ushort tag, ExifDirectory kind, out string name, out bool isArray)
     {
         // The interoperability directory has its own few tags, whose numbers mean something else
         // in every other directory.
@@ -156,7 +170,7 @@ public static class ExifReader
             };
         }
 
-        return new ExifEntry(entry.Tag, name, kind, entry.Type, count, isArray, bytes.ToArray(), whole, reader.BigEndian);
+        return new ExifEntry(entry.Tag, name, kind, entry.Type, count, isArray, bytes.ToArray(), whole, reader.BigEndian, entry.ValueOffset);
     }
 
     /// <summary>

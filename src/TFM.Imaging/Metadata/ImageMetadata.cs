@@ -91,6 +91,56 @@ public sealed record ImageMetadata
         return string.Join(", ", parts);
     }
 
+    /// <summary>
+    /// The same metadata with some kinds taken out. <see cref="MetadataKinds.Gps"/> takes out
+    /// where the image was taken wherever that is recorded: the GPS directory of the EXIF, and
+    /// the GPS properties XMP mirrors from it (exif:GPSLatitude and the rest); XMP that cannot be
+    /// read is taken out whole, since what it says cannot be checked.
+    /// <see cref="MetadataKinds.Exif"/> without <see cref="MetadataKinds.Gps"/> leaves the GPS
+    /// directory alone.
+    /// </summary>
+    public ImageMetadata Without(MetadataKinds kinds)
+    {
+        bool general = (kinds & MetadataKinds.Exif) != 0, gps = (kinds & MetadataKinds.Gps) != 0;
+
+        var exif = Exif;
+        if (exif is not null && (general || gps))
+        {
+            var builder = ExifBuilder.From(exif);
+            if (gps)
+                builder.RemoveDirectory(ExifDirectory.Gps);
+            if (general)
+            {
+                builder.RemoveDirectory(ExifDirectory.Primary).RemoveDirectory(ExifDirectory.Exif)
+                    .RemoveDirectory(ExifDirectory.Interop).RemoveDirectory(ExifDirectory.Thumbnail);
+            }
+
+            exif = builder.Build();
+            if (exif.Count == 0 && exif.Unnamed.Length == 0)
+                exif = null;
+        }
+
+        var xmp = (kinds & MetadataKinds.Xmp) != 0 ? null : Xmp;
+        if (xmp is not null && gps)
+        {
+            if (!xmp.IsReadable)
+                xmp = null;
+            else if (xmp.Properties.Any(IsGpsProperty))
+                xmp = XmpBuilder.From(xmp).RemoveWhere(IsGpsProperty).Build();
+        }
+
+        return new ImageMetadata
+        {
+            Exif = exif,
+            Xmp = xmp,
+            IccProfile = (kinds & MetadataKinds.IccProfile) != 0 ? null : IccProfile,
+            Iptc = (kinds & MetadataKinds.Iptc) != 0 ? null : Iptc
+        };
+
+        static bool IsGpsProperty(XmpProperty property) =>
+            property.Namespace == XmpNamespaces.Exif && property.Name.StartsWith("GPS", StringComparison.Ordinal);
+    }
+
     internal static ImageMetadata From(in MetadataBlocks blocks, MetadataReadOptions options)
     {
         ExifData? exif = null;

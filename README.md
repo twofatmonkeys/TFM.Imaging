@@ -388,6 +388,54 @@ the format requires; a HEIF file's EXIF orientation is to be ignored, and phones
 `metadata.Exif.Orientation` may say something else. `Decode`, `DecodePixels` and `Render` throw
 `ImagingException` with `Unsupported` for these formats.
 
+### Building and changing metadata
+
+Each kind has a builder, which starts empty or from what a file carries, and gives back the same
+type reading gives:
+
+```csharp
+ImageMetadata read = ImageDecoder.ReadMetadata(upload);
+
+ExifData exif = ExifBuilder.From(read.Exif!)                 // or new ExifBuilder()
+    .SetText(0x013B, ExifDirectory.Primary, "Ada Example")    // Artist
+    .SetOrientation(ImageOrientation.TopLeft)
+    .SetDateTimeOriginal(DateTimeOffset.Now)
+    .SetGpsPosition(-33.857, 151.215, altitude: 12)
+    .RemoveDirectory(ExifDirectory.Thumbnail)
+    .Build();
+byte[] block = exif.ToBlock();                                // TIFF-structured, no "Exif\0\0" prefix
+
+XmpData xmp = new XmpBuilder()
+    .SetLocalised(XmpNamespaces.Dc, "title", "Harbour at dusk")
+    .SetLocalised(XmpNamespaces.Dc, "title", "Hafen bei Dämmerung", "de")
+    .SetItems(XmpNamespaces.Dc, "subject", ["harbour", "dusk"])
+    .SetDate(XmpNamespaces.Xmp, "CreateDate", DateTimeOffset.Now)
+    .Build();                                                 // xmp.Packet is the packet
+
+IptcData iptc = new IptcBuilder()
+    .Set(2, 5, "Harbour")                                     // ObjectName
+    .SetKeywords(["harbour", "dusk"])
+    .Build();                                                 // iptc.Data is the datasets, UTF-8
+
+ImageMetadata publishable = read.Without(MetadataKinds.Gps);  // the place gone from EXIF and XMP
+```
+
+- `ExifBuilder` sets entries by tag and directory (`SetText`, `SetShort`, `SetLong`, `SetRational`,
+  `SetSignedRational`, `SetBytes`, `Set(entry)`), removes entries and directories, and has
+  `SetOrientation`, `SetGpsPosition`, `SetDateTimeOriginal` and `SetThumbnail`. Entries this
+  library has no name for, and the byte order, are kept when building from existing metadata. A
+  maker note is written back at the offset it was read at whenever what precedes it has not
+  grown, because makers address data inside it from the start of the block. EXIF text is Latin-1.
+- `XmpBuilder` sets simple values, language alternatives, arrays and structures of simple
+  fields by namespace and name, and copies whole properties (`Set(property)`) from another
+  packet. It writes the canonical form of the specification. A packet that cannot be read cannot
+  be edited; carry its `Packet` instead.
+- `IptcBuilder` sets and adds datasets by record and number. The block it writes is UTF-8 and
+  declares it; Latin-1 text read from a file is converted.
+- `ImageMetadata.Without(kinds)` takes kinds out. `Gps` removes the EXIF GPS directory and the
+  `exif:GPS...` properties XMP mirrors from it, and takes out XMP that cannot be read, since what
+  it says cannot be checked.
+
 ## Performance
 
 Measured against SkiaSharp 3.119 and SixLabors.ImageSharp 3.1.12 on real photographs and

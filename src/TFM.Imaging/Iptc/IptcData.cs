@@ -57,11 +57,15 @@ public sealed class IptcData : IReadOnlyList<IptcEntry>
     private readonly IptcEntry[] _entries;
     private readonly byte[] _data;
 
-    private IptcData(IptcEntry[] entries, byte[] data)
+    private IptcData(IptcEntry[] entries, byte[] data, bool isUtf8)
     {
         _entries = entries;
         _data = data;
+        IsUtf8 = isUtf8;
     }
+
+    /// <summary>Whether the block's text was read as UTF-8, as opposed to Latin-1.</summary>
+    internal bool IsUtf8 { get; }
 
     /// <summary>
     /// Reads a block of IIM datasets, copying it. Returns <see langword="null"/> when it holds no
@@ -112,7 +116,7 @@ public sealed class IptcData : IReadOnlyList<IptcEntry>
             entries[i] = new IptcEntry(record, dataSet, NameOf(record, dataSet), value.ToArray(), TextOf(record, dataSet, value, encoding));
         }
 
-        return new IptcData(entries, block[..pos].ToArray());
+        return new IptcData(entries, block[..pos].ToArray(), ReferenceEquals(encoding, Encoding.UTF8));
     }
 
     /// <summary>The datasets as stored, to carry to another file.</summary>
@@ -252,7 +256,7 @@ public sealed class IptcData : IReadOnlyList<IptcEntry>
         return Encoding.UTF8;
     }
 
-    private static bool IsBinary(byte record, byte dataSet) => (record, dataSet) is (1, 0) or (1, 90) or (2, 0);
+    internal static bool IsBinary(byte record, byte dataSet) => (record, dataSet) is (1, 0) or (1, 90) or (2, 0);
 
     private static string TextOf(byte record, byte dataSet, ReadOnlySpan<byte> value, Encoding encoding)
     {
@@ -264,7 +268,7 @@ public sealed class IptcData : IReadOnlyList<IptcEntry>
     }
 
     /// <summary>The names of the datasets of IIM version 4, envelope and application records.</summary>
-    private static string NameOf(byte record, byte dataSet) => (record, dataSet) switch
+    internal static string NameOf(byte record, byte dataSet) => (record, dataSet) switch
     {
         (1, 0) => "EnvelopeRecordVersion",
         (1, 5) => "Destination",

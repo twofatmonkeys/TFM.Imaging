@@ -127,8 +127,9 @@ public sealed class ExifEntry
     // raw holds the value's bytes as stored: all of them when rawIsWhole, otherwise the start of
     // a value too large to keep (its text, or its first MaxNumbers values).
     internal ExifEntry(ushort tag, string name, ExifDirectory directory, TiffFieldType type, int count, bool isArray,
-        byte[] raw, bool rawIsWhole, bool isBigEndian)
+        byte[] raw, bool rawIsWhole, bool isBigEndian, long valueOffset = -1)
     {
+        ValueOffset = valueOffset;
         Tag = tag;
         Name = name;
         Directory = directory;
@@ -188,6 +189,16 @@ public sealed class ExifEntry
     /// with the value itself for tags that need no interpreting. Worked out on first use.
     /// </summary>
     public string Description => _description ??= ExifDescriptions.Describe(this);
+
+    /// <summary>
+    /// Where the value sat in the block it was read from, or -1 for an entry that was not read
+    /// from one. A maker note is written back at the same place when it can be, because makers
+    /// address data inside it from the start of the block.
+    /// </summary>
+    internal long ValueOffset { get; }
+
+    /// <summary>The value's bytes when all of them were kept: only such an entry can be written.</summary>
+    internal byte[]? WritableBytes => _rawIsWhole ? _raw : null;
 
     /// <summary>Whether the value is text.</summary>
     public bool IsText => Type == TiffFieldType.Ascii;
@@ -249,11 +260,31 @@ public sealed class ExifData : IReadOnlyList<ExifEntry>
     private GpsData? _gps;
     private bool _gpsRead;
 
-    internal ExifData(ExifEntry[] entries, byte[]? thumbnail = null)
+    internal ExifData(ExifEntry[] entries, byte[]? thumbnail = null, ExifEntry[]? unnamed = null, bool isBigEndian = false,
+        bool isFromTiffFile = false)
     {
         _entries = entries;
         _thumbnail = thumbnail ?? [];
+        Unnamed = unnamed ?? [];
+        IsBigEndian = isBigEndian;
+        IsFromTiffFile = isFromTiffFile;
     }
+
+    /// <summary>
+    /// Entries for tags this library does not name. They are not listed, but they are kept so
+    /// that writing the block back does not lose what other software put there.
+    /// </summary>
+    internal ExifEntry[] Unnamed { get; }
+
+    /// <summary>Whether the block stores multi-byte values most significant byte first.</summary>
+    internal bool IsBigEndian { get; }
+
+    /// <summary>
+    /// Whether this was read from a TIFF file's own directory, whose tags also describe how the
+    /// file's pixels are stored: those are not metadata, and are left behind when it is written
+    /// as an EXIF block.
+    /// </summary>
+    internal bool IsFromTiffFile { get; }
 
     public int Count => _entries.Length;
 
@@ -413,6 +444,14 @@ public sealed class ExifData : IReadOnlyList<ExifEntry>
             degrees = -degrees;
         return true;
     }
+
+    /// <summary>
+    /// The entries as an EXIF block: TIFF-structured data without the "Exif\0\0" prefix a JPEG
+    /// segment adds, ready for a PNG eXIf or WebP EXIF chunk, or for <see cref="ExifReader.Read(ReadOnlyMemory{byte})"/>.
+    /// Entries, thumbnail and byte order are kept; the layout is this library's own. A value that
+    /// was too large to keep when the block was read (over 1 MiB) is left out.
+    /// </summary>
+    public byte[] ToBlock() => ExifWriter.Write(this);
 
     public IEnumerator<ExifEntry> GetEnumerator() => ((IEnumerable<ExifEntry>)_entries).GetEnumerator();
 
