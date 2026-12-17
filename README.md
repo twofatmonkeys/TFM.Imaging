@@ -258,6 +258,31 @@ catch (ImagingException ex)
 `ExifData.TryGetGpsPosition` signed decimal degrees and `ExifData.TryGetResolution` the declared
 resolution. `ExifReader.Read` reads a raw EXIF block.
 
+```csharp
+ExifData exif = ImageDecoder.ReadMetadata(upload).Exif!;
+
+GpsData? place = exif.Gps;                    // Latitude, Longitude, Altitude, Timestamp (UTC), Speed (km/h), ...
+DateTimeOffset? taken = exif.DateTimeOriginal;
+ExifColourSpace space = exif.ColourSpace;     // Srgb, AdobeRgb, Uncalibrated, Unknown
+ReadOnlyMemory<byte> thumbnail = exif.Thumbnail;   // a small JPEG, or empty
+
+foreach (ExifEntry entry in exif)
+    Console.WriteLine($"{entry.Directory} {entry.Name}: {entry.Description}");   // "Exif FNumber: f/2.8"
+```
+
+| `ExifEntry` | |
+|---|---|
+| `Text` | The value of an ASCII entry. |
+| `Numbers` | Numeric values as doubles, rationals divided out. |
+| `Rationals` | Rational values exactly, numerator and denominator. |
+| `Bytes` | The value as stored, for undefined and byte entries such as `MakerNote` (up to 1 MiB). |
+| `Description` | The value as a person reads it: `1/250 sec`, `Flash fired, auto`, `Rotate 90 CW`. |
+
+The directories are `Primary`, `Exif`, `Gps`, `Interop` and `Thumbnail`. The thumbnail's entries
+reuse the primary directory's names for a different image, so `Find(name)` passes over them; use
+`Find(tag, ExifDirectory.Thumbnail)`. A date's offset from UTC comes from the file's OffsetTime
+tag; most files have none, and the offset is then zero, meaning unknown, not UTC.
+
 ## Metadata
 
 ```csharp

@@ -65,7 +65,8 @@ public sealed record ImageMetadata
         {
             exif = ExifReader.Read(blocks.Exif,
                 general: (options.Kinds & MetadataKinds.Exif) != 0,
-                gps: (options.Kinds & MetadataKinds.Gps) != 0);
+                gps: (options.Kinds & MetadataKinds.Gps) != 0,
+                tiffFile: blocks.ExifIsWholeFile);
         }
 
         return exif is null ? Empty : new ImageMetadata { Exif = exif };

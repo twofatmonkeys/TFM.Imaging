@@ -1,0 +1,5228 @@
+[
+  {
+    "file": "exif_rich_be.jpg",
+    "outcome": "encoded",
+    "width": 8,
+    "height": 8,
+    "orientation": 6,
+    "exif": {
+      "gps": {
+        "latitude": -33.85704444444445,
+        "longitude": 151.21499999999997,
+        "altitude": -58.7,
+        "timestamp": "2024-03-09T07:45:30.5+00:00",
+        "speed": 18.52,
+        "imageDirection": 271.5,
+        "horizontalError": 5.0
+      },
+      "dateTimeOriginal": "2024-03-09T17:45:30.25+10:00",
+      "dateTimeDigitised": "2024-03-09T17:45:31+00:00",
+      "dateTimeModified": "2024-03-10T08:15:00+11:00",
+      "colourSpace": "AdobeRgb",
+      "thumbnailSha256": "ba86edca2a558f768b0b1a3ac1b65e0a475fb7a6c76f354bb46d194fe5bfd14e",
+      "byteOrder": "MM",
+      "entries": [
+        {
+          "directory": "Primary",
+          "tag": 270,
+          "name": "ImageDescription",
+          "type": "Ascii",
+          "count": 16,
+          "bytesSha256": "a33f33f0a220804b7d0c5b75fc21c10b86732ddeec1a90f161b62f3723e3331d",
+          "text": "Harbour at dusk",
+          "description": "Harbour at dusk"
+        },
+        {
+          "directory": "Primary",
+          "tag": 271,
+          "name": "Make",
+          "type": "Ascii",
+          "count": 5,
+          "bytesSha256": "aaa5e56a5c8c787bda85f4c54e55d07455975404221244ffd45771357cbafd60",
+          "text": "Acme",
+          "description": "Acme"
+        },
+        {
+          "directory": "Primary",
+          "tag": 272,
+          "name": "Model",
+          "type": "Ascii",
+          "count": 13,
+          "bytesSha256": "a5d5095e343a74d7ea7295b5e1ecac9d0e89c9d88a85958bbf3b7d9ef80e1117",
+          "text": "TestCam 1000",
+          "description": "TestCam 1000"
+        },
+        {
+          "directory": "Primary",
+          "tag": 274,
+          "name": "Orientation",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "40d88127d4d31a3891f41598eeed41174e5bc89b1eb9bbd66a8cbfc09956a3fd",
+          "description": "Rotate 90 CW",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "467243a3c7a4edb84cce5527b8f86925d12807fb6772d7f2c5532a631b3bb3dd",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "467243a3c7a4edb84cce5527b8f86925d12807fb6772d7f2c5532a631b3bb3dd",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 305,
+          "name": "Software",
+          "type": "Ascii",
+          "count": 15,
+          "bytesSha256": "76b34b0a596e79656500c93c78e6828b3db7e7e7fb8876b99646d823494c3306",
+          "text": "FixtureGen 1.0",
+          "description": "FixtureGen 1.0"
+        },
+        {
+          "directory": "Primary",
+          "tag": 306,
+          "name": "DateTime",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "6159b8c03d6eb9c4d779e68ade15262567a2c7eb4719b043ad609c0c889f3273",
+          "text": "2024:03:10 08:15:00",
+          "description": "2024:03:10 08:15:00"
+        },
+        {
+          "directory": "Primary",
+          "tag": 40091,
+          "name": "XPTitle",
+          "type": "Byte",
+          "count": 16,
+          "bytesSha256": "b65af941fbd55b824d7764307e1a3891c7328c802937b85463150d6210d6dc23",
+          "description": "Hafen \u00fc",
+          "numbers": [
+            72,
+            0,
+            97,
+            0,
+            102,
+            0,
+            101,
+            0,
+            110,
+            0,
+            32,
+            0,
+            252,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33434,
+          "name": "ExposureTime",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "437af3e3fdaf0b26c75c95af9aa247d888ebc570f2d4d7ad830243a38a0cc658",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              1,
+              250
+            ]
+          ],
+          "numbers": [
+            0.004
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33437,
+          "name": "FNumber",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "84d8fbba726db846bea5c6616a4fe6a27ba053b18c4b2e56b3483ed6a8dbbd56",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34850,
+          "name": "ExposureProgram",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "583c7dfb7b3055d99465544032a571e10a134b1b6f769422bbb71fd7fa167a5d",
+          "description": "Aperture priority",
+          "numbers": [
+            3
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34855,
+          "name": "ISOSpeedRatings",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "48b576dfc3447c7a0e6b513608937a23d02e6330c5ed01b0fc4ca98b2bca1feb",
+          "description": "200",
+          "numbers": [
+            200
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 36864,
+          "name": "ExifVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "ff455aba2f55d7848b455053f5d27b544e4f523d0a629fcba717ce719a84c8bc",
+          "description": "2.32"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36867,
+          "name": "DateTimeOriginal",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "5e8beea60f8b3a7433412e5cf82e9889082e1057161e03b5f0a9d9365e9e694b",
+          "text": "2024:03:09 17:45:30",
+          "description": "2024:03:09 17:45:30"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36868,
+          "name": "DateTimeDigitized",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "8d72d4c6684166c2ad490cc2b98b74525ff59f541d665dcd72ee843a4d8777c2",
+          "text": "2024:03:09 17:45:31",
+          "description": "2024:03:09 17:45:31"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36880,
+          "name": "OffsetTime",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "c58d43cfc9ff9da83a8fcd070f9ec20149fcadea16b823c2e0437fdb5a4eecdc",
+          "text": "+11:00",
+          "description": "+11:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36881,
+          "name": "OffsetTimeOriginal",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "d3eec694e6bc359ec38620cf17391029fd49358c5dd0b359641f4dc1a474bfb6",
+          "text": "+10:00",
+          "description": "+10:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37121,
+          "name": "ComponentsConfiguration",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "1666d9845b241586380fe85194c47f1d1868c4d7d30ba806ecc6d581df9eeadc",
+          "description": "YCbCr"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37377,
+          "name": "ShutterSpeedValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "8137f8f2b40c6648a491cfaa8d88afbde53b3c51cdc5ffb90002ba167a6e6a7e",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              7965784,
+              1000000
+            ]
+          ],
+          "numbers": [
+            7.965784
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37378,
+          "name": "ApertureValue",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "f93fb651a9bcdc46c6319a85f7f357d656c25c950f29f98d1b259525fe5e1dab",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              2970854,
+              1000000
+            ]
+          ],
+          "numbers": [
+            2.970854
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37380,
+          "name": "ExposureBiasValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "d7a9150e2247a263f3891df895f77a4d4fb59ac84bd81a3bae600a236db24306",
+          "description": "-0.3333 EV",
+          "rationals": [
+            [
+              -1,
+              3
+            ]
+          ],
+          "numbers": [
+            -0.3333333333333333
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37383,
+          "name": "MeteringMode",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "9f1afa4dc124cba73134e82ff50f17c8f7164257c79fed9a13f5943a6acb8e3d",
+          "description": "Pattern",
+          "numbers": [
+            5
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37385,
+          "name": "Flash",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "b35d9708f364a8e3b09f1ef3af3f2c36be29f3007e28cca15ab51a5161d276a0",
+          "description": "Flash fired, auto",
+          "numbers": [
+            25
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37386,
+          "name": "FocalLength",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "cc98e8093b6aadcd07d795415e31c5d3fe3d8fd74d30bd215a530d4543e9d7b4",
+          "description": "35 mm",
+          "rationals": [
+            [
+              35,
+              1
+            ]
+          ],
+          "numbers": [
+            35.0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37500,
+          "name": "MakerNote",
+          "type": "Undefined",
+          "count": 40,
+          "bytesSha256": "0873681bd0f82f74733bd4b4639467130c6ff71a09281210ed60c3dc95d6aa90",
+          "description": "(40 bytes)"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37510,
+          "name": "UserComment",
+          "type": "Undefined",
+          "count": 20,
+          "bytesSha256": "c00fcb69ce4ee75fa07cfc25a38c1b58be1d0f22bba99fff1807a93076463c13",
+          "description": "Test comment"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37521,
+          "name": "SubsecTimeOriginal",
+          "type": "Ascii",
+          "count": 3,
+          "bytesSha256": "5a57650459d61e02d68aff3d0bbe352cb3ca9fba7157bacd94464258a5adc10b",
+          "text": "25",
+          "description": "25"
+        },
+        {
+          "directory": "Exif",
+          "tag": 40961,
+          "name": "ColorSpace",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+          "description": "Uncalibrated",
+          "numbers": [
+            65535
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40962,
+          "name": "PixelXDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "17eb70034b5b71092521d184c5e7b069d47de657e51aef2be11a00c115036943",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40963,
+          "name": "PixelYDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "17eb70034b5b71092521d184c5e7b069d47de657e51aef2be11a00c115036943",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41728,
+          "name": "FileSource",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
+          "description": "Digital still camera"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41729,
+          "name": "SceneType",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Directly photographed"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41987,
+          "name": "WhiteBalance",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+          "description": "Auto white balance",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41989,
+          "name": "FocalLengthIn35mmFilm",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "11e1f558223f4c71b6be1cecfd1f0de87146d2594877c27b29ec519f9040213c",
+          "description": "52 mm",
+          "numbers": [
+            52
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42034,
+          "name": "LensSpecification",
+          "type": "Rational",
+          "count": 4,
+          "bytesSha256": "7337afb5e5d10d108d06e0bcfe5ca0435ad1b78c44a7b512a9dc971ca96abd31",
+          "description": "24-70 mm f/2.8",
+          "rationals": [
+            [
+              24,
+              1
+            ],
+            [
+              70,
+              1
+            ],
+            [
+              28,
+              10
+            ],
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            24.0,
+            70.0,
+            2.8,
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42036,
+          "name": "LensModel",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "5a0746d65ecef62fa5fd7e4ea4ae0a39c34e80a8f3b12e28d6239c77e2005a29",
+          "text": "Acme 24-70",
+          "description": "Acme 24-70"
+        },
+        {
+          "directory": "Gps",
+          "tag": 0,
+          "name": "GPSVersionID",
+          "type": "Byte",
+          "count": 4,
+          "bytesSha256": "3c7a246021bffd30e44bb63887f5ea8e6b87b5dae4db1110fabe67c1683200d0",
+          "description": "2.3.0.0",
+          "numbers": [
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 1,
+          "name": "GPSLatitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "308b561495666ebb99e79cf47c5da05846f05bb02c5daa39738663f8daa12687",
+          "text": "S",
+          "description": "South"
+        },
+        {
+          "directory": "Gps",
+          "tag": 2,
+          "name": "GPSLatitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "6c5d2c4b1084a6747b654fb0c0f47da9619b66678b53edf8ecc77a8adf504707",
+          "description": "33\u00b0 51' 25.36\"",
+          "rationals": [
+            [
+              33,
+              1
+            ],
+            [
+              51,
+              1
+            ],
+            [
+              2536,
+              100
+            ]
+          ],
+          "numbers": [
+            33.0,
+            51.0,
+            25.36
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 3,
+          "name": "GPSLongitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e6691dfe4d55fb0af0da179453a9f94c71a5fcad27ff9623ce5f1bf748459135",
+          "text": "E",
+          "description": "East"
+        },
+        {
+          "directory": "Gps",
+          "tag": 4,
+          "name": "GPSLongitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "1856d33e03ae45ee070133cc09749e43c6165fc1785a562b47e462fdec06f052",
+          "description": "151\u00b0 12' 54\"",
+          "rationals": [
+            [
+              151,
+              1
+            ],
+            [
+              12,
+              1
+            ],
+            [
+              5400,
+              100
+            ]
+          ],
+          "numbers": [
+            151.0,
+            12.0,
+            54.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 5,
+          "name": "GPSAltitudeRef",
+          "type": "Byte",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Below sea level",
+          "numbers": [
+            1
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 6,
+          "name": "GPSAltitude",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "891a85eec719ce63a4636db544cc79f8c48644b2e6cb6632fb19c32dc0474ba8",
+          "description": "58.7 m",
+          "rationals": [
+            [
+              587,
+              10
+            ]
+          ],
+          "numbers": [
+            58.7
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 7,
+          "name": "GPSTimestamp",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "3b7c56436b23ae581eca58e1fa2d4c5a6de929e6bc6a89972d199bb187fe2c80",
+          "description": "07:45:30.5 UTC",
+          "rationals": [
+            [
+              7,
+              1
+            ],
+            [
+              45,
+              1
+            ],
+            [
+              305,
+              10
+            ]
+          ],
+          "numbers": [
+            7.0,
+            45.0,
+            30.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 12,
+          "name": "GPSSpeedRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e9f86cefcfd61558fe75da7d4ea48a6c82d93191c6d49579aab49f99e543dcad",
+          "text": "N",
+          "description": "Knots"
+        },
+        {
+          "directory": "Gps",
+          "tag": 13,
+          "name": "GPSSpeed",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "91817d87454cba8c7a5f8d62be5e21778f227e2fa86ac2732aea21f7cdf6efe8",
+          "description": "10",
+          "rationals": [
+            [
+              10,
+              1
+            ]
+          ],
+          "numbers": [
+            10.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 16,
+          "name": "GPSImgDirectionRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "766caa663e1025b9accd7ededd24fbc8193180e028eedae2f41d6bb0b1d36468",
+          "text": "T",
+          "description": "True north"
+        },
+        {
+          "directory": "Gps",
+          "tag": 17,
+          "name": "GPSImgDirection",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4991c5dc59c405b4ea2f69ae52d8b9872ca36381933f122bf37907b7851e1220",
+          "description": "271.5\u00b0",
+          "rationals": [
+            [
+              2715,
+              10
+            ]
+          ],
+          "numbers": [
+            271.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 27,
+          "name": "GPSProcessingMethod",
+          "type": "Undefined",
+          "count": 11,
+          "bytesSha256": "3683ae9f831844186932cdb9f273ceea95786a040781e932d0dad813276b6cc6",
+          "description": "GPS"
+        },
+        {
+          "directory": "Gps",
+          "tag": 29,
+          "name": "GPSDateStamp",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "b6946423aeecf0fc4e97d715c4c86db63b36023f8fc4acf475cba3edcadf6743",
+          "text": "2024:03:09",
+          "description": "2024:03:09"
+        },
+        {
+          "directory": "Gps",
+          "tag": 31,
+          "name": "GPSHPositioningError",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4a181c72fece92f9908a6b8ad31911578f3827302b963e8008955b097a51e884",
+          "description": "5 m",
+          "rationals": [
+            [
+              5,
+              1
+            ]
+          ],
+          "numbers": [
+            5.0
+          ]
+        },
+        {
+          "directory": "Interop",
+          "tag": 1,
+          "name": "InteroperabilityIndex",
+          "type": "Ascii",
+          "count": 4,
+          "bytesSha256": "b547e69597d78344cd88403275b09daf2e9d4ac60cf878926e94d42d38fcb6bd",
+          "text": "R03",
+          "description": "R03 (DCF option file, Adobe RGB)"
+        },
+        {
+          "directory": "Interop",
+          "tag": 2,
+          "name": "InteroperabilityVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "5e7b571a60a7c187d6a4cb8bbedbe4e69d4caa49b51d9ddf3320afd793f146bf",
+          "description": "1.0"
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 259,
+          "name": "Compression",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "40d88127d4d31a3891f41598eeed41174e5bc89b1eb9bbd66a8cbfc09956a3fd",
+          "description": "JPEG (old style)",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ce6ca8a68f0abb4c46d38668a59eb27072f35747f884ecedc73f758c474ea713",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ce6ca8a68f0abb4c46d38668a59eb27072f35747f884ecedc73f758c474ea713",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 513,
+          "name": "JPEGInterchangeFormat",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "d76bfa91b93fac3003cb60eb29d43dd269c6bc4e19ffab2498e546d3a3efc06d",
+          "description": "1262",
+          "numbers": [
+            1262
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 514,
+          "name": "JPEGInterchangeFormatLength",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "36b347d826823917d09b59aea7b1777e7bbf2e6a6b347e2a51bf9f84a83bd297",
+          "description": "677",
+          "numbers": [
+            677
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "file": "exif_rich_be.png",
+    "outcome": "encoded",
+    "width": 8,
+    "height": 8,
+    "orientation": 6,
+    "exif": {
+      "gps": {
+        "latitude": -33.85704444444445,
+        "longitude": 151.21499999999997,
+        "altitude": -58.7,
+        "timestamp": "2024-03-09T07:45:30.5+00:00",
+        "speed": 18.52,
+        "imageDirection": 271.5,
+        "horizontalError": 5.0
+      },
+      "dateTimeOriginal": "2024-03-09T17:45:30.25+10:00",
+      "dateTimeDigitised": "2024-03-09T17:45:31+00:00",
+      "dateTimeModified": "2024-03-10T08:15:00+11:00",
+      "colourSpace": "AdobeRgb",
+      "thumbnailSha256": "ba86edca2a558f768b0b1a3ac1b65e0a475fb7a6c76f354bb46d194fe5bfd14e",
+      "byteOrder": "MM",
+      "entries": [
+        {
+          "directory": "Primary",
+          "tag": 270,
+          "name": "ImageDescription",
+          "type": "Ascii",
+          "count": 16,
+          "bytesSha256": "a33f33f0a220804b7d0c5b75fc21c10b86732ddeec1a90f161b62f3723e3331d",
+          "text": "Harbour at dusk",
+          "description": "Harbour at dusk"
+        },
+        {
+          "directory": "Primary",
+          "tag": 271,
+          "name": "Make",
+          "type": "Ascii",
+          "count": 5,
+          "bytesSha256": "aaa5e56a5c8c787bda85f4c54e55d07455975404221244ffd45771357cbafd60",
+          "text": "Acme",
+          "description": "Acme"
+        },
+        {
+          "directory": "Primary",
+          "tag": 272,
+          "name": "Model",
+          "type": "Ascii",
+          "count": 13,
+          "bytesSha256": "a5d5095e343a74d7ea7295b5e1ecac9d0e89c9d88a85958bbf3b7d9ef80e1117",
+          "text": "TestCam 1000",
+          "description": "TestCam 1000"
+        },
+        {
+          "directory": "Primary",
+          "tag": 274,
+          "name": "Orientation",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "40d88127d4d31a3891f41598eeed41174e5bc89b1eb9bbd66a8cbfc09956a3fd",
+          "description": "Rotate 90 CW",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "467243a3c7a4edb84cce5527b8f86925d12807fb6772d7f2c5532a631b3bb3dd",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "467243a3c7a4edb84cce5527b8f86925d12807fb6772d7f2c5532a631b3bb3dd",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 305,
+          "name": "Software",
+          "type": "Ascii",
+          "count": 15,
+          "bytesSha256": "76b34b0a596e79656500c93c78e6828b3db7e7e7fb8876b99646d823494c3306",
+          "text": "FixtureGen 1.0",
+          "description": "FixtureGen 1.0"
+        },
+        {
+          "directory": "Primary",
+          "tag": 306,
+          "name": "DateTime",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "6159b8c03d6eb9c4d779e68ade15262567a2c7eb4719b043ad609c0c889f3273",
+          "text": "2024:03:10 08:15:00",
+          "description": "2024:03:10 08:15:00"
+        },
+        {
+          "directory": "Primary",
+          "tag": 40091,
+          "name": "XPTitle",
+          "type": "Byte",
+          "count": 16,
+          "bytesSha256": "b65af941fbd55b824d7764307e1a3891c7328c802937b85463150d6210d6dc23",
+          "description": "Hafen \u00fc",
+          "numbers": [
+            72,
+            0,
+            97,
+            0,
+            102,
+            0,
+            101,
+            0,
+            110,
+            0,
+            32,
+            0,
+            252,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33434,
+          "name": "ExposureTime",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "437af3e3fdaf0b26c75c95af9aa247d888ebc570f2d4d7ad830243a38a0cc658",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              1,
+              250
+            ]
+          ],
+          "numbers": [
+            0.004
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33437,
+          "name": "FNumber",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "84d8fbba726db846bea5c6616a4fe6a27ba053b18c4b2e56b3483ed6a8dbbd56",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34850,
+          "name": "ExposureProgram",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "583c7dfb7b3055d99465544032a571e10a134b1b6f769422bbb71fd7fa167a5d",
+          "description": "Aperture priority",
+          "numbers": [
+            3
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34855,
+          "name": "ISOSpeedRatings",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "48b576dfc3447c7a0e6b513608937a23d02e6330c5ed01b0fc4ca98b2bca1feb",
+          "description": "200",
+          "numbers": [
+            200
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 36864,
+          "name": "ExifVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "ff455aba2f55d7848b455053f5d27b544e4f523d0a629fcba717ce719a84c8bc",
+          "description": "2.32"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36867,
+          "name": "DateTimeOriginal",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "5e8beea60f8b3a7433412e5cf82e9889082e1057161e03b5f0a9d9365e9e694b",
+          "text": "2024:03:09 17:45:30",
+          "description": "2024:03:09 17:45:30"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36868,
+          "name": "DateTimeDigitized",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "8d72d4c6684166c2ad490cc2b98b74525ff59f541d665dcd72ee843a4d8777c2",
+          "text": "2024:03:09 17:45:31",
+          "description": "2024:03:09 17:45:31"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36880,
+          "name": "OffsetTime",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "c58d43cfc9ff9da83a8fcd070f9ec20149fcadea16b823c2e0437fdb5a4eecdc",
+          "text": "+11:00",
+          "description": "+11:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36881,
+          "name": "OffsetTimeOriginal",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "d3eec694e6bc359ec38620cf17391029fd49358c5dd0b359641f4dc1a474bfb6",
+          "text": "+10:00",
+          "description": "+10:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37121,
+          "name": "ComponentsConfiguration",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "1666d9845b241586380fe85194c47f1d1868c4d7d30ba806ecc6d581df9eeadc",
+          "description": "YCbCr"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37377,
+          "name": "ShutterSpeedValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "8137f8f2b40c6648a491cfaa8d88afbde53b3c51cdc5ffb90002ba167a6e6a7e",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              7965784,
+              1000000
+            ]
+          ],
+          "numbers": [
+            7.965784
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37378,
+          "name": "ApertureValue",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "f93fb651a9bcdc46c6319a85f7f357d656c25c950f29f98d1b259525fe5e1dab",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              2970854,
+              1000000
+            ]
+          ],
+          "numbers": [
+            2.970854
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37380,
+          "name": "ExposureBiasValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "d7a9150e2247a263f3891df895f77a4d4fb59ac84bd81a3bae600a236db24306",
+          "description": "-0.3333 EV",
+          "rationals": [
+            [
+              -1,
+              3
+            ]
+          ],
+          "numbers": [
+            -0.3333333333333333
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37383,
+          "name": "MeteringMode",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "9f1afa4dc124cba73134e82ff50f17c8f7164257c79fed9a13f5943a6acb8e3d",
+          "description": "Pattern",
+          "numbers": [
+            5
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37385,
+          "name": "Flash",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "b35d9708f364a8e3b09f1ef3af3f2c36be29f3007e28cca15ab51a5161d276a0",
+          "description": "Flash fired, auto",
+          "numbers": [
+            25
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37386,
+          "name": "FocalLength",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "cc98e8093b6aadcd07d795415e31c5d3fe3d8fd74d30bd215a530d4543e9d7b4",
+          "description": "35 mm",
+          "rationals": [
+            [
+              35,
+              1
+            ]
+          ],
+          "numbers": [
+            35.0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37500,
+          "name": "MakerNote",
+          "type": "Undefined",
+          "count": 40,
+          "bytesSha256": "0873681bd0f82f74733bd4b4639467130c6ff71a09281210ed60c3dc95d6aa90",
+          "description": "(40 bytes)"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37510,
+          "name": "UserComment",
+          "type": "Undefined",
+          "count": 20,
+          "bytesSha256": "c00fcb69ce4ee75fa07cfc25a38c1b58be1d0f22bba99fff1807a93076463c13",
+          "description": "Test comment"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37521,
+          "name": "SubsecTimeOriginal",
+          "type": "Ascii",
+          "count": 3,
+          "bytesSha256": "5a57650459d61e02d68aff3d0bbe352cb3ca9fba7157bacd94464258a5adc10b",
+          "text": "25",
+          "description": "25"
+        },
+        {
+          "directory": "Exif",
+          "tag": 40961,
+          "name": "ColorSpace",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+          "description": "Uncalibrated",
+          "numbers": [
+            65535
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40962,
+          "name": "PixelXDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "17eb70034b5b71092521d184c5e7b069d47de657e51aef2be11a00c115036943",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40963,
+          "name": "PixelYDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "17eb70034b5b71092521d184c5e7b069d47de657e51aef2be11a00c115036943",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41728,
+          "name": "FileSource",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
+          "description": "Digital still camera"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41729,
+          "name": "SceneType",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Directly photographed"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41987,
+          "name": "WhiteBalance",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+          "description": "Auto white balance",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41989,
+          "name": "FocalLengthIn35mmFilm",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "11e1f558223f4c71b6be1cecfd1f0de87146d2594877c27b29ec519f9040213c",
+          "description": "52 mm",
+          "numbers": [
+            52
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42034,
+          "name": "LensSpecification",
+          "type": "Rational",
+          "count": 4,
+          "bytesSha256": "7337afb5e5d10d108d06e0bcfe5ca0435ad1b78c44a7b512a9dc971ca96abd31",
+          "description": "24-70 mm f/2.8",
+          "rationals": [
+            [
+              24,
+              1
+            ],
+            [
+              70,
+              1
+            ],
+            [
+              28,
+              10
+            ],
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            24.0,
+            70.0,
+            2.8,
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42036,
+          "name": "LensModel",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "5a0746d65ecef62fa5fd7e4ea4ae0a39c34e80a8f3b12e28d6239c77e2005a29",
+          "text": "Acme 24-70",
+          "description": "Acme 24-70"
+        },
+        {
+          "directory": "Gps",
+          "tag": 0,
+          "name": "GPSVersionID",
+          "type": "Byte",
+          "count": 4,
+          "bytesSha256": "3c7a246021bffd30e44bb63887f5ea8e6b87b5dae4db1110fabe67c1683200d0",
+          "description": "2.3.0.0",
+          "numbers": [
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 1,
+          "name": "GPSLatitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "308b561495666ebb99e79cf47c5da05846f05bb02c5daa39738663f8daa12687",
+          "text": "S",
+          "description": "South"
+        },
+        {
+          "directory": "Gps",
+          "tag": 2,
+          "name": "GPSLatitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "6c5d2c4b1084a6747b654fb0c0f47da9619b66678b53edf8ecc77a8adf504707",
+          "description": "33\u00b0 51' 25.36\"",
+          "rationals": [
+            [
+              33,
+              1
+            ],
+            [
+              51,
+              1
+            ],
+            [
+              2536,
+              100
+            ]
+          ],
+          "numbers": [
+            33.0,
+            51.0,
+            25.36
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 3,
+          "name": "GPSLongitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e6691dfe4d55fb0af0da179453a9f94c71a5fcad27ff9623ce5f1bf748459135",
+          "text": "E",
+          "description": "East"
+        },
+        {
+          "directory": "Gps",
+          "tag": 4,
+          "name": "GPSLongitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "1856d33e03ae45ee070133cc09749e43c6165fc1785a562b47e462fdec06f052",
+          "description": "151\u00b0 12' 54\"",
+          "rationals": [
+            [
+              151,
+              1
+            ],
+            [
+              12,
+              1
+            ],
+            [
+              5400,
+              100
+            ]
+          ],
+          "numbers": [
+            151.0,
+            12.0,
+            54.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 5,
+          "name": "GPSAltitudeRef",
+          "type": "Byte",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Below sea level",
+          "numbers": [
+            1
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 6,
+          "name": "GPSAltitude",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "891a85eec719ce63a4636db544cc79f8c48644b2e6cb6632fb19c32dc0474ba8",
+          "description": "58.7 m",
+          "rationals": [
+            [
+              587,
+              10
+            ]
+          ],
+          "numbers": [
+            58.7
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 7,
+          "name": "GPSTimestamp",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "3b7c56436b23ae581eca58e1fa2d4c5a6de929e6bc6a89972d199bb187fe2c80",
+          "description": "07:45:30.5 UTC",
+          "rationals": [
+            [
+              7,
+              1
+            ],
+            [
+              45,
+              1
+            ],
+            [
+              305,
+              10
+            ]
+          ],
+          "numbers": [
+            7.0,
+            45.0,
+            30.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 12,
+          "name": "GPSSpeedRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e9f86cefcfd61558fe75da7d4ea48a6c82d93191c6d49579aab49f99e543dcad",
+          "text": "N",
+          "description": "Knots"
+        },
+        {
+          "directory": "Gps",
+          "tag": 13,
+          "name": "GPSSpeed",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "91817d87454cba8c7a5f8d62be5e21778f227e2fa86ac2732aea21f7cdf6efe8",
+          "description": "10",
+          "rationals": [
+            [
+              10,
+              1
+            ]
+          ],
+          "numbers": [
+            10.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 16,
+          "name": "GPSImgDirectionRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "766caa663e1025b9accd7ededd24fbc8193180e028eedae2f41d6bb0b1d36468",
+          "text": "T",
+          "description": "True north"
+        },
+        {
+          "directory": "Gps",
+          "tag": 17,
+          "name": "GPSImgDirection",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4991c5dc59c405b4ea2f69ae52d8b9872ca36381933f122bf37907b7851e1220",
+          "description": "271.5\u00b0",
+          "rationals": [
+            [
+              2715,
+              10
+            ]
+          ],
+          "numbers": [
+            271.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 27,
+          "name": "GPSProcessingMethod",
+          "type": "Undefined",
+          "count": 11,
+          "bytesSha256": "3683ae9f831844186932cdb9f273ceea95786a040781e932d0dad813276b6cc6",
+          "description": "GPS"
+        },
+        {
+          "directory": "Gps",
+          "tag": 29,
+          "name": "GPSDateStamp",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "b6946423aeecf0fc4e97d715c4c86db63b36023f8fc4acf475cba3edcadf6743",
+          "text": "2024:03:09",
+          "description": "2024:03:09"
+        },
+        {
+          "directory": "Gps",
+          "tag": 31,
+          "name": "GPSHPositioningError",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4a181c72fece92f9908a6b8ad31911578f3827302b963e8008955b097a51e884",
+          "description": "5 m",
+          "rationals": [
+            [
+              5,
+              1
+            ]
+          ],
+          "numbers": [
+            5.0
+          ]
+        },
+        {
+          "directory": "Interop",
+          "tag": 1,
+          "name": "InteroperabilityIndex",
+          "type": "Ascii",
+          "count": 4,
+          "bytesSha256": "b547e69597d78344cd88403275b09daf2e9d4ac60cf878926e94d42d38fcb6bd",
+          "text": "R03",
+          "description": "R03 (DCF option file, Adobe RGB)"
+        },
+        {
+          "directory": "Interop",
+          "tag": 2,
+          "name": "InteroperabilityVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "5e7b571a60a7c187d6a4cb8bbedbe4e69d4caa49b51d9ddf3320afd793f146bf",
+          "description": "1.0"
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 259,
+          "name": "Compression",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "40d88127d4d31a3891f41598eeed41174e5bc89b1eb9bbd66a8cbfc09956a3fd",
+          "description": "JPEG (old style)",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ce6ca8a68f0abb4c46d38668a59eb27072f35747f884ecedc73f758c474ea713",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ce6ca8a68f0abb4c46d38668a59eb27072f35747f884ecedc73f758c474ea713",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 513,
+          "name": "JPEGInterchangeFormat",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "d76bfa91b93fac3003cb60eb29d43dd269c6bc4e19ffab2498e546d3a3efc06d",
+          "description": "1262",
+          "numbers": [
+            1262
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 514,
+          "name": "JPEGInterchangeFormatLength",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "36b347d826823917d09b59aea7b1777e7bbf2e6a6b347e2a51bf9f84a83bd297",
+          "description": "677",
+          "numbers": [
+            677
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "file": "exif_rich_be.webp",
+    "outcome": "decoded",
+    "width": 8,
+    "height": 8,
+    "orientation": 6,
+    "exif": {
+      "gps": {
+        "latitude": -33.85704444444445,
+        "longitude": 151.21499999999997,
+        "altitude": -58.7,
+        "timestamp": "2024-03-09T07:45:30.5+00:00",
+        "speed": 18.52,
+        "imageDirection": 271.5,
+        "horizontalError": 5.0
+      },
+      "dateTimeOriginal": "2024-03-09T17:45:30.25+10:00",
+      "dateTimeDigitised": "2024-03-09T17:45:31+00:00",
+      "dateTimeModified": "2024-03-10T08:15:00+11:00",
+      "colourSpace": "AdobeRgb",
+      "thumbnailSha256": "ba86edca2a558f768b0b1a3ac1b65e0a475fb7a6c76f354bb46d194fe5bfd14e",
+      "byteOrder": "MM",
+      "entries": [
+        {
+          "directory": "Primary",
+          "tag": 270,
+          "name": "ImageDescription",
+          "type": "Ascii",
+          "count": 16,
+          "bytesSha256": "a33f33f0a220804b7d0c5b75fc21c10b86732ddeec1a90f161b62f3723e3331d",
+          "text": "Harbour at dusk",
+          "description": "Harbour at dusk"
+        },
+        {
+          "directory": "Primary",
+          "tag": 271,
+          "name": "Make",
+          "type": "Ascii",
+          "count": 5,
+          "bytesSha256": "aaa5e56a5c8c787bda85f4c54e55d07455975404221244ffd45771357cbafd60",
+          "text": "Acme",
+          "description": "Acme"
+        },
+        {
+          "directory": "Primary",
+          "tag": 272,
+          "name": "Model",
+          "type": "Ascii",
+          "count": 13,
+          "bytesSha256": "a5d5095e343a74d7ea7295b5e1ecac9d0e89c9d88a85958bbf3b7d9ef80e1117",
+          "text": "TestCam 1000",
+          "description": "TestCam 1000"
+        },
+        {
+          "directory": "Primary",
+          "tag": 274,
+          "name": "Orientation",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "40d88127d4d31a3891f41598eeed41174e5bc89b1eb9bbd66a8cbfc09956a3fd",
+          "description": "Rotate 90 CW",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "467243a3c7a4edb84cce5527b8f86925d12807fb6772d7f2c5532a631b3bb3dd",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "467243a3c7a4edb84cce5527b8f86925d12807fb6772d7f2c5532a631b3bb3dd",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 305,
+          "name": "Software",
+          "type": "Ascii",
+          "count": 15,
+          "bytesSha256": "76b34b0a596e79656500c93c78e6828b3db7e7e7fb8876b99646d823494c3306",
+          "text": "FixtureGen 1.0",
+          "description": "FixtureGen 1.0"
+        },
+        {
+          "directory": "Primary",
+          "tag": 306,
+          "name": "DateTime",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "6159b8c03d6eb9c4d779e68ade15262567a2c7eb4719b043ad609c0c889f3273",
+          "text": "2024:03:10 08:15:00",
+          "description": "2024:03:10 08:15:00"
+        },
+        {
+          "directory": "Primary",
+          "tag": 40091,
+          "name": "XPTitle",
+          "type": "Byte",
+          "count": 16,
+          "bytesSha256": "b65af941fbd55b824d7764307e1a3891c7328c802937b85463150d6210d6dc23",
+          "description": "Hafen \u00fc",
+          "numbers": [
+            72,
+            0,
+            97,
+            0,
+            102,
+            0,
+            101,
+            0,
+            110,
+            0,
+            32,
+            0,
+            252,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33434,
+          "name": "ExposureTime",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "437af3e3fdaf0b26c75c95af9aa247d888ebc570f2d4d7ad830243a38a0cc658",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              1,
+              250
+            ]
+          ],
+          "numbers": [
+            0.004
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33437,
+          "name": "FNumber",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "84d8fbba726db846bea5c6616a4fe6a27ba053b18c4b2e56b3483ed6a8dbbd56",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34850,
+          "name": "ExposureProgram",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "583c7dfb7b3055d99465544032a571e10a134b1b6f769422bbb71fd7fa167a5d",
+          "description": "Aperture priority",
+          "numbers": [
+            3
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34855,
+          "name": "ISOSpeedRatings",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "48b576dfc3447c7a0e6b513608937a23d02e6330c5ed01b0fc4ca98b2bca1feb",
+          "description": "200",
+          "numbers": [
+            200
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 36864,
+          "name": "ExifVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "ff455aba2f55d7848b455053f5d27b544e4f523d0a629fcba717ce719a84c8bc",
+          "description": "2.32"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36867,
+          "name": "DateTimeOriginal",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "5e8beea60f8b3a7433412e5cf82e9889082e1057161e03b5f0a9d9365e9e694b",
+          "text": "2024:03:09 17:45:30",
+          "description": "2024:03:09 17:45:30"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36868,
+          "name": "DateTimeDigitized",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "8d72d4c6684166c2ad490cc2b98b74525ff59f541d665dcd72ee843a4d8777c2",
+          "text": "2024:03:09 17:45:31",
+          "description": "2024:03:09 17:45:31"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36880,
+          "name": "OffsetTime",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "c58d43cfc9ff9da83a8fcd070f9ec20149fcadea16b823c2e0437fdb5a4eecdc",
+          "text": "+11:00",
+          "description": "+11:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36881,
+          "name": "OffsetTimeOriginal",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "d3eec694e6bc359ec38620cf17391029fd49358c5dd0b359641f4dc1a474bfb6",
+          "text": "+10:00",
+          "description": "+10:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37121,
+          "name": "ComponentsConfiguration",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "1666d9845b241586380fe85194c47f1d1868c4d7d30ba806ecc6d581df9eeadc",
+          "description": "YCbCr"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37377,
+          "name": "ShutterSpeedValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "8137f8f2b40c6648a491cfaa8d88afbde53b3c51cdc5ffb90002ba167a6e6a7e",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              7965784,
+              1000000
+            ]
+          ],
+          "numbers": [
+            7.965784
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37378,
+          "name": "ApertureValue",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "f93fb651a9bcdc46c6319a85f7f357d656c25c950f29f98d1b259525fe5e1dab",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              2970854,
+              1000000
+            ]
+          ],
+          "numbers": [
+            2.970854
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37380,
+          "name": "ExposureBiasValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "d7a9150e2247a263f3891df895f77a4d4fb59ac84bd81a3bae600a236db24306",
+          "description": "-0.3333 EV",
+          "rationals": [
+            [
+              -1,
+              3
+            ]
+          ],
+          "numbers": [
+            -0.3333333333333333
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37383,
+          "name": "MeteringMode",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "9f1afa4dc124cba73134e82ff50f17c8f7164257c79fed9a13f5943a6acb8e3d",
+          "description": "Pattern",
+          "numbers": [
+            5
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37385,
+          "name": "Flash",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "b35d9708f364a8e3b09f1ef3af3f2c36be29f3007e28cca15ab51a5161d276a0",
+          "description": "Flash fired, auto",
+          "numbers": [
+            25
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37386,
+          "name": "FocalLength",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "cc98e8093b6aadcd07d795415e31c5d3fe3d8fd74d30bd215a530d4543e9d7b4",
+          "description": "35 mm",
+          "rationals": [
+            [
+              35,
+              1
+            ]
+          ],
+          "numbers": [
+            35.0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37500,
+          "name": "MakerNote",
+          "type": "Undefined",
+          "count": 40,
+          "bytesSha256": "0873681bd0f82f74733bd4b4639467130c6ff71a09281210ed60c3dc95d6aa90",
+          "description": "(40 bytes)"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37510,
+          "name": "UserComment",
+          "type": "Undefined",
+          "count": 20,
+          "bytesSha256": "c00fcb69ce4ee75fa07cfc25a38c1b58be1d0f22bba99fff1807a93076463c13",
+          "description": "Test comment"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37521,
+          "name": "SubsecTimeOriginal",
+          "type": "Ascii",
+          "count": 3,
+          "bytesSha256": "5a57650459d61e02d68aff3d0bbe352cb3ca9fba7157bacd94464258a5adc10b",
+          "text": "25",
+          "description": "25"
+        },
+        {
+          "directory": "Exif",
+          "tag": 40961,
+          "name": "ColorSpace",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+          "description": "Uncalibrated",
+          "numbers": [
+            65535
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40962,
+          "name": "PixelXDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "17eb70034b5b71092521d184c5e7b069d47de657e51aef2be11a00c115036943",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40963,
+          "name": "PixelYDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "17eb70034b5b71092521d184c5e7b069d47de657e51aef2be11a00c115036943",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41728,
+          "name": "FileSource",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
+          "description": "Digital still camera"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41729,
+          "name": "SceneType",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Directly photographed"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41987,
+          "name": "WhiteBalance",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+          "description": "Auto white balance",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41989,
+          "name": "FocalLengthIn35mmFilm",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "11e1f558223f4c71b6be1cecfd1f0de87146d2594877c27b29ec519f9040213c",
+          "description": "52 mm",
+          "numbers": [
+            52
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42034,
+          "name": "LensSpecification",
+          "type": "Rational",
+          "count": 4,
+          "bytesSha256": "7337afb5e5d10d108d06e0bcfe5ca0435ad1b78c44a7b512a9dc971ca96abd31",
+          "description": "24-70 mm f/2.8",
+          "rationals": [
+            [
+              24,
+              1
+            ],
+            [
+              70,
+              1
+            ],
+            [
+              28,
+              10
+            ],
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            24.0,
+            70.0,
+            2.8,
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42036,
+          "name": "LensModel",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "5a0746d65ecef62fa5fd7e4ea4ae0a39c34e80a8f3b12e28d6239c77e2005a29",
+          "text": "Acme 24-70",
+          "description": "Acme 24-70"
+        },
+        {
+          "directory": "Gps",
+          "tag": 0,
+          "name": "GPSVersionID",
+          "type": "Byte",
+          "count": 4,
+          "bytesSha256": "3c7a246021bffd30e44bb63887f5ea8e6b87b5dae4db1110fabe67c1683200d0",
+          "description": "2.3.0.0",
+          "numbers": [
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 1,
+          "name": "GPSLatitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "308b561495666ebb99e79cf47c5da05846f05bb02c5daa39738663f8daa12687",
+          "text": "S",
+          "description": "South"
+        },
+        {
+          "directory": "Gps",
+          "tag": 2,
+          "name": "GPSLatitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "6c5d2c4b1084a6747b654fb0c0f47da9619b66678b53edf8ecc77a8adf504707",
+          "description": "33\u00b0 51' 25.36\"",
+          "rationals": [
+            [
+              33,
+              1
+            ],
+            [
+              51,
+              1
+            ],
+            [
+              2536,
+              100
+            ]
+          ],
+          "numbers": [
+            33.0,
+            51.0,
+            25.36
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 3,
+          "name": "GPSLongitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e6691dfe4d55fb0af0da179453a9f94c71a5fcad27ff9623ce5f1bf748459135",
+          "text": "E",
+          "description": "East"
+        },
+        {
+          "directory": "Gps",
+          "tag": 4,
+          "name": "GPSLongitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "1856d33e03ae45ee070133cc09749e43c6165fc1785a562b47e462fdec06f052",
+          "description": "151\u00b0 12' 54\"",
+          "rationals": [
+            [
+              151,
+              1
+            ],
+            [
+              12,
+              1
+            ],
+            [
+              5400,
+              100
+            ]
+          ],
+          "numbers": [
+            151.0,
+            12.0,
+            54.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 5,
+          "name": "GPSAltitudeRef",
+          "type": "Byte",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Below sea level",
+          "numbers": [
+            1
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 6,
+          "name": "GPSAltitude",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "891a85eec719ce63a4636db544cc79f8c48644b2e6cb6632fb19c32dc0474ba8",
+          "description": "58.7 m",
+          "rationals": [
+            [
+              587,
+              10
+            ]
+          ],
+          "numbers": [
+            58.7
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 7,
+          "name": "GPSTimestamp",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "3b7c56436b23ae581eca58e1fa2d4c5a6de929e6bc6a89972d199bb187fe2c80",
+          "description": "07:45:30.5 UTC",
+          "rationals": [
+            [
+              7,
+              1
+            ],
+            [
+              45,
+              1
+            ],
+            [
+              305,
+              10
+            ]
+          ],
+          "numbers": [
+            7.0,
+            45.0,
+            30.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 12,
+          "name": "GPSSpeedRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e9f86cefcfd61558fe75da7d4ea48a6c82d93191c6d49579aab49f99e543dcad",
+          "text": "N",
+          "description": "Knots"
+        },
+        {
+          "directory": "Gps",
+          "tag": 13,
+          "name": "GPSSpeed",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "91817d87454cba8c7a5f8d62be5e21778f227e2fa86ac2732aea21f7cdf6efe8",
+          "description": "10",
+          "rationals": [
+            [
+              10,
+              1
+            ]
+          ],
+          "numbers": [
+            10.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 16,
+          "name": "GPSImgDirectionRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "766caa663e1025b9accd7ededd24fbc8193180e028eedae2f41d6bb0b1d36468",
+          "text": "T",
+          "description": "True north"
+        },
+        {
+          "directory": "Gps",
+          "tag": 17,
+          "name": "GPSImgDirection",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4991c5dc59c405b4ea2f69ae52d8b9872ca36381933f122bf37907b7851e1220",
+          "description": "271.5\u00b0",
+          "rationals": [
+            [
+              2715,
+              10
+            ]
+          ],
+          "numbers": [
+            271.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 27,
+          "name": "GPSProcessingMethod",
+          "type": "Undefined",
+          "count": 11,
+          "bytesSha256": "3683ae9f831844186932cdb9f273ceea95786a040781e932d0dad813276b6cc6",
+          "description": "GPS"
+        },
+        {
+          "directory": "Gps",
+          "tag": 29,
+          "name": "GPSDateStamp",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "b6946423aeecf0fc4e97d715c4c86db63b36023f8fc4acf475cba3edcadf6743",
+          "text": "2024:03:09",
+          "description": "2024:03:09"
+        },
+        {
+          "directory": "Gps",
+          "tag": 31,
+          "name": "GPSHPositioningError",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4a181c72fece92f9908a6b8ad31911578f3827302b963e8008955b097a51e884",
+          "description": "5 m",
+          "rationals": [
+            [
+              5,
+              1
+            ]
+          ],
+          "numbers": [
+            5.0
+          ]
+        },
+        {
+          "directory": "Interop",
+          "tag": 1,
+          "name": "InteroperabilityIndex",
+          "type": "Ascii",
+          "count": 4,
+          "bytesSha256": "b547e69597d78344cd88403275b09daf2e9d4ac60cf878926e94d42d38fcb6bd",
+          "text": "R03",
+          "description": "R03 (DCF option file, Adobe RGB)"
+        },
+        {
+          "directory": "Interop",
+          "tag": 2,
+          "name": "InteroperabilityVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "5e7b571a60a7c187d6a4cb8bbedbe4e69d4caa49b51d9ddf3320afd793f146bf",
+          "description": "1.0"
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 259,
+          "name": "Compression",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "40d88127d4d31a3891f41598eeed41174e5bc89b1eb9bbd66a8cbfc09956a3fd",
+          "description": "JPEG (old style)",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ce6ca8a68f0abb4c46d38668a59eb27072f35747f884ecedc73f758c474ea713",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ce6ca8a68f0abb4c46d38668a59eb27072f35747f884ecedc73f758c474ea713",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "fcf0a6c700dd13e274b6fba8deea8dd9b26e4eedde3495717cac8408c9c5177f",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 513,
+          "name": "JPEGInterchangeFormat",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "d76bfa91b93fac3003cb60eb29d43dd269c6bc4e19ffab2498e546d3a3efc06d",
+          "description": "1262",
+          "numbers": [
+            1262
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 514,
+          "name": "JPEGInterchangeFormatLength",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "36b347d826823917d09b59aea7b1777e7bbf2e6a6b347e2a51bf9f84a83bd297",
+          "description": "677",
+          "numbers": [
+            677
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "file": "exif_rich_le.jpg",
+    "outcome": "encoded",
+    "width": 8,
+    "height": 8,
+    "orientation": 6,
+    "exif": {
+      "gps": {
+        "latitude": -33.85704444444445,
+        "longitude": 151.21499999999997,
+        "altitude": -58.7,
+        "timestamp": "2024-03-09T07:45:30.5+00:00",
+        "speed": 18.52,
+        "imageDirection": 271.5,
+        "horizontalError": 5.0
+      },
+      "dateTimeOriginal": "2024-03-09T17:45:30.25+10:00",
+      "dateTimeDigitised": "2024-03-09T17:45:31+00:00",
+      "dateTimeModified": "2024-03-10T08:15:00+11:00",
+      "colourSpace": "AdobeRgb",
+      "thumbnailSha256": "ba86edca2a558f768b0b1a3ac1b65e0a475fb7a6c76f354bb46d194fe5bfd14e",
+      "byteOrder": "II",
+      "entries": [
+        {
+          "directory": "Primary",
+          "tag": 270,
+          "name": "ImageDescription",
+          "type": "Ascii",
+          "count": 16,
+          "bytesSha256": "a33f33f0a220804b7d0c5b75fc21c10b86732ddeec1a90f161b62f3723e3331d",
+          "text": "Harbour at dusk",
+          "description": "Harbour at dusk"
+        },
+        {
+          "directory": "Primary",
+          "tag": 271,
+          "name": "Make",
+          "type": "Ascii",
+          "count": 5,
+          "bytesSha256": "aaa5e56a5c8c787bda85f4c54e55d07455975404221244ffd45771357cbafd60",
+          "text": "Acme",
+          "description": "Acme"
+        },
+        {
+          "directory": "Primary",
+          "tag": 272,
+          "name": "Model",
+          "type": "Ascii",
+          "count": 13,
+          "bytesSha256": "a5d5095e343a74d7ea7295b5e1ecac9d0e89c9d88a85958bbf3b7d9ef80e1117",
+          "text": "TestCam 1000",
+          "description": "TestCam 1000"
+        },
+        {
+          "directory": "Primary",
+          "tag": 274,
+          "name": "Orientation",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e55",
+          "description": "Rotate 90 CW",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "2aefa085fcca66b9437773316dc7a1aebe8ac11614b03e744f60f0b6f9ae54e1",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "2aefa085fcca66b9437773316dc7a1aebe8ac11614b03e744f60f0b6f9ae54e1",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "99be5efb88ca2013bd8e4eb035fd42d5245468fe9afa70d8ba9c1c419a48c4e8",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 305,
+          "name": "Software",
+          "type": "Ascii",
+          "count": 15,
+          "bytesSha256": "76b34b0a596e79656500c93c78e6828b3db7e7e7fb8876b99646d823494c3306",
+          "text": "FixtureGen 1.0",
+          "description": "FixtureGen 1.0"
+        },
+        {
+          "directory": "Primary",
+          "tag": 306,
+          "name": "DateTime",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "6159b8c03d6eb9c4d779e68ade15262567a2c7eb4719b043ad609c0c889f3273",
+          "text": "2024:03:10 08:15:00",
+          "description": "2024:03:10 08:15:00"
+        },
+        {
+          "directory": "Primary",
+          "tag": 40091,
+          "name": "XPTitle",
+          "type": "Byte",
+          "count": 16,
+          "bytesSha256": "b65af941fbd55b824d7764307e1a3891c7328c802937b85463150d6210d6dc23",
+          "description": "Hafen \u00fc",
+          "numbers": [
+            72,
+            0,
+            97,
+            0,
+            102,
+            0,
+            101,
+            0,
+            110,
+            0,
+            32,
+            0,
+            252,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33434,
+          "name": "ExposureTime",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "0091fef27803edd410d5266c5737c978a2af2fddeafd238562c8a05a9ba3c4c6",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              1,
+              250
+            ]
+          ],
+          "numbers": [
+            0.004
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33437,
+          "name": "FNumber",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4fba140f7315a66df6d4de21b4a92a26248a9a96a0c83a33b8b9ecf3cb10301b",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34850,
+          "name": "ExposureProgram",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+          "description": "Aperture priority",
+          "numbers": [
+            3
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34855,
+          "name": "ISOSpeedRatings",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "f04ba8caf5a3800fdbb20bd99633a2678c03a8f42220f2be341b61f5145b3aa3",
+          "description": "200",
+          "numbers": [
+            200
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 36864,
+          "name": "ExifVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "ff455aba2f55d7848b455053f5d27b544e4f523d0a629fcba717ce719a84c8bc",
+          "description": "2.32"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36867,
+          "name": "DateTimeOriginal",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "5e8beea60f8b3a7433412e5cf82e9889082e1057161e03b5f0a9d9365e9e694b",
+          "text": "2024:03:09 17:45:30",
+          "description": "2024:03:09 17:45:30"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36868,
+          "name": "DateTimeDigitized",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "8d72d4c6684166c2ad490cc2b98b74525ff59f541d665dcd72ee843a4d8777c2",
+          "text": "2024:03:09 17:45:31",
+          "description": "2024:03:09 17:45:31"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36880,
+          "name": "OffsetTime",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "c58d43cfc9ff9da83a8fcd070f9ec20149fcadea16b823c2e0437fdb5a4eecdc",
+          "text": "+11:00",
+          "description": "+11:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36881,
+          "name": "OffsetTimeOriginal",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "d3eec694e6bc359ec38620cf17391029fd49358c5dd0b359641f4dc1a474bfb6",
+          "text": "+10:00",
+          "description": "+10:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37121,
+          "name": "ComponentsConfiguration",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "1666d9845b241586380fe85194c47f1d1868c4d7d30ba806ecc6d581df9eeadc",
+          "description": "YCbCr"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37377,
+          "name": "ShutterSpeedValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "5ac8fff712a0ef73b9da39e15ff89adf82ea9debe4f532e8d6f70e0f399cce71",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              7965784,
+              1000000
+            ]
+          ],
+          "numbers": [
+            7.965784
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37378,
+          "name": "ApertureValue",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "404890d1cc69c1262aa0e4f9b925dbb26d936c7a11fb1ca3434be8085d028b65",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              2970854,
+              1000000
+            ]
+          ],
+          "numbers": [
+            2.970854
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37380,
+          "name": "ExposureBiasValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "c8dd2c0a78f31386231cbf02064495555bc5a2b21612c2d624d89db588f94959",
+          "description": "-0.3333 EV",
+          "rationals": [
+            [
+              -1,
+              3
+            ]
+          ],
+          "numbers": [
+            -0.3333333333333333
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37383,
+          "name": "MeteringMode",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "2921a11f25dadaa24aa79a548e4e81508c2e5e56af2d833d65e2bcce448ce2f5",
+          "description": "Pattern",
+          "numbers": [
+            5
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37385,
+          "name": "Flash",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "4cab73ce2a7e6220975001c8a354143267a3c1ce8bf7692313e654481e616a93",
+          "description": "Flash fired, auto",
+          "numbers": [
+            25
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37386,
+          "name": "FocalLength",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ee4ecdea8fb80e94247c4b65128ce39312553e0505015435ef995388cd812a85",
+          "description": "35 mm",
+          "rationals": [
+            [
+              35,
+              1
+            ]
+          ],
+          "numbers": [
+            35.0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37500,
+          "name": "MakerNote",
+          "type": "Undefined",
+          "count": 40,
+          "bytesSha256": "0873681bd0f82f74733bd4b4639467130c6ff71a09281210ed60c3dc95d6aa90",
+          "description": "(40 bytes)"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37510,
+          "name": "UserComment",
+          "type": "Undefined",
+          "count": 20,
+          "bytesSha256": "c00fcb69ce4ee75fa07cfc25a38c1b58be1d0f22bba99fff1807a93076463c13",
+          "description": "Test comment"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37521,
+          "name": "SubsecTimeOriginal",
+          "type": "Ascii",
+          "count": 3,
+          "bytesSha256": "5a57650459d61e02d68aff3d0bbe352cb3ca9fba7157bacd94464258a5adc10b",
+          "text": "25",
+          "description": "25"
+        },
+        {
+          "directory": "Exif",
+          "tag": 40961,
+          "name": "ColorSpace",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+          "description": "Uncalibrated",
+          "numbers": [
+            65535
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40962,
+          "name": "PixelXDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40963,
+          "name": "PixelYDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41728,
+          "name": "FileSource",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
+          "description": "Digital still camera"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41729,
+          "name": "SceneType",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Directly photographed"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41987,
+          "name": "WhiteBalance",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+          "description": "Auto white balance",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41989,
+          "name": "FocalLengthIn35mmFilm",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "3089c464221340fed4229d6ba913a04224c91b44158c22163e8849eb7dcc4878",
+          "description": "52 mm",
+          "numbers": [
+            52
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42034,
+          "name": "LensSpecification",
+          "type": "Rational",
+          "count": 4,
+          "bytesSha256": "8ddc5b7f174d31bf4195d31d4d7c691a1a8f1120f1e045a1e59b4baa5c5576e0",
+          "description": "24-70 mm f/2.8",
+          "rationals": [
+            [
+              24,
+              1
+            ],
+            [
+              70,
+              1
+            ],
+            [
+              28,
+              10
+            ],
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            24.0,
+            70.0,
+            2.8,
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42036,
+          "name": "LensModel",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "5a0746d65ecef62fa5fd7e4ea4ae0a39c34e80a8f3b12e28d6239c77e2005a29",
+          "text": "Acme 24-70",
+          "description": "Acme 24-70"
+        },
+        {
+          "directory": "Gps",
+          "tag": 0,
+          "name": "GPSVersionID",
+          "type": "Byte",
+          "count": 4,
+          "bytesSha256": "3c7a246021bffd30e44bb63887f5ea8e6b87b5dae4db1110fabe67c1683200d0",
+          "description": "2.3.0.0",
+          "numbers": [
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 1,
+          "name": "GPSLatitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "308b561495666ebb99e79cf47c5da05846f05bb02c5daa39738663f8daa12687",
+          "text": "S",
+          "description": "South"
+        },
+        {
+          "directory": "Gps",
+          "tag": 2,
+          "name": "GPSLatitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "92db8680a1a60f0948684089eaacb18b2c72683a0a010abf9cdd708d58f43dfa",
+          "description": "33\u00b0 51' 25.36\"",
+          "rationals": [
+            [
+              33,
+              1
+            ],
+            [
+              51,
+              1
+            ],
+            [
+              2536,
+              100
+            ]
+          ],
+          "numbers": [
+            33.0,
+            51.0,
+            25.36
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 3,
+          "name": "GPSLongitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e6691dfe4d55fb0af0da179453a9f94c71a5fcad27ff9623ce5f1bf748459135",
+          "text": "E",
+          "description": "East"
+        },
+        {
+          "directory": "Gps",
+          "tag": 4,
+          "name": "GPSLongitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "ac79db932bb8e2077f710f4e5d46036de04f1b1a2fbf5d4fe6c5f0e1b22f5bd1",
+          "description": "151\u00b0 12' 54\"",
+          "rationals": [
+            [
+              151,
+              1
+            ],
+            [
+              12,
+              1
+            ],
+            [
+              5400,
+              100
+            ]
+          ],
+          "numbers": [
+            151.0,
+            12.0,
+            54.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 5,
+          "name": "GPSAltitudeRef",
+          "type": "Byte",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Below sea level",
+          "numbers": [
+            1
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 6,
+          "name": "GPSAltitude",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "08530aebc551dd415c860af96e3a13ad45bb92f7fff78b36f149dfe385a772aa",
+          "description": "58.7 m",
+          "rationals": [
+            [
+              587,
+              10
+            ]
+          ],
+          "numbers": [
+            58.7
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 7,
+          "name": "GPSTimestamp",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "1f76f5f52d7abf181d6b3cdf2ad355c15109f6db7e5780b3b2a2986d24bef54b",
+          "description": "07:45:30.5 UTC",
+          "rationals": [
+            [
+              7,
+              1
+            ],
+            [
+              45,
+              1
+            ],
+            [
+              305,
+              10
+            ]
+          ],
+          "numbers": [
+            7.0,
+            45.0,
+            30.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 12,
+          "name": "GPSSpeedRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e9f86cefcfd61558fe75da7d4ea48a6c82d93191c6d49579aab49f99e543dcad",
+          "text": "N",
+          "description": "Knots"
+        },
+        {
+          "directory": "Gps",
+          "tag": 13,
+          "name": "GPSSpeed",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "751b117a4855bda954050faef909a15d462eebbcd99f3b84785f833125c49d98",
+          "description": "10",
+          "rationals": [
+            [
+              10,
+              1
+            ]
+          ],
+          "numbers": [
+            10.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 16,
+          "name": "GPSImgDirectionRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "766caa663e1025b9accd7ededd24fbc8193180e028eedae2f41d6bb0b1d36468",
+          "text": "T",
+          "description": "True north"
+        },
+        {
+          "directory": "Gps",
+          "tag": 17,
+          "name": "GPSImgDirection",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "d292aca966c59f292afbd78635c00fbc43c8dcc9bfd389599d473a42eac679cb",
+          "description": "271.5\u00b0",
+          "rationals": [
+            [
+              2715,
+              10
+            ]
+          ],
+          "numbers": [
+            271.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 27,
+          "name": "GPSProcessingMethod",
+          "type": "Undefined",
+          "count": 11,
+          "bytesSha256": "3683ae9f831844186932cdb9f273ceea95786a040781e932d0dad813276b6cc6",
+          "description": "GPS"
+        },
+        {
+          "directory": "Gps",
+          "tag": 29,
+          "name": "GPSDateStamp",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "b6946423aeecf0fc4e97d715c4c86db63b36023f8fc4acf475cba3edcadf6743",
+          "text": "2024:03:09",
+          "description": "2024:03:09"
+        },
+        {
+          "directory": "Gps",
+          "tag": 31,
+          "name": "GPSHPositioningError",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "c597b6e97d25ac67efbcc80f224475845de0ac036bfeaeef6656c2d562975c1f",
+          "description": "5 m",
+          "rationals": [
+            [
+              5,
+              1
+            ]
+          ],
+          "numbers": [
+            5.0
+          ]
+        },
+        {
+          "directory": "Interop",
+          "tag": 1,
+          "name": "InteroperabilityIndex",
+          "type": "Ascii",
+          "count": 4,
+          "bytesSha256": "b547e69597d78344cd88403275b09daf2e9d4ac60cf878926e94d42d38fcb6bd",
+          "text": "R03",
+          "description": "R03 (DCF option file, Adobe RGB)"
+        },
+        {
+          "directory": "Interop",
+          "tag": 2,
+          "name": "InteroperabilityVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "5e7b571a60a7c187d6a4cb8bbedbe4e69d4caa49b51d9ddf3320afd793f146bf",
+          "description": "1.0"
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 259,
+          "name": "Compression",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e55",
+          "description": "JPEG (old style)",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "a829f8193072a7185dbf0385e88e255a9fe5d8abdbd7425d646500d0cbc5267a",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "a829f8193072a7185dbf0385e88e255a9fe5d8abdbd7425d646500d0cbc5267a",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "99be5efb88ca2013bd8e4eb035fd42d5245468fe9afa70d8ba9c1c419a48c4e8",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 513,
+          "name": "JPEGInterchangeFormat",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "1e45e31a039e60d92d41e36b53a264758708f7c35cb6a929fe32fe6c6620185e",
+          "description": "1262",
+          "numbers": [
+            1262
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 514,
+          "name": "JPEGInterchangeFormatLength",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "d6ca549bea23f73e3b5751af2403b7c58c65aace580ff4925f4a3134acf50c26",
+          "description": "677",
+          "numbers": [
+            677
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "file": "exif_rich_le.png",
+    "outcome": "encoded",
+    "width": 8,
+    "height": 8,
+    "orientation": 6,
+    "exif": {
+      "gps": {
+        "latitude": -33.85704444444445,
+        "longitude": 151.21499999999997,
+        "altitude": -58.7,
+        "timestamp": "2024-03-09T07:45:30.5+00:00",
+        "speed": 18.52,
+        "imageDirection": 271.5,
+        "horizontalError": 5.0
+      },
+      "dateTimeOriginal": "2024-03-09T17:45:30.25+10:00",
+      "dateTimeDigitised": "2024-03-09T17:45:31+00:00",
+      "dateTimeModified": "2024-03-10T08:15:00+11:00",
+      "colourSpace": "AdobeRgb",
+      "thumbnailSha256": "ba86edca2a558f768b0b1a3ac1b65e0a475fb7a6c76f354bb46d194fe5bfd14e",
+      "byteOrder": "II",
+      "entries": [
+        {
+          "directory": "Primary",
+          "tag": 270,
+          "name": "ImageDescription",
+          "type": "Ascii",
+          "count": 16,
+          "bytesSha256": "a33f33f0a220804b7d0c5b75fc21c10b86732ddeec1a90f161b62f3723e3331d",
+          "text": "Harbour at dusk",
+          "description": "Harbour at dusk"
+        },
+        {
+          "directory": "Primary",
+          "tag": 271,
+          "name": "Make",
+          "type": "Ascii",
+          "count": 5,
+          "bytesSha256": "aaa5e56a5c8c787bda85f4c54e55d07455975404221244ffd45771357cbafd60",
+          "text": "Acme",
+          "description": "Acme"
+        },
+        {
+          "directory": "Primary",
+          "tag": 272,
+          "name": "Model",
+          "type": "Ascii",
+          "count": 13,
+          "bytesSha256": "a5d5095e343a74d7ea7295b5e1ecac9d0e89c9d88a85958bbf3b7d9ef80e1117",
+          "text": "TestCam 1000",
+          "description": "TestCam 1000"
+        },
+        {
+          "directory": "Primary",
+          "tag": 274,
+          "name": "Orientation",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e55",
+          "description": "Rotate 90 CW",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "2aefa085fcca66b9437773316dc7a1aebe8ac11614b03e744f60f0b6f9ae54e1",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "2aefa085fcca66b9437773316dc7a1aebe8ac11614b03e744f60f0b6f9ae54e1",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "99be5efb88ca2013bd8e4eb035fd42d5245468fe9afa70d8ba9c1c419a48c4e8",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 305,
+          "name": "Software",
+          "type": "Ascii",
+          "count": 15,
+          "bytesSha256": "76b34b0a596e79656500c93c78e6828b3db7e7e7fb8876b99646d823494c3306",
+          "text": "FixtureGen 1.0",
+          "description": "FixtureGen 1.0"
+        },
+        {
+          "directory": "Primary",
+          "tag": 306,
+          "name": "DateTime",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "6159b8c03d6eb9c4d779e68ade15262567a2c7eb4719b043ad609c0c889f3273",
+          "text": "2024:03:10 08:15:00",
+          "description": "2024:03:10 08:15:00"
+        },
+        {
+          "directory": "Primary",
+          "tag": 40091,
+          "name": "XPTitle",
+          "type": "Byte",
+          "count": 16,
+          "bytesSha256": "b65af941fbd55b824d7764307e1a3891c7328c802937b85463150d6210d6dc23",
+          "description": "Hafen \u00fc",
+          "numbers": [
+            72,
+            0,
+            97,
+            0,
+            102,
+            0,
+            101,
+            0,
+            110,
+            0,
+            32,
+            0,
+            252,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33434,
+          "name": "ExposureTime",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "0091fef27803edd410d5266c5737c978a2af2fddeafd238562c8a05a9ba3c4c6",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              1,
+              250
+            ]
+          ],
+          "numbers": [
+            0.004
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33437,
+          "name": "FNumber",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4fba140f7315a66df6d4de21b4a92a26248a9a96a0c83a33b8b9ecf3cb10301b",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34850,
+          "name": "ExposureProgram",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+          "description": "Aperture priority",
+          "numbers": [
+            3
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34855,
+          "name": "ISOSpeedRatings",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "f04ba8caf5a3800fdbb20bd99633a2678c03a8f42220f2be341b61f5145b3aa3",
+          "description": "200",
+          "numbers": [
+            200
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 36864,
+          "name": "ExifVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "ff455aba2f55d7848b455053f5d27b544e4f523d0a629fcba717ce719a84c8bc",
+          "description": "2.32"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36867,
+          "name": "DateTimeOriginal",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "5e8beea60f8b3a7433412e5cf82e9889082e1057161e03b5f0a9d9365e9e694b",
+          "text": "2024:03:09 17:45:30",
+          "description": "2024:03:09 17:45:30"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36868,
+          "name": "DateTimeDigitized",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "8d72d4c6684166c2ad490cc2b98b74525ff59f541d665dcd72ee843a4d8777c2",
+          "text": "2024:03:09 17:45:31",
+          "description": "2024:03:09 17:45:31"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36880,
+          "name": "OffsetTime",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "c58d43cfc9ff9da83a8fcd070f9ec20149fcadea16b823c2e0437fdb5a4eecdc",
+          "text": "+11:00",
+          "description": "+11:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36881,
+          "name": "OffsetTimeOriginal",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "d3eec694e6bc359ec38620cf17391029fd49358c5dd0b359641f4dc1a474bfb6",
+          "text": "+10:00",
+          "description": "+10:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37121,
+          "name": "ComponentsConfiguration",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "1666d9845b241586380fe85194c47f1d1868c4d7d30ba806ecc6d581df9eeadc",
+          "description": "YCbCr"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37377,
+          "name": "ShutterSpeedValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "5ac8fff712a0ef73b9da39e15ff89adf82ea9debe4f532e8d6f70e0f399cce71",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              7965784,
+              1000000
+            ]
+          ],
+          "numbers": [
+            7.965784
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37378,
+          "name": "ApertureValue",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "404890d1cc69c1262aa0e4f9b925dbb26d936c7a11fb1ca3434be8085d028b65",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              2970854,
+              1000000
+            ]
+          ],
+          "numbers": [
+            2.970854
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37380,
+          "name": "ExposureBiasValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "c8dd2c0a78f31386231cbf02064495555bc5a2b21612c2d624d89db588f94959",
+          "description": "-0.3333 EV",
+          "rationals": [
+            [
+              -1,
+              3
+            ]
+          ],
+          "numbers": [
+            -0.3333333333333333
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37383,
+          "name": "MeteringMode",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "2921a11f25dadaa24aa79a548e4e81508c2e5e56af2d833d65e2bcce448ce2f5",
+          "description": "Pattern",
+          "numbers": [
+            5
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37385,
+          "name": "Flash",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "4cab73ce2a7e6220975001c8a354143267a3c1ce8bf7692313e654481e616a93",
+          "description": "Flash fired, auto",
+          "numbers": [
+            25
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37386,
+          "name": "FocalLength",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ee4ecdea8fb80e94247c4b65128ce39312553e0505015435ef995388cd812a85",
+          "description": "35 mm",
+          "rationals": [
+            [
+              35,
+              1
+            ]
+          ],
+          "numbers": [
+            35.0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37500,
+          "name": "MakerNote",
+          "type": "Undefined",
+          "count": 40,
+          "bytesSha256": "0873681bd0f82f74733bd4b4639467130c6ff71a09281210ed60c3dc95d6aa90",
+          "description": "(40 bytes)"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37510,
+          "name": "UserComment",
+          "type": "Undefined",
+          "count": 20,
+          "bytesSha256": "c00fcb69ce4ee75fa07cfc25a38c1b58be1d0f22bba99fff1807a93076463c13",
+          "description": "Test comment"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37521,
+          "name": "SubsecTimeOriginal",
+          "type": "Ascii",
+          "count": 3,
+          "bytesSha256": "5a57650459d61e02d68aff3d0bbe352cb3ca9fba7157bacd94464258a5adc10b",
+          "text": "25",
+          "description": "25"
+        },
+        {
+          "directory": "Exif",
+          "tag": 40961,
+          "name": "ColorSpace",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+          "description": "Uncalibrated",
+          "numbers": [
+            65535
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40962,
+          "name": "PixelXDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40963,
+          "name": "PixelYDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41728,
+          "name": "FileSource",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
+          "description": "Digital still camera"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41729,
+          "name": "SceneType",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Directly photographed"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41987,
+          "name": "WhiteBalance",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+          "description": "Auto white balance",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41989,
+          "name": "FocalLengthIn35mmFilm",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "3089c464221340fed4229d6ba913a04224c91b44158c22163e8849eb7dcc4878",
+          "description": "52 mm",
+          "numbers": [
+            52
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42034,
+          "name": "LensSpecification",
+          "type": "Rational",
+          "count": 4,
+          "bytesSha256": "8ddc5b7f174d31bf4195d31d4d7c691a1a8f1120f1e045a1e59b4baa5c5576e0",
+          "description": "24-70 mm f/2.8",
+          "rationals": [
+            [
+              24,
+              1
+            ],
+            [
+              70,
+              1
+            ],
+            [
+              28,
+              10
+            ],
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            24.0,
+            70.0,
+            2.8,
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42036,
+          "name": "LensModel",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "5a0746d65ecef62fa5fd7e4ea4ae0a39c34e80a8f3b12e28d6239c77e2005a29",
+          "text": "Acme 24-70",
+          "description": "Acme 24-70"
+        },
+        {
+          "directory": "Gps",
+          "tag": 0,
+          "name": "GPSVersionID",
+          "type": "Byte",
+          "count": 4,
+          "bytesSha256": "3c7a246021bffd30e44bb63887f5ea8e6b87b5dae4db1110fabe67c1683200d0",
+          "description": "2.3.0.0",
+          "numbers": [
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 1,
+          "name": "GPSLatitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "308b561495666ebb99e79cf47c5da05846f05bb02c5daa39738663f8daa12687",
+          "text": "S",
+          "description": "South"
+        },
+        {
+          "directory": "Gps",
+          "tag": 2,
+          "name": "GPSLatitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "92db8680a1a60f0948684089eaacb18b2c72683a0a010abf9cdd708d58f43dfa",
+          "description": "33\u00b0 51' 25.36\"",
+          "rationals": [
+            [
+              33,
+              1
+            ],
+            [
+              51,
+              1
+            ],
+            [
+              2536,
+              100
+            ]
+          ],
+          "numbers": [
+            33.0,
+            51.0,
+            25.36
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 3,
+          "name": "GPSLongitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e6691dfe4d55fb0af0da179453a9f94c71a5fcad27ff9623ce5f1bf748459135",
+          "text": "E",
+          "description": "East"
+        },
+        {
+          "directory": "Gps",
+          "tag": 4,
+          "name": "GPSLongitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "ac79db932bb8e2077f710f4e5d46036de04f1b1a2fbf5d4fe6c5f0e1b22f5bd1",
+          "description": "151\u00b0 12' 54\"",
+          "rationals": [
+            [
+              151,
+              1
+            ],
+            [
+              12,
+              1
+            ],
+            [
+              5400,
+              100
+            ]
+          ],
+          "numbers": [
+            151.0,
+            12.0,
+            54.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 5,
+          "name": "GPSAltitudeRef",
+          "type": "Byte",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Below sea level",
+          "numbers": [
+            1
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 6,
+          "name": "GPSAltitude",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "08530aebc551dd415c860af96e3a13ad45bb92f7fff78b36f149dfe385a772aa",
+          "description": "58.7 m",
+          "rationals": [
+            [
+              587,
+              10
+            ]
+          ],
+          "numbers": [
+            58.7
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 7,
+          "name": "GPSTimestamp",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "1f76f5f52d7abf181d6b3cdf2ad355c15109f6db7e5780b3b2a2986d24bef54b",
+          "description": "07:45:30.5 UTC",
+          "rationals": [
+            [
+              7,
+              1
+            ],
+            [
+              45,
+              1
+            ],
+            [
+              305,
+              10
+            ]
+          ],
+          "numbers": [
+            7.0,
+            45.0,
+            30.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 12,
+          "name": "GPSSpeedRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e9f86cefcfd61558fe75da7d4ea48a6c82d93191c6d49579aab49f99e543dcad",
+          "text": "N",
+          "description": "Knots"
+        },
+        {
+          "directory": "Gps",
+          "tag": 13,
+          "name": "GPSSpeed",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "751b117a4855bda954050faef909a15d462eebbcd99f3b84785f833125c49d98",
+          "description": "10",
+          "rationals": [
+            [
+              10,
+              1
+            ]
+          ],
+          "numbers": [
+            10.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 16,
+          "name": "GPSImgDirectionRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "766caa663e1025b9accd7ededd24fbc8193180e028eedae2f41d6bb0b1d36468",
+          "text": "T",
+          "description": "True north"
+        },
+        {
+          "directory": "Gps",
+          "tag": 17,
+          "name": "GPSImgDirection",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "d292aca966c59f292afbd78635c00fbc43c8dcc9bfd389599d473a42eac679cb",
+          "description": "271.5\u00b0",
+          "rationals": [
+            [
+              2715,
+              10
+            ]
+          ],
+          "numbers": [
+            271.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 27,
+          "name": "GPSProcessingMethod",
+          "type": "Undefined",
+          "count": 11,
+          "bytesSha256": "3683ae9f831844186932cdb9f273ceea95786a040781e932d0dad813276b6cc6",
+          "description": "GPS"
+        },
+        {
+          "directory": "Gps",
+          "tag": 29,
+          "name": "GPSDateStamp",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "b6946423aeecf0fc4e97d715c4c86db63b36023f8fc4acf475cba3edcadf6743",
+          "text": "2024:03:09",
+          "description": "2024:03:09"
+        },
+        {
+          "directory": "Gps",
+          "tag": 31,
+          "name": "GPSHPositioningError",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "c597b6e97d25ac67efbcc80f224475845de0ac036bfeaeef6656c2d562975c1f",
+          "description": "5 m",
+          "rationals": [
+            [
+              5,
+              1
+            ]
+          ],
+          "numbers": [
+            5.0
+          ]
+        },
+        {
+          "directory": "Interop",
+          "tag": 1,
+          "name": "InteroperabilityIndex",
+          "type": "Ascii",
+          "count": 4,
+          "bytesSha256": "b547e69597d78344cd88403275b09daf2e9d4ac60cf878926e94d42d38fcb6bd",
+          "text": "R03",
+          "description": "R03 (DCF option file, Adobe RGB)"
+        },
+        {
+          "directory": "Interop",
+          "tag": 2,
+          "name": "InteroperabilityVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "5e7b571a60a7c187d6a4cb8bbedbe4e69d4caa49b51d9ddf3320afd793f146bf",
+          "description": "1.0"
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 259,
+          "name": "Compression",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e55",
+          "description": "JPEG (old style)",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "a829f8193072a7185dbf0385e88e255a9fe5d8abdbd7425d646500d0cbc5267a",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "a829f8193072a7185dbf0385e88e255a9fe5d8abdbd7425d646500d0cbc5267a",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "99be5efb88ca2013bd8e4eb035fd42d5245468fe9afa70d8ba9c1c419a48c4e8",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 513,
+          "name": "JPEGInterchangeFormat",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "1e45e31a039e60d92d41e36b53a264758708f7c35cb6a929fe32fe6c6620185e",
+          "description": "1262",
+          "numbers": [
+            1262
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 514,
+          "name": "JPEGInterchangeFormatLength",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "d6ca549bea23f73e3b5751af2403b7c58c65aace580ff4925f4a3134acf50c26",
+          "description": "677",
+          "numbers": [
+            677
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "file": "exif_rich_le.webp",
+    "outcome": "decoded",
+    "width": 8,
+    "height": 8,
+    "orientation": 6,
+    "exif": {
+      "gps": {
+        "latitude": -33.85704444444445,
+        "longitude": 151.21499999999997,
+        "altitude": -58.7,
+        "timestamp": "2024-03-09T07:45:30.5+00:00",
+        "speed": 18.52,
+        "imageDirection": 271.5,
+        "horizontalError": 5.0
+      },
+      "dateTimeOriginal": "2024-03-09T17:45:30.25+10:00",
+      "dateTimeDigitised": "2024-03-09T17:45:31+00:00",
+      "dateTimeModified": "2024-03-10T08:15:00+11:00",
+      "colourSpace": "AdobeRgb",
+      "thumbnailSha256": "ba86edca2a558f768b0b1a3ac1b65e0a475fb7a6c76f354bb46d194fe5bfd14e",
+      "byteOrder": "II",
+      "entries": [
+        {
+          "directory": "Primary",
+          "tag": 270,
+          "name": "ImageDescription",
+          "type": "Ascii",
+          "count": 16,
+          "bytesSha256": "a33f33f0a220804b7d0c5b75fc21c10b86732ddeec1a90f161b62f3723e3331d",
+          "text": "Harbour at dusk",
+          "description": "Harbour at dusk"
+        },
+        {
+          "directory": "Primary",
+          "tag": 271,
+          "name": "Make",
+          "type": "Ascii",
+          "count": 5,
+          "bytesSha256": "aaa5e56a5c8c787bda85f4c54e55d07455975404221244ffd45771357cbafd60",
+          "text": "Acme",
+          "description": "Acme"
+        },
+        {
+          "directory": "Primary",
+          "tag": 272,
+          "name": "Model",
+          "type": "Ascii",
+          "count": 13,
+          "bytesSha256": "a5d5095e343a74d7ea7295b5e1ecac9d0e89c9d88a85958bbf3b7d9ef80e1117",
+          "text": "TestCam 1000",
+          "description": "TestCam 1000"
+        },
+        {
+          "directory": "Primary",
+          "tag": 274,
+          "name": "Orientation",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e55",
+          "description": "Rotate 90 CW",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "2aefa085fcca66b9437773316dc7a1aebe8ac11614b03e744f60f0b6f9ae54e1",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "2aefa085fcca66b9437773316dc7a1aebe8ac11614b03e744f60f0b6f9ae54e1",
+          "description": "72",
+          "rationals": [
+            [
+              72,
+              1
+            ]
+          ],
+          "numbers": [
+            72.0
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "99be5efb88ca2013bd8e4eb035fd42d5245468fe9afa70d8ba9c1c419a48c4e8",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Primary",
+          "tag": 305,
+          "name": "Software",
+          "type": "Ascii",
+          "count": 15,
+          "bytesSha256": "76b34b0a596e79656500c93c78e6828b3db7e7e7fb8876b99646d823494c3306",
+          "text": "FixtureGen 1.0",
+          "description": "FixtureGen 1.0"
+        },
+        {
+          "directory": "Primary",
+          "tag": 306,
+          "name": "DateTime",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "6159b8c03d6eb9c4d779e68ade15262567a2c7eb4719b043ad609c0c889f3273",
+          "text": "2024:03:10 08:15:00",
+          "description": "2024:03:10 08:15:00"
+        },
+        {
+          "directory": "Primary",
+          "tag": 40091,
+          "name": "XPTitle",
+          "type": "Byte",
+          "count": 16,
+          "bytesSha256": "b65af941fbd55b824d7764307e1a3891c7328c802937b85463150d6210d6dc23",
+          "description": "Hafen \u00fc",
+          "numbers": [
+            72,
+            0,
+            97,
+            0,
+            102,
+            0,
+            101,
+            0,
+            110,
+            0,
+            32,
+            0,
+            252,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33434,
+          "name": "ExposureTime",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "0091fef27803edd410d5266c5737c978a2af2fddeafd238562c8a05a9ba3c4c6",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              1,
+              250
+            ]
+          ],
+          "numbers": [
+            0.004
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 33437,
+          "name": "FNumber",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "4fba140f7315a66df6d4de21b4a92a26248a9a96a0c83a33b8b9ecf3cb10301b",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34850,
+          "name": "ExposureProgram",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "9b4fb24edd6d1d8830e272398263cdbf026b97392cc35387b991dc0248a628f9",
+          "description": "Aperture priority",
+          "numbers": [
+            3
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 34855,
+          "name": "ISOSpeedRatings",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "f04ba8caf5a3800fdbb20bd99633a2678c03a8f42220f2be341b61f5145b3aa3",
+          "description": "200",
+          "numbers": [
+            200
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 36864,
+          "name": "ExifVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "ff455aba2f55d7848b455053f5d27b544e4f523d0a629fcba717ce719a84c8bc",
+          "description": "2.32"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36867,
+          "name": "DateTimeOriginal",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "5e8beea60f8b3a7433412e5cf82e9889082e1057161e03b5f0a9d9365e9e694b",
+          "text": "2024:03:09 17:45:30",
+          "description": "2024:03:09 17:45:30"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36868,
+          "name": "DateTimeDigitized",
+          "type": "Ascii",
+          "count": 20,
+          "bytesSha256": "8d72d4c6684166c2ad490cc2b98b74525ff59f541d665dcd72ee843a4d8777c2",
+          "text": "2024:03:09 17:45:31",
+          "description": "2024:03:09 17:45:31"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36880,
+          "name": "OffsetTime",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "c58d43cfc9ff9da83a8fcd070f9ec20149fcadea16b823c2e0437fdb5a4eecdc",
+          "text": "+11:00",
+          "description": "+11:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 36881,
+          "name": "OffsetTimeOriginal",
+          "type": "Ascii",
+          "count": 7,
+          "bytesSha256": "d3eec694e6bc359ec38620cf17391029fd49358c5dd0b359641f4dc1a474bfb6",
+          "text": "+10:00",
+          "description": "+10:00"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37121,
+          "name": "ComponentsConfiguration",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "1666d9845b241586380fe85194c47f1d1868c4d7d30ba806ecc6d581df9eeadc",
+          "description": "YCbCr"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37377,
+          "name": "ShutterSpeedValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "5ac8fff712a0ef73b9da39e15ff89adf82ea9debe4f532e8d6f70e0f399cce71",
+          "description": "1/250 sec",
+          "rationals": [
+            [
+              7965784,
+              1000000
+            ]
+          ],
+          "numbers": [
+            7.965784
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37378,
+          "name": "ApertureValue",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "404890d1cc69c1262aa0e4f9b925dbb26d936c7a11fb1ca3434be8085d028b65",
+          "description": "f/2.8",
+          "rationals": [
+            [
+              2970854,
+              1000000
+            ]
+          ],
+          "numbers": [
+            2.970854
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37380,
+          "name": "ExposureBiasValue",
+          "type": "SRational",
+          "count": 1,
+          "bytesSha256": "c8dd2c0a78f31386231cbf02064495555bc5a2b21612c2d624d89db588f94959",
+          "description": "-0.3333 EV",
+          "rationals": [
+            [
+              -1,
+              3
+            ]
+          ],
+          "numbers": [
+            -0.3333333333333333
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37383,
+          "name": "MeteringMode",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "2921a11f25dadaa24aa79a548e4e81508c2e5e56af2d833d65e2bcce448ce2f5",
+          "description": "Pattern",
+          "numbers": [
+            5
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37385,
+          "name": "Flash",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "4cab73ce2a7e6220975001c8a354143267a3c1ce8bf7692313e654481e616a93",
+          "description": "Flash fired, auto",
+          "numbers": [
+            25
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37386,
+          "name": "FocalLength",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "ee4ecdea8fb80e94247c4b65128ce39312553e0505015435ef995388cd812a85",
+          "description": "35 mm",
+          "rationals": [
+            [
+              35,
+              1
+            ]
+          ],
+          "numbers": [
+            35.0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 37500,
+          "name": "MakerNote",
+          "type": "Undefined",
+          "count": 40,
+          "bytesSha256": "0873681bd0f82f74733bd4b4639467130c6ff71a09281210ed60c3dc95d6aa90",
+          "description": "(40 bytes)"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37510,
+          "name": "UserComment",
+          "type": "Undefined",
+          "count": 20,
+          "bytesSha256": "c00fcb69ce4ee75fa07cfc25a38c1b58be1d0f22bba99fff1807a93076463c13",
+          "description": "Test comment"
+        },
+        {
+          "directory": "Exif",
+          "tag": 37521,
+          "name": "SubsecTimeOriginal",
+          "type": "Ascii",
+          "count": 3,
+          "bytesSha256": "5a57650459d61e02d68aff3d0bbe352cb3ca9fba7157bacd94464258a5adc10b",
+          "text": "25",
+          "description": "25"
+        },
+        {
+          "directory": "Exif",
+          "tag": 40961,
+          "name": "ColorSpace",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ca2fd00fa001190744c15c317643ab092e7048ce086a243e2be9437c898de1bb",
+          "description": "Uncalibrated",
+          "numbers": [
+            65535
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40962,
+          "name": "PixelXDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 40963,
+          "name": "PixelYDimension",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "dc765660b06ee03dd16fd7ca5b957e8c805161ac2c4af28c5a100ab2ab432ca1",
+          "description": "8",
+          "numbers": [
+            8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41728,
+          "name": "FileSource",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "084fed08b978af4d7d196a7446a86b58009e636b611db16211b65a9aadff29c5",
+          "description": "Digital still camera"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41729,
+          "name": "SceneType",
+          "type": "Undefined",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Directly photographed"
+        },
+        {
+          "directory": "Exif",
+          "tag": 41987,
+          "name": "WhiteBalance",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+          "description": "Auto white balance",
+          "numbers": [
+            0
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 41989,
+          "name": "FocalLengthIn35mmFilm",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "3089c464221340fed4229d6ba913a04224c91b44158c22163e8849eb7dcc4878",
+          "description": "52 mm",
+          "numbers": [
+            52
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42034,
+          "name": "LensSpecification",
+          "type": "Rational",
+          "count": 4,
+          "bytesSha256": "8ddc5b7f174d31bf4195d31d4d7c691a1a8f1120f1e045a1e59b4baa5c5576e0",
+          "description": "24-70 mm f/2.8",
+          "rationals": [
+            [
+              24,
+              1
+            ],
+            [
+              70,
+              1
+            ],
+            [
+              28,
+              10
+            ],
+            [
+              28,
+              10
+            ]
+          ],
+          "numbers": [
+            24.0,
+            70.0,
+            2.8,
+            2.8
+          ]
+        },
+        {
+          "directory": "Exif",
+          "tag": 42036,
+          "name": "LensModel",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "5a0746d65ecef62fa5fd7e4ea4ae0a39c34e80a8f3b12e28d6239c77e2005a29",
+          "text": "Acme 24-70",
+          "description": "Acme 24-70"
+        },
+        {
+          "directory": "Gps",
+          "tag": 0,
+          "name": "GPSVersionID",
+          "type": "Byte",
+          "count": 4,
+          "bytesSha256": "3c7a246021bffd30e44bb63887f5ea8e6b87b5dae4db1110fabe67c1683200d0",
+          "description": "2.3.0.0",
+          "numbers": [
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 1,
+          "name": "GPSLatitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "308b561495666ebb99e79cf47c5da05846f05bb02c5daa39738663f8daa12687",
+          "text": "S",
+          "description": "South"
+        },
+        {
+          "directory": "Gps",
+          "tag": 2,
+          "name": "GPSLatitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "92db8680a1a60f0948684089eaacb18b2c72683a0a010abf9cdd708d58f43dfa",
+          "description": "33\u00b0 51' 25.36\"",
+          "rationals": [
+            [
+              33,
+              1
+            ],
+            [
+              51,
+              1
+            ],
+            [
+              2536,
+              100
+            ]
+          ],
+          "numbers": [
+            33.0,
+            51.0,
+            25.36
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 3,
+          "name": "GPSLongitudeRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e6691dfe4d55fb0af0da179453a9f94c71a5fcad27ff9623ce5f1bf748459135",
+          "text": "E",
+          "description": "East"
+        },
+        {
+          "directory": "Gps",
+          "tag": 4,
+          "name": "GPSLongitude",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "ac79db932bb8e2077f710f4e5d46036de04f1b1a2fbf5d4fe6c5f0e1b22f5bd1",
+          "description": "151\u00b0 12' 54\"",
+          "rationals": [
+            [
+              151,
+              1
+            ],
+            [
+              12,
+              1
+            ],
+            [
+              5400,
+              100
+            ]
+          ],
+          "numbers": [
+            151.0,
+            12.0,
+            54.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 5,
+          "name": "GPSAltitudeRef",
+          "type": "Byte",
+          "count": 1,
+          "bytesSha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a",
+          "description": "Below sea level",
+          "numbers": [
+            1
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 6,
+          "name": "GPSAltitude",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "08530aebc551dd415c860af96e3a13ad45bb92f7fff78b36f149dfe385a772aa",
+          "description": "58.7 m",
+          "rationals": [
+            [
+              587,
+              10
+            ]
+          ],
+          "numbers": [
+            58.7
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 7,
+          "name": "GPSTimestamp",
+          "type": "Rational",
+          "count": 3,
+          "bytesSha256": "1f76f5f52d7abf181d6b3cdf2ad355c15109f6db7e5780b3b2a2986d24bef54b",
+          "description": "07:45:30.5 UTC",
+          "rationals": [
+            [
+              7,
+              1
+            ],
+            [
+              45,
+              1
+            ],
+            [
+              305,
+              10
+            ]
+          ],
+          "numbers": [
+            7.0,
+            45.0,
+            30.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 12,
+          "name": "GPSSpeedRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "e9f86cefcfd61558fe75da7d4ea48a6c82d93191c6d49579aab49f99e543dcad",
+          "text": "N",
+          "description": "Knots"
+        },
+        {
+          "directory": "Gps",
+          "tag": 13,
+          "name": "GPSSpeed",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "751b117a4855bda954050faef909a15d462eebbcd99f3b84785f833125c49d98",
+          "description": "10",
+          "rationals": [
+            [
+              10,
+              1
+            ]
+          ],
+          "numbers": [
+            10.0
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 16,
+          "name": "GPSImgDirectionRef",
+          "type": "Ascii",
+          "count": 2,
+          "bytesSha256": "766caa663e1025b9accd7ededd24fbc8193180e028eedae2f41d6bb0b1d36468",
+          "text": "T",
+          "description": "True north"
+        },
+        {
+          "directory": "Gps",
+          "tag": 17,
+          "name": "GPSImgDirection",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "d292aca966c59f292afbd78635c00fbc43c8dcc9bfd389599d473a42eac679cb",
+          "description": "271.5\u00b0",
+          "rationals": [
+            [
+              2715,
+              10
+            ]
+          ],
+          "numbers": [
+            271.5
+          ]
+        },
+        {
+          "directory": "Gps",
+          "tag": 27,
+          "name": "GPSProcessingMethod",
+          "type": "Undefined",
+          "count": 11,
+          "bytesSha256": "3683ae9f831844186932cdb9f273ceea95786a040781e932d0dad813276b6cc6",
+          "description": "GPS"
+        },
+        {
+          "directory": "Gps",
+          "tag": 29,
+          "name": "GPSDateStamp",
+          "type": "Ascii",
+          "count": 11,
+          "bytesSha256": "b6946423aeecf0fc4e97d715c4c86db63b36023f8fc4acf475cba3edcadf6743",
+          "text": "2024:03:09",
+          "description": "2024:03:09"
+        },
+        {
+          "directory": "Gps",
+          "tag": 31,
+          "name": "GPSHPositioningError",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "c597b6e97d25ac67efbcc80f224475845de0ac036bfeaeef6656c2d562975c1f",
+          "description": "5 m",
+          "rationals": [
+            [
+              5,
+              1
+            ]
+          ],
+          "numbers": [
+            5.0
+          ]
+        },
+        {
+          "directory": "Interop",
+          "tag": 1,
+          "name": "InteroperabilityIndex",
+          "type": "Ascii",
+          "count": 4,
+          "bytesSha256": "b547e69597d78344cd88403275b09daf2e9d4ac60cf878926e94d42d38fcb6bd",
+          "text": "R03",
+          "description": "R03 (DCF option file, Adobe RGB)"
+        },
+        {
+          "directory": "Interop",
+          "tag": 2,
+          "name": "InteroperabilityVersion",
+          "type": "Undefined",
+          "count": 4,
+          "bytesSha256": "5e7b571a60a7c187d6a4cb8bbedbe4e69d4caa49b51d9ddf3320afd793f146bf",
+          "description": "1.0"
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 259,
+          "name": "Compression",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "ceb827ad3d3884fd4d50ae6099d6d50c09a21e72ebd309708e8b69d93df19e55",
+          "description": "JPEG (old style)",
+          "numbers": [
+            6
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 282,
+          "name": "XResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "a829f8193072a7185dbf0385e88e255a9fe5d8abdbd7425d646500d0cbc5267a",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 283,
+          "name": "YResolution",
+          "type": "Rational",
+          "count": 1,
+          "bytesSha256": "a829f8193072a7185dbf0385e88e255a9fe5d8abdbd7425d646500d0cbc5267a",
+          "description": "96",
+          "rationals": [
+            [
+              96,
+              1
+            ]
+          ],
+          "numbers": [
+            96.0
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 296,
+          "name": "ResolutionUnit",
+          "type": "Short",
+          "count": 1,
+          "bytesSha256": "99be5efb88ca2013bd8e4eb035fd42d5245468fe9afa70d8ba9c1c419a48c4e8",
+          "description": "Inch",
+          "numbers": [
+            2
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 513,
+          "name": "JPEGInterchangeFormat",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "1e45e31a039e60d92d41e36b53a264758708f7c35cb6a929fe32fe6c6620185e",
+          "description": "1262",
+          "numbers": [
+            1262
+          ]
+        },
+        {
+          "directory": "Thumbnail",
+          "tag": 514,
+          "name": "JPEGInterchangeFormatLength",
+          "type": "Long",
+          "count": 1,
+          "bytesSha256": "d6ca549bea23f73e3b5751af2403b7c58c65aace580ff4925f4a3134acf50c26",
+          "description": "677",
+          "numbers": [
+            677
+          ]
+        }
+      ]
+    }
+  }
+]

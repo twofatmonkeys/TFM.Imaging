@@ -23,7 +23,7 @@ internal static class TiffDecoder
         int colourBits = DecodedImage.ComponentsOf(header.Colour) * header.OutputBits;
         options.EnsureWithinLimits(ImageFormat.Tiff, header.Width, header.Height, colourBits);
 
-        var exif = options.ReadExif ? ExifReader.Read(data) : null;
+        var exif = options.ReadExif ? ExifReader.Read(data, general: true, gps: true, tiffFile: true) : null;
 
         if (header.Ccitt is { } ccitt && options.AllowEncoded && header.ChunkCount == 1 && header.ChunkWidth == header.Width)
             return PassThrough(data, header, ccitt, exif);
@@ -38,7 +38,7 @@ internal static class TiffDecoder
     public static (int Width, int Height, ExifData? Exif) Identify(ReadOnlyMemory<byte> data)
     {
         var header = ReadHeader(data);
-        return (header.Width, header.Height, ExifReader.Read(data));
+        return (header.Width, header.Height, ExifReader.Read(data, general: true, gps: true, tiffFile: true));
     }
 
     private static TiffHeader ReadHeader(ReadOnlyMemory<byte> data)

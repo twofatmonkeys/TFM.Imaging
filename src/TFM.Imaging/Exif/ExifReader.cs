@@ -10,30 +10,32 @@ namespace TFM.Imaging;
 /// <remarks>
 /// Lenient by design: metadata is secondary to the image, so a damaged entry is skipped and a
 /// damaged block yields whatever was readable, rather than failing the image it came with.
-/// Reads the primary directory and its EXIF and GPS sub-directories. Entries for tags this
-/// library does not name, and the sub-directory pointers themselves, are left out.
+/// Reads the primary directory, its EXIF, GPS and interoperability sub-directories and the
+/// thumbnail's directory. Entries for tags this library does not name, and the sub-directory
+/// pointers themselves, are left out. Every entry keeps its own copy of its value, so the result
+/// does not refer to the block.
 /// </remarks>
 public static class ExifReader
 {
     private const ushort ExifPointerTag = 0x8769;
     private const ushort GpsPointerTag = 0x8825;
     private const ushort InteropPointerTag = 0xA005;
-
-    /// <summary>Values beyond this many in one entry are not kept; no meaningful EXIF field is longer.</summary>
-    private const int MaxNumbersPerEntry = 1024;
+    private const ushort ThumbnailOffsetTag = 0x0201;
+    private const ushort ThumbnailLengthTag = 0x0202;
 
     /// <summary>
     /// Reads an EXIF block. An "Exif\0\0" prefix, as JPEG and some WebP writers include, is
     /// accepted and skipped. Returns <see langword="null"/> if the block holds no readable entry.
     /// </summary>
-    public static ExifData? Read(ReadOnlyMemory<byte> block) => Read(block, general: true, gps: true);
+    public static ExifData? Read(ReadOnlyMemory<byte> block) => Read(block, general: true, gps: true, tiffFile: false);
 
     /// <summary>
     /// As <see cref="Read(ReadOnlyMemory{byte})"/>, keeping only the kinds asked for:
-    /// <paramref name="general"/> is the primary and EXIF directories, <paramref name="gps"/> the
-    /// GPS directory.
+    /// <paramref name="general"/> is everything but the GPS directory, <paramref name="gps"/> the
+    /// GPS directory. <paramref name="tiffFile"/> says the data is a TIFF file, not an EXIF block:
+    /// the directory after the first is then the file's next image, not a thumbnail.
     /// </summary>
-    internal static ExifData? Read(ReadOnlyMemory<byte> block, bool general, bool gps)
+    internal static ExifData? Read(ReadOnlyMemory<byte> block, bool general, bool gps, bool tiffFile)
     {
         if (block.Span.StartsWith("Exif\0\0"u8))
             block = block[6..];
@@ -45,75 +47,146 @@ public static class ExifReader
         var entries = new List<ExifEntry>();
         var scratch = new List<IfdEntry>();
         var visited = new HashSet<long>();
+        var pointers = new Pointers();
 
-        long exifOffset = 0;
-        long gpsOffset = 0;
-        if (visited.Add(reader.FirstDirectoryOffset) && reader.TryReadDirectory(reader.FirstDirectoryOffset, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Primary, general, entries, ref exifOffset, ref gpsOffset);
+        long thumbnailOffset = 0;
+        if (visited.Add(reader.FirstDirectoryOffset) && reader.TryReadDirectory(reader.FirstDirectoryOffset, scratch, out long next))
+        {
+            Collect(reader, scratch, ExifDirectory.Primary, general, entries, ref pointers);
+            if (!tiffFile)
+                thumbnailOffset = next;
+        }
 
         // The EXIF directory is walked even when its entries are not wanted: it may hold the
         // pointer to the GPS directory.
-        long unused = 0;
-        if (exifOffset > 0 && visited.Add(exifOffset) && reader.TryReadDirectory(exifOffset, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Exif, general, entries, ref unused, ref gpsOffset);
+        if (pointers.Exif > 0 && visited.Add(pointers.Exif) && reader.TryReadDirectory(pointers.Exif, scratch, out _))
+            Collect(reader, scratch, ExifDirectory.Exif, general, entries, ref pointers);
 
-        if (gps && gpsOffset > 0 && visited.Add(gpsOffset) && reader.TryReadDirectory(gpsOffset, scratch, out _))
-            Collect(reader, scratch, ExifDirectory.Gps, keep: true, entries, ref unused, ref unused);
+        if (gps && pointers.Gps > 0 && visited.Add(pointers.Gps) && reader.TryReadDirectory(pointers.Gps, scratch, out _))
+            Collect(reader, scratch, ExifDirectory.Gps, keep: true, entries, ref pointers);
 
-        return entries.Count == 0 ? null : new ExifData([.. entries]);
+        if (general && pointers.Interop > 0 && visited.Add(pointers.Interop) && reader.TryReadDirectory(pointers.Interop, scratch, out _))
+            Collect(reader, scratch, ExifDirectory.Interop, keep: true, entries, ref pointers);
+
+        byte[]? thumbnail = null;
+        if (general && thumbnailOffset > 0 && visited.Add(thumbnailOffset) && reader.TryReadDirectory(thumbnailOffset, scratch, out _))
+        {
+            Collect(reader, scratch, ExifDirectory.Thumbnail, keep: true, entries, ref pointers);
+            thumbnail = ReadThumbnail(reader, scratch);
+        }
+
+        return entries.Count == 0 ? null : new ExifData([.. entries], thumbnail);
     }
 
     private static void Collect(IfdReader reader, List<IfdEntry> directory, ExifDirectory kind, bool keep, List<ExifEntry> into,
-        ref long exifOffset, ref long gpsOffset)
+        ref Pointers pointers)
     {
         foreach (var entry in directory)
         {
+            // A pointer is followed only from the directories the specification puts it in, so a
+            // stray one elsewhere cannot redirect the walk.
             switch (entry.Tag)
             {
                 case ExifPointerTag:
                     if (kind == ExifDirectory.Primary && reader.TryGetInteger(entry, 0, out long exif))
-                        exifOffset = exif;
+                        pointers.Exif = exif;
                     continue;
                 case GpsPointerTag:
-                    if (kind != ExifDirectory.Gps && reader.TryGetInteger(entry, 0, out long gps))
-                        gpsOffset = gps;
+                    if (kind is ExifDirectory.Primary or ExifDirectory.Exif && reader.TryGetInteger(entry, 0, out long gps))
+                        pointers.Gps = gps;
                     continue;
                 case InteropPointerTag:
+                    if (kind is ExifDirectory.Primary or ExifDirectory.Exif && reader.TryGetInteger(entry, 0, out long interop))
+                        pointers.Interop = interop;
                     continue;
             }
 
-            // GPS tags reuse low numbers that mean something else elsewhere, so a tag below 0x20
-            // only names a GPS field inside the GPS directory.
-            if (!keep || (entry.Tag < 0x20) != (kind == ExifDirectory.Gps))
+            if (!keep || !TryName(entry.Tag, kind, out string name, out bool isArray))
                 continue;
 
-            if (!ExifTagNames.TryGet(entry.Tag, out string name, out bool isArray))
-                continue;
-
-            var converted = Convert(reader, entry, name, kind, isArray);
-            if (converted is not null)
-                into.Add(converted);
+            into.Add(Convert(reader, entry, name, kind, isArray));
         }
     }
 
-    private static ExifEntry? Convert(IfdReader reader, in IfdEntry entry, string name, ExifDirectory kind, bool isArray)
+    private static bool TryName(ushort tag, ExifDirectory kind, out string name, out bool isArray)
     {
-        int count = (int)Math.Min(entry.Count, int.MaxValue);
-
-        if (entry.Type == TiffFieldType.Ascii)
-            return new ExifEntry(entry.Tag, name, kind, entry.Type, count, isArray, reader.GetAscii(entry), null);
-
-        if (entry.Type == TiffFieldType.Undefined)
-            return new ExifEntry(entry.Tag, name, kind, entry.Type, count, isArray, null, null);
-
-        int kept = Math.Min(count, MaxNumbersPerEntry);
-        var numbers = new double[kept];
-        for (int i = 0; i < kept; i++)
+        // The interoperability directory has its own few tags, whose numbers mean something else
+        // in every other directory.
+        if (kind == ExifDirectory.Interop)
         {
-            if (!reader.TryGetDouble(entry, i, out numbers[i]))
-                return null;
+            isArray = tag == 0x0002;
+            name = tag switch
+            {
+                0x0001 => "InteroperabilityIndex",
+                0x0002 => "InteroperabilityVersion",
+                0x1000 => "RelatedImageFileFormat",
+                0x1001 => "RelatedImageWidth",
+                0x1002 => "RelatedImageLength",
+                _ => string.Empty
+            };
+            return name.Length > 0;
         }
 
-        return new ExifEntry(entry.Tag, name, kind, entry.Type, count, isArray, null, numbers);
+        // GPS tags reuse low numbers that mean something else elsewhere, so a tag below 0x20
+        // only names a GPS field inside the GPS directory.
+        if ((tag < 0x20) != (kind == ExifDirectory.Gps))
+        {
+            name = string.Empty;
+            isArray = false;
+            return false;
+        }
+
+        return ExifTagNames.TryGet(tag, out name, out isArray);
+    }
+
+    private static ExifEntry Convert(IfdReader reader, in IfdEntry entry, string name, ExifDirectory kind, bool isArray)
+    {
+        int count = (int)Math.Min(entry.Count, int.MaxValue);
+        var bytes = reader.GetBytes(entry);
+
+        // A value too large to keep still gives its text, or its first numbers, as it always has.
+        bool whole = bytes.Length <= ExifEntry.MaxKeptBytes;
+        if (!whole)
+        {
+            bytes = entry.Type switch
+            {
+                TiffFieldType.Ascii => bytes[..ExifEntry.MaxKeptBytes],
+                TiffFieldType.Undefined => default,
+                _ => bytes[..Math.Min(bytes.Length, ExifEntry.MaxNumbers * IfdReader.SizeOf(entry.Type))]
+            };
+        }
+
+        return new ExifEntry(entry.Tag, name, kind, entry.Type, count, isArray, bytes.ToArray(), whole, reader.BigEndian);
+    }
+
+    /// <summary>
+    /// The JPEG the thumbnail directory points at, or <see langword="null"/> when it points at
+    /// none, outside the block, or at something that does not start as a JPEG does.
+    /// </summary>
+    private static byte[]? ReadThumbnail(IfdReader reader, List<IfdEntry> directory)
+    {
+        long offset = -1, length = -1;
+        foreach (var entry in directory)
+        {
+            if (entry.Tag == ThumbnailOffsetTag)
+                reader.TryGetInteger(entry, 0, out offset);
+            else if (entry.Tag == ThumbnailLengthTag)
+                reader.TryGetInteger(entry, 0, out length);
+        }
+
+        var data = reader.Data;
+        if (offset < 8 || length < 4 || length > ExifEntry.MaxKeptBytes || offset > data.Length - length)
+            return null;
+
+        var thumbnail = data.Slice((int)offset, (int)length);
+        return thumbnail[0] == 0xFF && thumbnail[1] == 0xD8 ? thumbnail.ToArray() : null;
+    }
+
+    /// <summary>Where the sub-directories are, as the directories read so far say.</summary>
+    private struct Pointers
+    {
+        public long Exif;
+        public long Gps;
+        public long Interop;
     }
 }

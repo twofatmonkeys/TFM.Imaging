@@ -21,6 +21,7 @@ package. Do not split processing into a separate package.
 | Header probe without decoding (`ImageDecoder.Identify`, `ImageInfo`) | Shipped |
 | EXIF reading (`ExifReader`, `ExifData`) | Shipped |
 | Metadata reading without decoding (`ImageDecoder.ReadMetadata`, `ImageMetadata`): EXIF and GPS | Shipped |
+| EXIF model: exact rationals, raw bytes, interoperability and thumbnail directories, `GpsData`, dates, colour space, value descriptions | Shipped |
 | Metadata: ICC profiles, XMP, IPTC, HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
@@ -188,7 +189,16 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   from the header, before allocating.
 - `ExifReader` / `ExifData`: lenient EXIF reading over the shared `Tiff/IfdReader`. Tag names and
   "is a list" definitions are in the generated `Exif/ExifTagNames.cs` and must stay as they are:
-  consumers key metadata by these names.
+  consumers key metadata by these names. Directories: Primary, Exif, Gps, then Interop (its own
+  five names, in `ExifReader.TryName`) and Thumbnail (IFD1, for an EXIF block only: in a TIFF file
+  the next directory is the next page, hence `tiffFile`). Thumbnail entries reuse the primary
+  names, so `Find(name)` passes over them; new entries are appended after the old three
+  directories so existing lookups keep their results. An `ExifEntry` owns a copy of its value
+  bytes (up to `MaxKeptBytes`, 1 MiB; beyond that only the text or the first 1,024 numbers) and
+  decodes `Text`, `Numbers`, `Rationals` and `Description` from them on first use, so nothing
+  refers to the source block. `Exif/ExifDescriptions.cs` holds the meanings (one switch per
+  directory, from the EXIF 3.0 and TIFF 6.0 tables); a tag with nothing to interpret gives its
+  value. Dates carry offset zero when the file has no OffsetTime tag, which means unknown.
 - Container walks live once per format and are shared: `Jpeg/JpegSegments` (segments up to the
   first scan) and `Png/PngChunks` are ref struct walkers used by the header readers and by the
   metadata code; WebP's `Chunk`, `ReadFirstChunk` and `TryReadChunk` in `WebPDecoder` serve both
@@ -269,6 +279,11 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   `EXIF`, TIFF tag 274 and JPEG. The expected upright pixels are Pillow's transposes of the known
   source, cross-checked against Pillow's decode. Pillow 13 applies TIFF orientation when it loads,
   so the generator compares TIFF directly and PNG and WebP through `ImageOps.exif_transpose`.
+- `tests/fixtures/metadata/` (`generate_metadata.py`): one image with a rich EXIF block in JPEG,
+  PNG and WebP, in both byte orders. The block is laid out by a small TIFF writer in the
+  generator, not by Pillow, so it has an interoperability directory, a thumbnail directory and
+  its JPEG, and signed and undefined values; the expected values, descriptions included, are the
+  generator's inputs. Pillow only carries the block into each container and must read it back.
 - `tests/fixtures/jpeg-decode/` (`generate_jpeg_decode.py`): JPEG samples are compared exactly with
   libjpeg-turbo's (Pillow's decoder, version recorded per entry), at full size and through
   `draft()` at 1/2, 1/4 and 1/8. Pillow writes the ordinary files; a small baseline writer in the

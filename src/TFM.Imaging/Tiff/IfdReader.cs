@@ -155,8 +155,17 @@ internal sealed class IfdReader
         if ((ulong)index >= (ulong)entry.Count)
             return false;
 
-        var span = Data[(int)(entry.ValueOffset + index * SizeOf(entry.Type))..];
-        switch (entry.Type)
+        return TryDecodeInteger(Data[(int)(entry.ValueOffset + index * SizeOf(entry.Type))..], entry.Type, BigEndian, out value);
+    }
+
+    /// <summary>
+    /// Decodes one integer value from the start of <paramref name="span"/>, which must hold at
+    /// least <see cref="SizeOf"/> bytes. Returns <see langword="false"/> for a non-integer type.
+    /// </summary>
+    public static bool TryDecodeInteger(ReadOnlySpan<byte> span, TiffFieldType type, bool bigEndian, out long value)
+    {
+        value = 0;
+        switch (type)
         {
             case TiffFieldType.Byte:
             case TiffFieldType.Undefined:
@@ -166,27 +175,27 @@ internal sealed class IfdReader
                 value = (sbyte)span[0];
                 return true;
             case TiffFieldType.Short:
-                value = ReadUInt16(span, BigEndian);
+                value = ReadUInt16(span, bigEndian);
                 return true;
             case TiffFieldType.SShort:
-                value = (short)ReadUInt16(span, BigEndian);
+                value = (short)ReadUInt16(span, bigEndian);
                 return true;
             case TiffFieldType.Long:
             case TiffFieldType.Ifd:
-                value = ReadUInt32(span, BigEndian);
+                value = ReadUInt32(span, bigEndian);
                 return true;
             case TiffFieldType.SLong:
-                value = (int)ReadUInt32(span, BigEndian);
+                value = (int)ReadUInt32(span, bigEndian);
                 return true;
             case TiffFieldType.Long8:
             case TiffFieldType.Ifd8:
-                ulong unsigned = ReadUInt64(span, BigEndian);
+                ulong unsigned = ReadUInt64(span, bigEndian);
                 if (unsigned > long.MaxValue)
                     return false;
                 value = (long)unsigned;
                 return true;
             case TiffFieldType.SLong8:
-                value = (long)ReadUInt64(span, BigEndian);
+                value = (long)ReadUInt64(span, bigEndian);
                 return true;
             default:
                 return false;
@@ -203,31 +212,41 @@ internal sealed class IfdReader
         if ((ulong)index >= (ulong)entry.Count)
             return false;
 
-        var span = Data[(int)(entry.ValueOffset + index * SizeOf(entry.Type))..];
-        switch (entry.Type)
+        return TryDecodeDouble(Data[(int)(entry.ValueOffset + index * SizeOf(entry.Type))..], entry.Type, BigEndian, out value);
+    }
+
+    /// <summary>
+    /// Decodes one numeric value from the start of <paramref name="span"/>, which must hold at
+    /// least <see cref="SizeOf"/> bytes, as a double. Returns <see langword="false"/> for a type
+    /// that is not a number.
+    /// </summary>
+    public static bool TryDecodeDouble(ReadOnlySpan<byte> span, TiffFieldType type, bool bigEndian, out double value)
+    {
+        value = 0;
+        switch (type)
         {
             case TiffFieldType.Rational:
             {
-                uint numerator = ReadUInt32(span, BigEndian);
-                uint denominator = ReadUInt32(span[4..], BigEndian);
+                uint numerator = ReadUInt32(span, bigEndian);
+                uint denominator = ReadUInt32(span[4..], bigEndian);
                 value = denominator == 0 ? 0 : (double)numerator / denominator;
                 return true;
             }
             case TiffFieldType.SRational:
             {
-                int numerator = (int)ReadUInt32(span, BigEndian);
-                int denominator = (int)ReadUInt32(span[4..], BigEndian);
+                int numerator = (int)ReadUInt32(span, bigEndian);
+                int denominator = (int)ReadUInt32(span[4..], bigEndian);
                 value = denominator == 0 ? 0 : (double)numerator / denominator;
                 return true;
             }
             case TiffFieldType.Float:
-                value = BigEndian ? BinaryPrimitives.ReadSingleBigEndian(span) : BinaryPrimitives.ReadSingleLittleEndian(span);
+                value = bigEndian ? BinaryPrimitives.ReadSingleBigEndian(span) : BinaryPrimitives.ReadSingleLittleEndian(span);
                 return true;
             case TiffFieldType.Double:
-                value = BigEndian ? BinaryPrimitives.ReadDoubleBigEndian(span) : BinaryPrimitives.ReadDoubleLittleEndian(span);
+                value = bigEndian ? BinaryPrimitives.ReadDoubleBigEndian(span) : BinaryPrimitives.ReadDoubleLittleEndian(span);
                 return true;
             default:
-                if (!TryGetInteger(entry, index, out long integer))
+                if (!TryDecodeInteger(span, type, bigEndian, out long integer))
                     return false;
                 value = integer;
                 return true;
