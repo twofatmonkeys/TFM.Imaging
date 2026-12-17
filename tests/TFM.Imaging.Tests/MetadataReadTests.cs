@@ -19,7 +19,7 @@ public class MetadataReadTests
 
         Assert.Equal(image.Exif?.Count, metadata.Exif?.Count);
         Assert.Equal(image.Exif?.Orientation, metadata.Exif?.Orientation);
-        Assert.Equal(image.Exif is null, metadata.IsEmpty);
+        Assert.Equal(image.Exif is null, metadata.Exif is null);
         if (image.Exif is not null)
             Assert.Equal(image.Exif.Select(e => e.ToString()), metadata.Exif!.Select(e => e.ToString()));
     }

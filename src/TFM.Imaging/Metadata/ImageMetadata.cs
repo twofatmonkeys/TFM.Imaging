@@ -14,7 +14,10 @@ public enum MetadataKinds
     /// <summary>The GPS directory of the EXIF block: where the image was taken.</summary>
     Gps = 2,
 
-    All = Exif | Gps
+    /// <summary>The ICC colour profile: what the image's colour numbers mean.</summary>
+    IccProfile = 8,
+
+    All = Exif | Gps | IccProfile
 }
 
 /// <summary>Choices for <see cref="ImageDecoder.ReadMetadata"/>.</summary>
@@ -53,10 +56,24 @@ public sealed record ImageMetadata
     /// <summary>EXIF, with its GPS directory.</summary>
     public ExifData? Exif { get; init; }
 
-    /// <summary>Whether there is no metadata of any kind.</summary>
-    public bool IsEmpty => Exif is null;
+    /// <summary>The ICC colour profile.</summary>
+    public IccProfile? IccProfile { get; init; }
 
-    public override string ToString() => IsEmpty ? "No metadata" : $"EXIF ({Exif!.Count} entries)";
+    /// <summary>Whether there is no metadata of any kind.</summary>
+    public bool IsEmpty => Exif is null && IccProfile is null;
+
+    public override string ToString()
+    {
+        if (IsEmpty)
+            return "No metadata";
+
+        var parts = new List<string>(2);
+        if (Exif is not null)
+            parts.Add($"EXIF ({Exif.Count} entries)");
+        if (IccProfile is not null)
+            parts.Add($"ICC ({IccProfile.Description ?? IccProfile.ColourSpace.ToString()})");
+        return string.Join(", ", parts);
+    }
 
     internal static ImageMetadata From(in MetadataBlocks blocks, MetadataReadOptions options)
     {
@@ -69,6 +86,12 @@ public sealed record ImageMetadata
                 tiffFile: blocks.ExifIsWholeFile);
         }
 
-        return exif is null ? Empty : new ImageMetadata { Exif = exif };
+        IccProfile? icc = null;
+        if (blocks.IccOwned is not null)
+            icc = IccProfile.FromOwned(blocks.IccOwned);
+        else if (!blocks.Icc.IsEmpty)
+            IccProfile.TryParse(blocks.Icc.Span, out icc);
+
+        return exif is null && icc is null ? Empty : new ImageMetadata { Exif = exif, IccProfile = icc };
     }
 }

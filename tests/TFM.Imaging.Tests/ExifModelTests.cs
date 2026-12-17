@@ -10,7 +10,18 @@ public class ExifModelTests
 {
     private const string Folder = "metadata";
 
-    public static TheoryData<string> Files() => Fixtures.Files(Folder);
+    /// <summary>The fixtures that carry the hand-laid EXIF block.</summary>
+    public static TheoryData<string> Files()
+    {
+        var data = new TheoryData<string>();
+        foreach (var (file, entry) in Fixtures.Manifest(Folder).OrderBy(e => e.Key, StringComparer.Ordinal))
+        {
+            if (entry.TryGetProperty("exif", out _))
+                data.Add(file);
+        }
+
+        return data;
+    }
 
     [Theory]
     [MemberData(nameof(Files))]

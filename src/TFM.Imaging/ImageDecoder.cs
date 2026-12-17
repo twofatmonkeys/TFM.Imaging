@@ -174,10 +174,10 @@ public static class ImageDecoder
         var format = DetectFormat(data.Span);
         var blocks = format switch
         {
-            ImageFormat.Jpeg => JpegMetadata.Locate(data, options.Kinds),
-            ImageFormat.Png => PngMetadata.Locate(data, options.Kinds),
-            ImageFormat.WebP => WebPMetadata.Locate(data, options.Kinds),
-            ImageFormat.Tiff => TiffMetadata.Locate(data, options.Kinds),
+            ImageFormat.Jpeg => JpegMetadata.Locate(data, options),
+            ImageFormat.Png => PngMetadata.Locate(data, options),
+            ImageFormat.WebP => WebPMetadata.Locate(data, options),
+            ImageFormat.Tiff => TiffMetadata.Locate(data, options),
             ImageFormat.Gif or ImageFormat.Bmp or ImageFormat.Ico => default,
             _ => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format.")
         };

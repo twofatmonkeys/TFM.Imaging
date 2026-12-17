@@ -22,7 +22,8 @@ package. Do not split processing into a separate package.
 | EXIF reading (`ExifReader`, `ExifData`) | Shipped |
 | Metadata reading without decoding (`ImageDecoder.ReadMetadata`, `ImageMetadata`): EXIF and GPS | Shipped |
 | EXIF model: exact rationals, raw bytes, interoperability and thumbnail directories, `GpsData`, dates, colour space, value descriptions | Shipped |
-| Metadata: ICC profiles, XMP, IPTC, HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
+| ICC colour profiles: read from JPEG, PNG, WebP and TIFF, described, recognised (`IccProfile`); no pixel conversion | Shipped |
+| Metadata: XMP, IPTC, HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
@@ -214,7 +215,18 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   `ExifReader`: a damaged or oversized (`MetadataReadOptions.MaxBlockBytes`) block is left out; only
   a container that cannot be walked throws. `TiffMetadata.Locate` asks only for a readable header
   and first directory, so a TIFF this library cannot decode still gives its tags. `Identify` and
-  `Decode` keep reading EXIF alone, through the same walk.
+  `Decode` keep reading EXIF alone, through the same walk. A block that lies in the file in one
+  piece is a slice (`MetadataBlocks.Icc`); one that had to be joined or inflated is a new array
+  (`IccOwned`), which its parser takes over without a second copy.
+- `IccProfile` (`Icc/`): header, tag table and the text tags (`IccText`: 'desc', 'text', 'mluc'),
+  parsed on demand from its own copy of the bytes; a tag pointing outside the profile is dropped,
+  not fatal. `IccColorants.Recognise` identifies the common RGB spaces by computing each space's
+  D50-adapted colorants from its published chromaticities (primaries matrix, linear Bradford) and
+  comparing within 0.004, and requires a tone curve that is not linear. Do not replace that with
+  a table of colorants or a match on description strings. No pixel conversion: that is out of
+  scope. Where the profile is: JPEG APP2 `ICC_PROFILE` parts (must be exactly 1 to N of N, any
+  order), PNG `iCCP` (through `Internal/Inflater`, which stops at `MaxBlockBytes`), WebP `ICCP`,
+  TIFF tag 34675.
 - `Internal/PooledBuffer`: every pixel, alpha and intermediate buffer is rented from
   `ArrayPool<byte>.Shared` and returned when the `DecodedImage` is disposed.
 
@@ -284,6 +296,10 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   generator, not by Pillow, so it has an interoperability directory, a thumbnail directory and
   its JPEG, and signed and undefined values; the expected values, descriptions included, are the
   generator's inputs. Pillow only carries the block into each container and must read it back.
+  `icc_profiles.py` writes the ICC profiles by hand (the five RGB working spaces in version 2 and
+  4 forms, a linear one, grey, CMYK, and one too large for a single JPEG segment), with colorants
+  from its own implementation of the chromaticity maths, asserted against published values; the
+  `.icc` files have outcome "profile", and images that carry one name it under "icc".
 - `tests/fixtures/jpeg-decode/` (`generate_jpeg_decode.py`): JPEG samples are compared exactly with
   libjpeg-turbo's (Pillow's decoder, version recorded per entry), at full size and through
   `draft()` at 1/2, 1/4 and 1/8. Pillow writes the ordinary files; a small baseline writer in the

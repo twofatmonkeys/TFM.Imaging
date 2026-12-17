@@ -10,10 +10,13 @@ container unchanged and is used once more to cross-check that it reads the block
 Each manifest entry: file, outcome, width, height, orientation, and "exif": the byte order, every
 entry (directory, tag, name, type, count, then text, numbers, rationals or the SHA-256 of its
 bytes, and the description a reader should give), the GPS summary, the three dates, the colour
-space and the SHA-256 of the thumbnail."""
+space and the SHA-256 of the thumbnail.
+
+ICC profiles come from icc_profiles.py, which writes each one by hand; see the section at the end."""
 import io
 import struct
 from PIL import Image
+import icc_profiles as icc
 from common import photo_rgb, sha256, write_bytes, write_manifest
 
 FOLDER = "metadata"
@@ -248,6 +251,116 @@ for order, label in (("<", "le"), (">", "be")):
 
         write_bytes(FOLDER, name, data)
         entries.append({"file": name, "outcome": outcome, "width": W, "height": H, "orientation": 6, "exif": expected})
+
+
+# ---- ICC profiles -------------------------------------------------------------------------
+# Each .icc entry: "outcome": "profile" and "profile": what the profile says about itself, all of
+# it an input to icc_profiles.py. Each image entry with a profile: "icc", the profile's file
+# name; the profile read from the image must be that file byte for byte.
+
+CREATED = "2024-03-09T01:02:03"
+
+
+def profile_entry(name, data, **said):
+    write_bytes(FOLDER, name, data)
+    entries.append({"file": name, "outcome": "profile", "profile": dict(said, size=len(data), created=CREATED)})
+    return data
+
+
+RGB_TAGS = ["desc", "cprt", "wtpt", "rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"]
+
+srgb = profile_entry(
+    "srgb_v4.icc",
+    icc.rgb_profile("sRGB", (4, 3, 0), icc.curve_srgb(),
+                    icc.mluc([("fr", "FR", "sRVB de synthèse"), ("en", "US", "Synthetic sRGB")]),
+                    icc.mluc([("en", "US", "No copyright")])),
+    version="4.3.0", profileClass="Display", colourSpace="Rgb", connectionSpace="Xyz", components=3,
+    intent="Perceptual", description="Synthetic sRGB", copyright="No copyright", wellKnown="Srgb", tags=RGB_TAGS)
+
+profile_entry(
+    "p3_v4.icc",
+    icc.rgb_profile("Display P3", (4, 0, 0), icc.curve_srgb(), icc.mluc([("de", "DE", "Synthetisches P3")]),
+                    icc.mluc([("en", "US", "No copyright")])),
+    version="4.0.0", profileClass="Display", colourSpace="Rgb", connectionSpace="Xyz", components=3,
+    intent="Perceptual", description="Synthetisches P3", copyright="No copyright", wellKnown="DisplayP3", tags=RGB_TAGS)
+
+profile_entry(
+    "adobe_v2.icc",
+    icc.rgb_profile("Adobe RGB", (2, 1, 0), icc.curve_gamma(2.19921875), icc.desc_v2("Synthetic Adobe RGB"),
+                    icc.text_tag("No copyright")),
+    version="2.1.0", profileClass="Display", colourSpace="Rgb", connectionSpace="Xyz", components=3,
+    intent="Perceptual", description="Synthetic Adobe RGB", copyright="No copyright", wellKnown="AdobeRgb", tags=RGB_TAGS)
+
+profile_entry(
+    "prophoto_v2.icc",
+    icc.rgb_profile("ProPhoto RGB", (2, 4, 0), icc.curve_sampled(1.8), icc.desc_v2("Synthetic ProPhoto"),
+                    icc.text_tag("No copyright")),
+    version="2.4.0", profileClass="Display", colourSpace="Rgb", connectionSpace="Xyz", components=3,
+    intent="Perceptual", description="Synthetic ProPhoto", copyright="No copyright", wellKnown="ProPhotoRgb", tags=RGB_TAGS)
+
+profile_entry(
+    "rec2020_v4.icc",
+    icc.rgb_profile("Rec. 2020", (4, 4, 0), icc.curve_gamma(2.4), icc.mluc([("en", "US", "Synthetic Rec. 2020")]),
+                    icc.mluc([("en", "US", "No copyright")])),
+    version="4.4.0", profileClass="Display", colourSpace="Rgb", connectionSpace="Xyz", components=3,
+    intent="Perceptual", description="Synthetic Rec. 2020", copyright="No copyright", wellKnown="Rec2020", tags=RGB_TAGS)
+
+# sRGB's primaries with a straight-line curve: linear light, which is not sRGB.
+profile_entry(
+    "linear_srgb.icc",
+    icc.rgb_profile("sRGB", (4, 3, 0), icc.curve_linear(), icc.mluc([("en", "US", "Linear sRGB primaries")]),
+                    icc.mluc([("en", "US", "No copyright")])),
+    version="4.3.0", profileClass="Display", colourSpace="Rgb", connectionSpace="Xyz", components=3,
+    intent="Perceptual", description="Linear sRGB primaries", copyright="No copyright", wellKnown="None", tags=RGB_TAGS)
+
+profile_entry(
+    "grey_v2.icc",
+    icc.profile((2, 1, 0), "mntr", "GRAY", "XYZ ",
+                [("desc", icc.desc_v2("Synthetic grey")), ("wtpt", icc.xyz_tag(icc.D50)), ("kTRC", icc.curve_gamma(2.2))],
+                intent=1),
+    version="2.1.0", profileClass="Display", colourSpace="Grey", connectionSpace="Xyz", components=1,
+    intent="RelativeColorimetric", description="Synthetic grey", copyright=None, wellKnown="None",
+    tags=["desc", "wtpt", "kTRC"])
+
+profile_entry(
+    "cmyk_lab.icc",
+    icc.profile((2, 1, 0), "prtr", "CMYK", "Lab ", [("desc", icc.desc_v2("Synthetic press"))], intent=3),
+    version="2.1.0", profileClass="Output", colourSpace="Cmyk", connectionSpace="Lab", components=4,
+    intent="AbsoluteColorimetric", description="Synthetic press", copyright=None, wellKnown="None", tags=["desc"])
+
+# Larger than one JPEG segment holds (65,519 bytes), so a JPEG carries it in three.
+big = profile_entry(
+    "big_srgb.icc",
+    icc.rgb_profile("sRGB", (4, 3, 0), icc.curve_srgb(), icc.mluc([("en", "US", "Big sRGB")]),
+                    icc.mluc([("en", "US", "No copyright")]),
+                    extra=[("zzzz", bytes((i * 31 + 7) & 0xFF for i in range(150_000)))]),
+    version="4.3.0", profileClass="Display", colourSpace="Rgb", connectionSpace="Xyz", components=3,
+    intent="Perceptual", description="Big sRGB", copyright="No copyright", wellKnown="Srgb", tags=RGB_TAGS + ["zzzz"])
+
+
+def image_with(name, fmt, profile_name, profile_data, outcome, exif_block=None, **kw):
+    buf = io.BytesIO()
+    if exif_block is not None:
+        kw["exif"] = exif_block
+    source.save(buf, fmt, icc_profile=profile_data, **kw)
+    data = buf.getvalue()
+    assert Image.open(io.BytesIO(data)).info["icc_profile"] == profile_data, name
+    write_bytes(FOLDER, name, data)
+    entry = {"file": name, "outcome": outcome, "width": W, "height": H, "icc": profile_name}
+    if exif_block is not None:
+        entry["orientation"] = 6
+    entries.append(entry)
+    return data
+
+
+image_with("icc_srgb.jpg", "JPEG", "srgb_v4.icc", srgb, "encoded", quality=90)
+image_with("icc_srgb.png", "PNG", "srgb_v4.icc", srgb, "encoded")
+image_with("icc_srgb.webp", "WEBP", "srgb_v4.icc", srgb, "decoded", lossless=True, exact=True)
+image_with("icc_srgb.tif", "TIFF", "srgb_v4.icc", srgb, "decoded", compression="tiff_lzw")
+big_jpeg = image_with("icc_big.jpg", "JPEG", "big_srgb.icc", big, "encoded", quality=90)
+assert big_jpeg.count(b"ICC_PROFILE\0") == 3
+image_with("icc_big.png", "PNG", "big_srgb.icc", big, "encoded")
+image_with("icc_and_exif.jpg", "JPEG", "srgb_v4.icc", srgb, "encoded", exif_block=b"Exif\0\0" + build_exif("<")[0], quality=90)
 
 write_manifest(FOLDER, entries)
 print(len(entries), "metadata fixtures")

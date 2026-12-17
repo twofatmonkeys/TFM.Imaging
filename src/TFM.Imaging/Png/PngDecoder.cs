@@ -5,7 +5,7 @@ namespace TFM.Imaging.Png;
 
 /// <summary>
 /// Decodes PNG: every colour type and bit depth, Adam7 interlacing, PLTE, tRNS, pHYs and eXIf.
-/// Other ancillary chunks (gAMA, iCCP, sRGB, text and so on) are skipped.
+/// Other ancillary chunks (gAMA, sRGB, text and so on) are skipped; iCCP is read by <see cref="PngMetadata"/>, not here.
 /// </summary>
 /// <remarks>
 /// Where a PDF can embed the IDAT zlib stream as it is (FlateDecode with PNG predictors: not

@@ -205,7 +205,7 @@ Set `ImageDecodeOptions.AllowEncoded = false` to decode every format instead, JP
 | PNG | Every colour type and bit depth; Adam7; all filters; `PLTE`, `tRNS`, `pHYs`, `eXIf`. | Unknown critical chunks. CRCs are not checked. |
 | GIF | 87a and 89a; first frame; interlaced; global and local colour tables; transparency. Truncated data decodes with the rest filled. | Later frames. |
 | TIFF | First page; classic and BigTIFF; both byte orders; strips and tiles; chunky and planar; none, LZW, Deflate, PackBits, CCITT modified Huffman, Group 3, Group 4; horizontal predictor; grey (both polarities), RGB, palette, CMYK, YCbCr without subsampling; 1 to 16 bits per sample; associated and unassociated alpha; fill order 2; EXIF. | JPEG compression, floating point and 32-bit samples, floating point predictor, subsampled YCbCr, 16-bit palettes, RGB or CMYK below 8 bits, CIELab. |
-| WebP | Lossy (VP8, bit-exact with libwebp 1.6.0); lossless (VP8L); alpha; extended format; first frame of an animation; EXIF, including resolution. | Later frames. ICC profiles and XMP are skipped. |
+| WebP | Lossy (VP8, bit-exact with libwebp 1.6.0); lossless (VP8L); alpha; extended format; first frame of an animation; EXIF, including resolution. | Later frames. XMP is skipped. |
 | BMP | Windows core, info and V2 to V5 headers; OS/2 1.x and 2.x headers; 1, 2, 4 and 8-bit palettes; 16, 24 and 32-bit, default or bit-field channel layouts, with alpha; RLE4, RLE8 and OS/2 RLE24; bottom-up and top-down. Truncated data decodes with the rest transparent. | Embedded JPEG and PNG (`BI_JPEG`, `BI_PNG`), OS/2 Huffman 1D, 64 bits per pixel, CMYK. Colour profiles are skipped. |
 | ICO | The largest image, the deepest on a tie; PNG images and BMP images (1 to 32-bit) with their AND mask as transparency. | Cursors (`.cur`), other images in the file. |
 
@@ -297,7 +297,24 @@ var withoutPlace = ImageDecoder.ReadMetadata(upload, new MetadataReadOptions { K
 that carries none gives `ImageMetadata.Empty`. The result holds its own copy of everything, so
 the file's bytes need not be kept. A block too damaged to read, or larger than
 `MetadataReadOptions.MaxBlockBytes` (16 MiB by default), is left out rather than failing the call;
-only a container that cannot be walked throws. Today the kinds are `Exif` and `Gps`.
+only a container that cannot be walked throws. The kinds are `Exif`, `Gps` and `IccProfile`.
+
+### Colour profiles
+
+```csharp
+IccProfile? profile = ImageDecoder.ReadMetadata(upload).IccProfile;
+// profile.Description ("Display P3"), profile.ColourSpace (Rgb, Grey, Cmyk, ...), profile.Class,
+// profile.Version, profile.RenderingIntent, profile.Tags, profile.Data (the bytes, to embed elsewhere)
+
+if (profile?.WellKnown == IccWellKnownProfile.DisplayP3) { /* a wide-gamut image */ }
+```
+
+The profile is found in JPEG (APP2 segments, joined when it is split over several), PNG (`iCCP`,
+inflated), WebP (`ICCP`) and TIFF (tag 34675). `IccProfile.TryParse` reads one from its own bytes.
+`WellKnown` recognises sRGB, Display P3, Adobe RGB, ProPhoto RGB and Rec. 2020 from the profile's
+colorants and tone curve, not from its name, so a renamed or unnamed profile is still recognised
+and a linear-light profile with sRGB's primaries is not mistaken for sRGB. The library reads and
+carries profiles; it does not convert pixels from one colour space to another.
 
 ## Performance
 

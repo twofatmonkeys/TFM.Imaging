@@ -8,8 +8,10 @@ namespace TFM.Imaging.WebP;
 /// </summary>
 internal static class WebPMetadata
 {
+    public const uint IccpTag = 'I' | 'C' << 8 | 'C' << 16 | (uint)'P' << 24;
+
     /// <exception cref="ImagingException">The RIFF header or the first chunk is not a WebP's.</exception>
-    public static MetadataBlocks Locate(ReadOnlyMemory<byte> data, MetadataKinds kinds)
+    public static MetadataBlocks Locate(ReadOnlyMemory<byte> data, MetadataReadOptions options)
     {
         var blocks = new MetadataBlocks();
         var span = data.Span;
@@ -28,11 +30,15 @@ internal static class WebPMetadata
                     $"The first chunk is '{WebPDecoder.TagText(first.Tag)}', not 'VP8 ', 'VP8L' or 'VP8X'.");
         }
 
-        bool wantsExif = MetadataBlocks.WantsExif(kinds);
+        bool wantsExif = MetadataBlocks.WantsExif(options.Kinds);
+        bool wantsIcc = MetadataBlocks.WantsIcc(options.Kinds);
         while (WebPDecoder.TryReadChunk(span, ref pos, end, out var chunk))
         {
+            // The first chunk of each kind counts, as in the decoder.
             if (chunk.Tag == WebPDecoder.ExifTag && wantsExif && blocks.Exif.IsEmpty)
                 blocks.Exif = data.Slice(chunk.Start, chunk.Length);
+            else if (chunk.Tag == IccpTag && wantsIcc && blocks.Icc.IsEmpty && chunk.Length <= options.MaxBlockBytes)
+                blocks.Icc = data.Slice(chunk.Start, chunk.Length);
         }
 
         return blocks;
