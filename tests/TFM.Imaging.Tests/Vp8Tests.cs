@@ -181,7 +181,7 @@ public class Vp8Tests
     public void MutatedBitstream_FailsOnlyWithImagingException(string file)
     {
         var original = Fixtures.Load(Folder, file);
-        var random = new Random(HashCode.Combine(file.Length, original.Length, original[^1]));
+        var random = new Random(Fixtures.Seed(Folder, file, test: 1));
 
         for (int i = 0; i < MutationsPerFixture; i++)
         {

@@ -236,8 +236,8 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   TIFF tag 34675. `Zlib.TryInflate` catches `IOException` as well as `InvalidDataException`, as
   the TIFF decoder does: .NET's zlib reports some damage (a stream asking for a preset dictionary,
   for one) as `ZLibException`, an `IOException`. Catching only the first let about one mutated
-  PNG in 150,000 escape as a stray exception; the fuzz tests seed themselves per process, so
-  they met it once in many runs (December 2026). Any new use of `ZLibStream` on file data needs
+  PNG in 150,000 escape as a stray exception; the fuzz tests then seeded themselves per process,
+  so they met it once in many runs (December 2026). Any new use of `ZLibStream` on file data needs
   both.
 - XMP (`Xmp/`): `XmpData` keeps the packet's bytes and parses on first use, so carrying a packet
   costs nothing and an unreadable one is still carried (`IsReadable` false, no properties).
@@ -402,7 +402,12 @@ MetadataExtractor (see `benchmarks/`).
   hashes. The expected hashes come from the generators, never from this code.
 - `RobustnessTests` mutates every fixture of every format and fails on any exception other than
   `ImagingException`, once through `Decode` and once through `TryIdentify`, `DecodePixels` and
-  `Orient`. A new format's fixtures are covered automatically.
+  `Orient`. A new format's fixtures are covered automatically. Mutations are seeded with
+  `Fixtures.Seed` (a hash of the fixture's name and a per-test number), so every run is the
+  same and a failure can be run again; never seed a test from `HashCode.Combine` or
+  `GetHashCode`, which differ from process to process. The price is that these tests no longer
+  explore: when touching a parser, also run a long stress loop with other seeds, which is how
+  the two metadata defects of December 2026 were found.
 - `IdentifyTests` checks `Identify` against every manifest entry that decodes, so a new format's
   fixtures need `width` and `height` in the manifest.
 - `tests/fixtures/orientation/` stores one image in all eight orientations as PNG `eXIf`, WebP
