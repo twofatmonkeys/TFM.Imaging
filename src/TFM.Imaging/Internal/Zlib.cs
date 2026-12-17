@@ -55,8 +55,11 @@ internal static class Zlib
                 length += read;
             }
         }
-        catch (InvalidDataException)
+        catch (Exception e) when (e is InvalidDataException or IOException)
         {
+            // Damaged data surfaces as InvalidDataException, or as an IOException from the zlib
+            // layer when inflate reports a state it does not expect: a stream that asks for a
+            // preset dictionary is one.
             return null;
         }
         finally

@@ -233,7 +233,12 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   a table of colorants or a match on description strings. No pixel conversion: that is out of
   scope. Where the profile is: JPEG APP2 `ICC_PROFILE` parts (must be exactly 1 to N of N, any
   order), PNG `iCCP` (through `Internal/Zlib`, which stops inflating at `MaxBlockBytes`), WebP `ICCP`,
-  TIFF tag 34675.
+  TIFF tag 34675. `Zlib.TryInflate` catches `IOException` as well as `InvalidDataException`, as
+  the TIFF decoder does: .NET's zlib reports some damage (a stream asking for a preset dictionary,
+  for one) as `ZLibException`, an `IOException`. Catching only the first let about one mutated
+  PNG in 150,000 escape as a stray exception; the fuzz tests seed themselves per process, so
+  they met it once in many runs (December 2026). Any new use of `ZLibStream` on file data needs
+  both.
 - XMP (`Xmp/`): `XmpData` keeps the packet's bytes and parses on first use, so carrying a packet
   costs nothing and an unreadable one is still carried (`IsReadable` false, no properties).
   `XmlTokeniser` is the library's own XML reader, on purpose smaller than XML: no document type

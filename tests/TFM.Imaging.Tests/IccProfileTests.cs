@@ -121,6 +121,29 @@ public class IccProfileTests
         Assert.Null(ImageDecoder.ReadMetadata(miscounted).IccProfile);
     }
 
+    [Theory]
+    [InlineData(new byte[] { 0x78, 0x20, 0, 0, 0, 1, 0x4B, 0x04, 0x00 })]
+    [InlineData(new byte[] { 0x78, 0x9C, 0xFF, 0xFF, 0xFF, 0xFF })]
+    [InlineData(new byte[] { 0x00 })]
+    [InlineData(new byte[0])]
+    public void PngProfileThatDoesNotInflate_IsLeftOut_NotThrown(byte[] zlib)
+    {
+        // The first is a stream that asks for a preset dictionary, which .NET's zlib reports as
+        // an IOException, not as the InvalidDataException other damage gives.
+        byte[] png = Fixtures.Load(Folder, "icc_srgb.png");
+        int at = png.AsSpan().IndexOf("iCCP"u8);
+        int length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at - 4));
+        int data = png.AsSpan(at).IndexOf((byte)0) + at + 2;
+        Array.Clear(png, data, at + 4 + length - data);
+        zlib.CopyTo(png, data);
+
+        var metadata = ImageDecoder.ReadMetadata(png);
+
+        Assert.Null(metadata.IccProfile);
+        Assert.Equal(8, ImageDecoder.Identify(png).Width);
+        Assert.Equal(png.Length > 0, MetadataRewriter.Strip(png).Length > 0);
+    }
+
     [Fact]
     public void NotAProfile_IsRefused()
     {
