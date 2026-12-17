@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using TFM.Imaging.Bmp;
 using TFM.Imaging.Gif;
+using TFM.Imaging.Heif;
 using TFM.Imaging.Ico;
 using TFM.Imaging.Jpeg;
 using TFM.Imaging.Pixels;
@@ -21,7 +22,16 @@ public enum ImageFormat
     Tiff,
     WebP,
     Bmp,
-    Ico
+    Ico,
+
+    /// <summary>
+    /// HEIC and other HEVC-coded HEIF files. Recognised, identified and read for metadata; the
+    /// pictures themselves are not decoded.
+    /// </summary>
+    Heif,
+
+    /// <summary>AVIF. Recognised, identified and read for metadata; the pictures themselves are not decoded.</summary>
+    Avif
 }
 
 /// <summary>
@@ -103,7 +113,7 @@ public static class ImageDecoder
             return ImageFormat.Bmp;
         if (IcoDecoder.IsSignature(data))
             return ImageFormat.Ico;
-        return ImageFormat.Unknown;
+        return HeifReader.DetectFormat(data);
     }
 
     /// <summary>
@@ -120,6 +130,14 @@ public static class ImageDecoder
     public static ImageInfo Identify(ReadOnlyMemory<byte> data)
     {
         var format = DetectFormat(data.Span);
+
+        // A HEIF file's orientation is its own turn and mirror properties, not its EXIF's.
+        if (format is ImageFormat.Heif or ImageFormat.Avif)
+        {
+            var heif = HeifReader.Read(data, format);
+            return new ImageInfo(format, heif.Width, heif.Height, heif.Orientation);
+        }
+
         var (width, height, exif) = format switch
         {
             ImageFormat.Jpeg => JpegReader.Identify(data),
@@ -179,6 +197,7 @@ public static class ImageDecoder
             ImageFormat.WebP => WebPMetadata.Locate(data, options),
             ImageFormat.Tiff => TiffMetadata.Locate(data, options),
             ImageFormat.Gif => GifMetadata.Locate(data, options),
+            ImageFormat.Heif or ImageFormat.Avif => HeifReader.Locate(data, format, options),
             ImageFormat.Bmp or ImageFormat.Ico => default,
             _ => throw ImagingException.Unsupported(ImageFormat.Unknown, "The data is not a recognised image format.")
         };

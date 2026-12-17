@@ -20,6 +20,7 @@ from PIL import Image
 import hashlib
 import os
 import zlib
+import heif_boxes as hb
 import icc_profiles as icc
 import xmp_packets as xmp
 from common import HERE
@@ -616,6 +617,122 @@ def png_with_chunk(kind, payload):
 app13_payload = b"Photoshop 3.0\0" + resources_with(iptc_utf8)
 iptc_image("iptc_raw_profile.png", png_with_chunk(b"zTXt", b"Raw profile type iptc\0\0" + zlib.compress(raw_profile(app13_payload))), "encoded")
 iptc_image("iptc_raw_profile_text.png", png_with_chunk(b"tEXt", b"Raw profile type iptc\0" + raw_profile(iptc_utf8)), "encoded")
+
+
+# ---- HEIF containers ----------------------------------------------------------------------
+# heif_boxes.py writes HEIC and AVIF containers box by box. Each entry: "outcome": "container",
+# the stored width and height, the orientation the container's own turn and mirror properties
+# amount to, and whichever of "exifMake", "icc" and "xmp"/"xmpPacket" the file carries.
+
+EXIF_TRANSPOSE = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT, 3: Image.Transpose.ROTATE_180, 4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE, 6: Image.Transpose.ROTATE_270, 7: Image.Transpose.TRANSVERSE, 8: Image.Transpose.ROTATE_90,
+}
+
+
+def orientation_of(operations):
+    """The EXIF orientation that shows an image as these irot and imir properties, applied in order,
+    do: found by doing both to a small picture with Pillow and seeing which orientation matches."""
+    probe = Image.frombytes("RGB", (3, 2), photo_rgb(3, 2, seed=9))
+    shown = probe
+    for kind, value in operations:
+        if kind == "irot":
+            for _ in range(value):
+                shown = shown.transpose(Image.Transpose.ROTATE_90)  # Pillow's ROTATE_90 is anticlockwise
+        else:
+            shown = shown.transpose(Image.Transpose.FLIP_TOP_BOTTOM if value == 0 else Image.Transpose.FLIP_LEFT_RIGHT)
+    matches = [n for n in range(1, 9)
+               if (probe if n == 1 else probe.transpose(EXIF_TRANSPOSE[n])).tobytes() == shown.tobytes()
+               and (probe if n == 1 else probe.transpose(EXIF_TRANSPOSE[n])).size == shown.size]
+    assert len(matches) == 1, operations
+    return matches[0]
+
+
+PICTURE = b"where the coded picture would be"
+HDLR = hb.full(b"hdlr", 0, 0, struct.pack(">I", 0) + b"pict" + b"\0" * 13)
+HVCC = hb.box(b"hvcC", b"\x01" + b"\0" * 22)
+exif_le = build_exif("<")[0]
+EXIF_ITEM = struct.pack(">I", 6) + b"Exif\0\0" + exif_le
+RDF = b"application/rdf+xml"
+
+
+def container_entry(name, data, width, height, operations, **carried):
+    write_bytes(FOLDER, name, data)
+    entries.append(dict({"file": name, "outcome": "container", "width": width, "height": height,
+                         "orientation": orientation_of(operations)}, **carried))
+
+
+# Everything in the media data, located by file offsets; a quarter turn anticlockwise.
+def basic(media):
+    at_exif = media + len(PICTURE)
+    at_xmp = at_exif + len(EXIF_ITEM)
+    children = [
+        HDLR,
+        hb.full(b"pitm", 0, 0, struct.pack(">H", 1)),
+        hb.iinf([hb.infe(2, 1, b"hvc1"), hb.infe(2, 2, b"Exif"), hb.infe(2, 3, b"mime", RDF)]),
+        hb.iloc([(1, 0, 0, [(media, len(PICTURE))]), (2, 0, 0, [(at_exif, len(EXIF_ITEM))]),
+                 (3, 0, 0, [(at_xmp, len(canonical_bytes))])], version=0),
+        hb.box(b"iprp", hb.box(b"ipco", HVCC + hb.ispe(40, 30) + hb.colr_profile(srgb) + hb.irot(1))
+               + hb.ipma(1, [1, 2, 3, 4])),
+    ]
+    return children, PICTURE + EXIF_ITEM + canonical_bytes, b""
+
+
+container_entry("heic_basic.heic", hb.build(b"heic", [b"mif1", b"heic"], basic), 40, 30, [("irot", 1)],
+                exifMake="Acme", icc="srgb_v4.icc", xmp=want_canonical, xmpPacket="xmp_canonical.xmp")
+
+
+# The XMP in the idat box with a length of zero ("to the end"), the EXIF in two extents either
+# side of the picture with a base offset, wide property indices, a restricted profile, and a
+# mirror followed by three quarter turns.
+def scattered(media):
+    half = len(EXIF_ITEM) // 2
+    children = [
+        HDLR,
+        hb.full(b"pitm", 0, 0, struct.pack(">H", 1)),
+        hb.iinf([hb.infe(2, 3, b"mime", RDF), hb.infe(2, 1, b"hvc1"), hb.infe(2, 2, b"Exif")]),
+        hb.iloc([(1, 0, media, [(half, len(PICTURE))]),
+                 (2, 0, media, [(0, half), (half + len(PICTURE), len(EXIF_ITEM) - half)]),
+                 (3, 1, 0, [(0, 0)])], version=1, base_offset_size=4),
+        hb.box(b"idat", canonical_bytes),
+        hb.box(b"iprp", hb.box(b"ipco", HVCC + hb.imir(1) + hb.ispe(30, 40) + hb.irot(3) + hb.colr_profile(srgb, b"rICC"))
+               + hb.ipma(1, [1, 3, 2, 4, 5], wide=True)),
+    ]
+    return children, EXIF_ITEM[:half] + PICTURE + EXIF_ITEM[half:], b""
+
+
+container_entry("heic_scattered.heic", hb.build(b"mif1", [b"heic"], scattered), 30, 40, [("imir", 1), ("irot", 3)],
+                exifMake="Acme", icc="srgb_v4.icc", xmp=want_canonical, xmpPacket="xmp_canonical.xmp")
+
+
+# AVIF with 32-bit item numbers throughout, 64-bit offsets, a free box before meta, a 64-bit
+# mdat size, colour given as code points (which is not a profile), and no EXIF.
+def wide(media):
+    children = [
+        HDLR,
+        hb.full(b"pitm", 1, 0, struct.pack(">I", 70000)),
+        hb.iinf([hb.infe(3, 70000, b"av01"), hb.infe(3, 70001, b"mime", RDF)], version=1),
+        hb.iloc([(70000, 0, 0, [(media, len(PICTURE))]), (70001, 0, 0, [(media + len(PICTURE), len(canonical_bytes))])],
+                version=2, offset_size=8, length_size=8),
+        hb.box(b"iprp", hb.box(b"ipco", hb.ispe(16, 9) + hb.colr_nclx()) + hb.ipma(70000, [1, 2], version=1)),
+    ]
+    return children, PICTURE + canonical_bytes, hb.box(b"free", b"\0" * 5)
+
+
+container_entry("avif_wide.avif", hb.build(b"avif", [b"mif1", b"miaf"], wide, large_mdat=True), 16, 9, [],
+                xmp=want_canonical, xmpPacket="xmp_canonical.xmp")
+
+# A real AVIF, from libavif through Pillow, which turns the EXIF orientation it is given into
+# irot and imir properties: the one fixture here that this folder's own writers did not lay out.
+camera = Image.Exif()
+camera[0x010F] = "Acme"
+camera[0x0112] = 6
+real = saved("AVIF", exif=camera.tobytes(), icc_profile=srgb, xmp=canonical_bytes, quality=60)
+reopened = Image.open(io.BytesIO(real))
+assert reopened.info["icc_profile"] == srgb and reopened.getexif()[0x010F] == "Acme"
+write_bytes(FOLDER, "avif_pillow.avif", real)
+entries.append({"file": "avif_pillow.avif", "outcome": "container", "width": W, "height": H, "orientation": 6,
+                "exifMake": "Acme", "icc": "srgb_v4.icc", "xmp": want_canonical, "xmpPacket": "xmp_canonical.xmp"})
 
 write_manifest(FOLDER, entries)
 print(len(entries), "metadata fixtures")

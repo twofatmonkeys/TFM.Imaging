@@ -25,7 +25,8 @@ package. Do not split processing into a separate package.
 | ICC colour profiles: read from JPEG, PNG, WebP and TIFF, described, recognised (`IccProfile`); no pixel conversion | Shipped |
 | XMP: read from JPEG (with Extended XMP), PNG, WebP, TIFF and GIF into a property tree (`XmpData`), by its own XML reader | Shipped |
 | IPTC-IIM: read from JPEG (APP13 image resources), TIFF and PNG raw profiles (`IptcData`) | Shipped |
-| Metadata: HEIC/AVIF containers; writing on encode; rewriting a file | Planned |
+| HEIC and AVIF containers: recognised, identified (size, orientation) and read for EXIF, XMP and the colour profile; pictures not decoded | Shipped |
+| Metadata: writing on encode; rewriting a file | Planned |
 | JPEG sample decoding (baseline and progressive), with reduced-size DCT decoding (`TargetSize`) | Shipped |
 | Conversion to working Grey8/RGB8/RGBA8 (`PixelImage`, `DecodePixels`), flattening alpha onto a background | Shipped |
 | EXIF orientation: read the tag and apply all eight orientations to pixels | Shipped |
@@ -256,6 +257,19 @@ native code, no `unsafe`, so it runs in Blazor WebAssembly; processing code keep
   it as 32-bit numbers; PNG decodes ImageMagick's hexadecimal "Raw profile type iptc" text chunk,
   which may hold an APP13 payload, bare resources or bare datasets). The legacy raw profiles for
   EXIF and XMP are not read: `Identify` and `Decode` would then disagree with `ReadMetadata`.
+- HEIC and AVIF (`Heif/HeifReader.cs`): the container only, never the picture. `DetectFormat`
+  falls through to `HeifReader.DetectFormat` last: an `ftyp` box whose major or compatible brands
+  include an AVIF brand (Avif) or a HEIF brand (Heif); MP4 and MOV share the box format and stay
+  Unknown. `Read` finds `meta`, then the primary item (`pitm`), its properties in association
+  order (`ipma` into `ipco`: `ispe` size, `colr` prof/rICC profile, `irot`, `imir`), and the
+  "Exif" and XMP ("mime", application/rdf+xml) items through `iinf` and `iloc` (versions 0 to 2,
+  construction methods 0 and 1, several extents joined, a zero length meaning to the end). The
+  orientation is the container's: `irot` and `imir` are composed in order as 2 by 2 matrices and
+  the result named, and the EXIF item's orientation is not consulted, as HEIF requires
+  (`ImageDecoder.Identify` takes this path before its usual switch). `imir` axis 0 exchanges
+  top and bottom, 1 left and right (the 2022 edition's wording, which libheif follows). Fields
+  are read through `Cursor`, which goes past the end by setting `Failed`, never by throwing.
+  `Decode` reaches its default arm and throws `Unsupported`.
 - `Internal/MetadataDates.Create` is the one place a clock time and a UTC offset from a file
   become a `DateTimeOffset`: both can parse and still not make a date the type holds (an offset
   past 14 hours, an instant before year 1). EXIF, XMP and IPTC dates all go through it; building
@@ -343,7 +357,13 @@ Performance is a primary requirement, measured against ImageSharp (see `benchmar
   extended length and for two APP13 segments), spliced into JPEG among other image resources,
   into TIFF under each tag (one retyped by hand as Long, which libtiff will not write) and into
   PNG raw profile chunks. `.icc`, `.xmp` and `.iim` are binary in `.gitattributes`: the tests
-  compare them byte for byte with what the images hold.
+  compare them byte for byte with what the images hold. HEIF: `heif_boxes.py` writes HEIC and
+  AVIF containers box by box with dummy bytes for the picture (outcome "container": 16-bit and
+  32-bit item numbers, every `iloc` version, items in `idat` and in several extents, wide
+  property indices, a 64-bit box size, a box before `meta`); the expected orientation is found
+  by applying the same turns and mirrors to a small picture with Pillow and seeing which EXIF
+  orientation matches. `avif_pillow.avif` is a real file from libavif, the one fixture in the
+  folder its own writers did not lay out.
 - `tests/fixtures/jpeg-decode/` (`generate_jpeg_decode.py`): JPEG samples are compared exactly with
   libjpeg-turbo's (Pillow's decoder, version recorded per entry), at full size and through
   `draft()` at 1/2, 1/4 and 1/8. Pillow writes the ordinary files; a small baseline writer in the

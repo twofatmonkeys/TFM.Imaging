@@ -208,6 +208,7 @@ Set `ImageDecodeOptions.AllowEncoded = false` to decode every format instead, JP
 | WebP | Lossy (VP8, bit-exact with libwebp 1.6.0); lossless (VP8L); alpha; extended format; first frame of an animation; EXIF, including resolution. | Later frames. |
 | BMP | Windows core, info and V2 to V5 headers; OS/2 1.x and 2.x headers; 1, 2, 4 and 8-bit palettes; 16, 24 and 32-bit, default or bit-field channel layouts, with alpha; RLE4, RLE8 and OS/2 RLE24; bottom-up and top-down. Truncated data decodes with the rest transparent. | Embedded JPEG and PNG (`BI_JPEG`, `BI_PNG`), OS/2 Huffman 1D, 64 bits per pixel, CMYK. Colour profiles are skipped. |
 | ICO | The largest image, the deepest on a tie; PNG images and BMP images (1 to 32-bit) with their AND mask as transparency. | Cursors (`.cur`), other images in the file. |
+| HEIC, AVIF | The container only: format, size and orientation (`Identify`), and EXIF, XMP and the colour profile (`ReadMetadata`), wherever the items lie (file offsets, several extents, the `idat` box). | Decoding the picture: `Decode`, `DecodePixels` and `Render` throw `Unsupported`. Image sequences, grids as tiles. |
 
 Not read at all: AVIF, HEIC, JPEG XL, SVG and other formats not in the table. They are
 `Unsupported` (`DetectFormat` gives `Unknown`), so a caller can store or pass them on untouched.
@@ -293,7 +294,7 @@ if (metadata.Exif is { } exif && exif.TryGetGpsPosition(out double latitude, out
 var withoutPlace = ImageDecoder.ReadMetadata(upload, new MetadataReadOptions { Kinds = MetadataKinds.Exif });
 ```
 
-`ReadMetadata` walks the container (JPEG, PNG, WebP, TIFF, GIF) and reads the blocks it finds; a format
+`ReadMetadata` walks the container (JPEG, PNG, WebP, TIFF, GIF, HEIC, AVIF) and reads the blocks it finds; a format
 that carries none gives `ImageMetadata.Empty`. The result holds its own copy of everything, so
 the file's bytes need not be kept. A block too damaged to read, or larger than
 `MetadataReadOptions.MaxBlockBytes` (16 MiB by default), is left out rather than failing the call;
@@ -370,6 +371,22 @@ are the common ones.
 
 IIM text has no fixed character set: a block that declares UTF-8 is read as UTF-8; one that
 declares nothing is read as UTF-8 when all its text is valid UTF-8, and as Latin-1 otherwise.
+
+### HEIC and AVIF
+
+Phones upload HEIC, and browsers AVIF. This library does not decode either picture, but it reads
+their container, so an upload can be recognised, sized and stripped of or indexed by its metadata
+without a native codec:
+
+```csharp
+ImageInfo info = ImageDecoder.Identify(upload);          // Format Heif or Avif, Width, Height, Orientation
+ImageMetadata metadata = ImageDecoder.ReadMetadata(upload);   // Exif, Xmp, IccProfile
+```
+
+The orientation `Identify` reports is the container's own (its `irot` and `imir` properties), as
+the format requires; a HEIF file's EXIF orientation is to be ignored, and phones write both, so
+`metadata.Exif.Orientation` may say something else. `Decode`, `DecodePixels` and `Render` throw
+`ImagingException` with `Unsupported` for these formats.
 
 ## Performance
 

@@ -28,6 +28,436 @@
     }
   },
   {
+    "file": "avif_pillow.avif",
+    "outcome": "container",
+    "width": 8,
+    "height": 8,
+    "orientation": 6,
+    "exifMake": "Acme",
+    "icc": "srgb_v4.icc",
+    "xmp": {
+      "properties": [
+        {
+          "path": "dc:title",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:title[1]",
+          "kind": "Simple",
+          "value": "Harbour at dusk"
+        },
+        {
+          "path": "dc:title[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "dc:title[2]",
+          "kind": "Simple",
+          "value": "Hafen bei D\u00e4mmerung"
+        },
+        {
+          "path": "dc:title[2]/@xml:lang",
+          "kind": "Simple",
+          "value": "de"
+        },
+        {
+          "path": "dc:title[3]",
+          "kind": "Simple",
+          "value": "Harbour, late"
+        },
+        {
+          "path": "dc:title[3]/@xml:lang",
+          "kind": "Simple",
+          "value": "en-AU"
+        },
+        {
+          "path": "dc:creator",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "dc:creator[1]",
+          "kind": "Simple",
+          "value": "Ada Example"
+        },
+        {
+          "path": "dc:creator[2]",
+          "kind": "Simple",
+          "value": "Bob Sample"
+        },
+        {
+          "path": "dc:subject",
+          "kind": "Bag",
+          "value": null
+        },
+        {
+          "path": "dc:subject[1]",
+          "kind": "Simple",
+          "value": "harbour"
+        },
+        {
+          "path": "dc:subject[2]",
+          "kind": "Simple",
+          "value": "dusk"
+        },
+        {
+          "path": "dc:subject[3]",
+          "kind": "Simple",
+          "value": "boats & <ships>"
+        },
+        {
+          "path": "dc:rights",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:rights[1]",
+          "kind": "Simple",
+          "value": "\u00a9 2024 Example"
+        },
+        {
+          "path": "dc:rights[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "xmp:CreateDate",
+          "kind": "Simple",
+          "value": "2024-03-09T17:45:30.25+10:00"
+        },
+        {
+          "path": "xmp:CreatorTool",
+          "kind": "Simple",
+          "value": "FixtureGen 1.0"
+        },
+        {
+          "path": "xmp:Rating",
+          "kind": "Simple",
+          "value": "4"
+        },
+        {
+          "path": "xmpRights:Marked",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "exif:Flash/exif:Fired",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash/exif:Mode",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "xmpMM:DerivedFrom",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:instanceID",
+          "kind": "Simple",
+          "value": "xmp.iid:1234"
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:documentID",
+          "kind": "Simple",
+          "value": "xmp.did:5678"
+        },
+        {
+          "path": "test:Link",
+          "kind": "Simple",
+          "value": "http://example.com/original"
+        },
+        {
+          "path": "test:Note",
+          "kind": "Simple",
+          "value": "Qualified"
+        },
+        {
+          "path": "test:Note/@test:role",
+          "kind": "Simple",
+          "value": "caption"
+        },
+        {
+          "path": "test:Nested",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes[1]",
+          "kind": "Simple",
+          "value": "1"
+        },
+        {
+          "path": "test:Nested/test:Sizes[2]",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "test:Nested/test:Inner",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Inner/test:Deep",
+          "kind": "Simple",
+          "value": "yes"
+        }
+      ],
+      "summary": {
+        "title": "Harbour at dusk",
+        "description": null,
+        "creators": [
+          "Ada Example",
+          "Bob Sample"
+        ],
+        "keywords": [
+          "harbour",
+          "dusk",
+          "boats & <ships>"
+        ],
+        "rights": "\u00a9 2024 Example",
+        "createDate": "2024-03-09T17:45:30.25+10:00",
+        "rating": 4,
+        "creatorTool": "FixtureGen 1.0",
+        "localisedTitle": {
+          "de": "Hafen bei D\u00e4mmerung",
+          "en": "Harbour, late",
+          "fr": "Harbour at dusk"
+        }
+      }
+    },
+    "xmpPacket": "xmp_canonical.xmp"
+  },
+  {
+    "file": "avif_wide.avif",
+    "outcome": "container",
+    "width": 16,
+    "height": 9,
+    "orientation": 1,
+    "xmp": {
+      "properties": [
+        {
+          "path": "dc:title",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:title[1]",
+          "kind": "Simple",
+          "value": "Harbour at dusk"
+        },
+        {
+          "path": "dc:title[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "dc:title[2]",
+          "kind": "Simple",
+          "value": "Hafen bei D\u00e4mmerung"
+        },
+        {
+          "path": "dc:title[2]/@xml:lang",
+          "kind": "Simple",
+          "value": "de"
+        },
+        {
+          "path": "dc:title[3]",
+          "kind": "Simple",
+          "value": "Harbour, late"
+        },
+        {
+          "path": "dc:title[3]/@xml:lang",
+          "kind": "Simple",
+          "value": "en-AU"
+        },
+        {
+          "path": "dc:creator",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "dc:creator[1]",
+          "kind": "Simple",
+          "value": "Ada Example"
+        },
+        {
+          "path": "dc:creator[2]",
+          "kind": "Simple",
+          "value": "Bob Sample"
+        },
+        {
+          "path": "dc:subject",
+          "kind": "Bag",
+          "value": null
+        },
+        {
+          "path": "dc:subject[1]",
+          "kind": "Simple",
+          "value": "harbour"
+        },
+        {
+          "path": "dc:subject[2]",
+          "kind": "Simple",
+          "value": "dusk"
+        },
+        {
+          "path": "dc:subject[3]",
+          "kind": "Simple",
+          "value": "boats & <ships>"
+        },
+        {
+          "path": "dc:rights",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:rights[1]",
+          "kind": "Simple",
+          "value": "\u00a9 2024 Example"
+        },
+        {
+          "path": "dc:rights[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "xmp:CreateDate",
+          "kind": "Simple",
+          "value": "2024-03-09T17:45:30.25+10:00"
+        },
+        {
+          "path": "xmp:CreatorTool",
+          "kind": "Simple",
+          "value": "FixtureGen 1.0"
+        },
+        {
+          "path": "xmp:Rating",
+          "kind": "Simple",
+          "value": "4"
+        },
+        {
+          "path": "xmpRights:Marked",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "exif:Flash/exif:Fired",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash/exif:Mode",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "xmpMM:DerivedFrom",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:instanceID",
+          "kind": "Simple",
+          "value": "xmp.iid:1234"
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:documentID",
+          "kind": "Simple",
+          "value": "xmp.did:5678"
+        },
+        {
+          "path": "test:Link",
+          "kind": "Simple",
+          "value": "http://example.com/original"
+        },
+        {
+          "path": "test:Note",
+          "kind": "Simple",
+          "value": "Qualified"
+        },
+        {
+          "path": "test:Note/@test:role",
+          "kind": "Simple",
+          "value": "caption"
+        },
+        {
+          "path": "test:Nested",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes[1]",
+          "kind": "Simple",
+          "value": "1"
+        },
+        {
+          "path": "test:Nested/test:Sizes[2]",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "test:Nested/test:Inner",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Inner/test:Deep",
+          "kind": "Simple",
+          "value": "yes"
+        }
+      ],
+      "summary": {
+        "title": "Harbour at dusk",
+        "description": null,
+        "creators": [
+          "Ada Example",
+          "Bob Sample"
+        ],
+        "keywords": [
+          "harbour",
+          "dusk",
+          "boats & <ships>"
+        ],
+        "rights": "\u00a9 2024 Example",
+        "createDate": "2024-03-09T17:45:30.25+10:00",
+        "rating": 4,
+        "creatorTool": "FixtureGen 1.0",
+        "localisedTitle": {
+          "de": "Hafen bei D\u00e4mmerung",
+          "en": "Harbour, late",
+          "fr": "Harbour at dusk"
+        }
+      }
+    },
+    "xmpPacket": "xmp_canonical.xmp"
+  },
+  {
     "file": "big_srgb.icc",
     "outcome": "profile",
     "profile": {
@@ -5323,6 +5753,438 @@
       "size": 312,
       "created": "2024-03-09T01:02:03"
     }
+  },
+  {
+    "file": "heic_basic.heic",
+    "outcome": "container",
+    "width": 40,
+    "height": 30,
+    "orientation": 8,
+    "exifMake": "Acme",
+    "icc": "srgb_v4.icc",
+    "xmp": {
+      "properties": [
+        {
+          "path": "dc:title",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:title[1]",
+          "kind": "Simple",
+          "value": "Harbour at dusk"
+        },
+        {
+          "path": "dc:title[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "dc:title[2]",
+          "kind": "Simple",
+          "value": "Hafen bei D\u00e4mmerung"
+        },
+        {
+          "path": "dc:title[2]/@xml:lang",
+          "kind": "Simple",
+          "value": "de"
+        },
+        {
+          "path": "dc:title[3]",
+          "kind": "Simple",
+          "value": "Harbour, late"
+        },
+        {
+          "path": "dc:title[3]/@xml:lang",
+          "kind": "Simple",
+          "value": "en-AU"
+        },
+        {
+          "path": "dc:creator",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "dc:creator[1]",
+          "kind": "Simple",
+          "value": "Ada Example"
+        },
+        {
+          "path": "dc:creator[2]",
+          "kind": "Simple",
+          "value": "Bob Sample"
+        },
+        {
+          "path": "dc:subject",
+          "kind": "Bag",
+          "value": null
+        },
+        {
+          "path": "dc:subject[1]",
+          "kind": "Simple",
+          "value": "harbour"
+        },
+        {
+          "path": "dc:subject[2]",
+          "kind": "Simple",
+          "value": "dusk"
+        },
+        {
+          "path": "dc:subject[3]",
+          "kind": "Simple",
+          "value": "boats & <ships>"
+        },
+        {
+          "path": "dc:rights",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:rights[1]",
+          "kind": "Simple",
+          "value": "\u00a9 2024 Example"
+        },
+        {
+          "path": "dc:rights[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "xmp:CreateDate",
+          "kind": "Simple",
+          "value": "2024-03-09T17:45:30.25+10:00"
+        },
+        {
+          "path": "xmp:CreatorTool",
+          "kind": "Simple",
+          "value": "FixtureGen 1.0"
+        },
+        {
+          "path": "xmp:Rating",
+          "kind": "Simple",
+          "value": "4"
+        },
+        {
+          "path": "xmpRights:Marked",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "exif:Flash/exif:Fired",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash/exif:Mode",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "xmpMM:DerivedFrom",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:instanceID",
+          "kind": "Simple",
+          "value": "xmp.iid:1234"
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:documentID",
+          "kind": "Simple",
+          "value": "xmp.did:5678"
+        },
+        {
+          "path": "test:Link",
+          "kind": "Simple",
+          "value": "http://example.com/original"
+        },
+        {
+          "path": "test:Note",
+          "kind": "Simple",
+          "value": "Qualified"
+        },
+        {
+          "path": "test:Note/@test:role",
+          "kind": "Simple",
+          "value": "caption"
+        },
+        {
+          "path": "test:Nested",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes[1]",
+          "kind": "Simple",
+          "value": "1"
+        },
+        {
+          "path": "test:Nested/test:Sizes[2]",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "test:Nested/test:Inner",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Inner/test:Deep",
+          "kind": "Simple",
+          "value": "yes"
+        }
+      ],
+      "summary": {
+        "title": "Harbour at dusk",
+        "description": null,
+        "creators": [
+          "Ada Example",
+          "Bob Sample"
+        ],
+        "keywords": [
+          "harbour",
+          "dusk",
+          "boats & <ships>"
+        ],
+        "rights": "\u00a9 2024 Example",
+        "createDate": "2024-03-09T17:45:30.25+10:00",
+        "rating": 4,
+        "creatorTool": "FixtureGen 1.0",
+        "localisedTitle": {
+          "de": "Hafen bei D\u00e4mmerung",
+          "en": "Harbour, late",
+          "fr": "Harbour at dusk"
+        }
+      }
+    },
+    "xmpPacket": "xmp_canonical.xmp"
+  },
+  {
+    "file": "heic_scattered.heic",
+    "outcome": "container",
+    "width": 30,
+    "height": 40,
+    "orientation": 7,
+    "exifMake": "Acme",
+    "icc": "srgb_v4.icc",
+    "xmp": {
+      "properties": [
+        {
+          "path": "dc:title",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:title[1]",
+          "kind": "Simple",
+          "value": "Harbour at dusk"
+        },
+        {
+          "path": "dc:title[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "dc:title[2]",
+          "kind": "Simple",
+          "value": "Hafen bei D\u00e4mmerung"
+        },
+        {
+          "path": "dc:title[2]/@xml:lang",
+          "kind": "Simple",
+          "value": "de"
+        },
+        {
+          "path": "dc:title[3]",
+          "kind": "Simple",
+          "value": "Harbour, late"
+        },
+        {
+          "path": "dc:title[3]/@xml:lang",
+          "kind": "Simple",
+          "value": "en-AU"
+        },
+        {
+          "path": "dc:creator",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "dc:creator[1]",
+          "kind": "Simple",
+          "value": "Ada Example"
+        },
+        {
+          "path": "dc:creator[2]",
+          "kind": "Simple",
+          "value": "Bob Sample"
+        },
+        {
+          "path": "dc:subject",
+          "kind": "Bag",
+          "value": null
+        },
+        {
+          "path": "dc:subject[1]",
+          "kind": "Simple",
+          "value": "harbour"
+        },
+        {
+          "path": "dc:subject[2]",
+          "kind": "Simple",
+          "value": "dusk"
+        },
+        {
+          "path": "dc:subject[3]",
+          "kind": "Simple",
+          "value": "boats & <ships>"
+        },
+        {
+          "path": "dc:rights",
+          "kind": "Alt",
+          "value": null
+        },
+        {
+          "path": "dc:rights[1]",
+          "kind": "Simple",
+          "value": "\u00a9 2024 Example"
+        },
+        {
+          "path": "dc:rights[1]/@xml:lang",
+          "kind": "Simple",
+          "value": "x-default"
+        },
+        {
+          "path": "xmp:CreateDate",
+          "kind": "Simple",
+          "value": "2024-03-09T17:45:30.25+10:00"
+        },
+        {
+          "path": "xmp:CreatorTool",
+          "kind": "Simple",
+          "value": "FixtureGen 1.0"
+        },
+        {
+          "path": "xmp:Rating",
+          "kind": "Simple",
+          "value": "4"
+        },
+        {
+          "path": "xmpRights:Marked",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "exif:Flash/exif:Fired",
+          "kind": "Simple",
+          "value": "True"
+        },
+        {
+          "path": "exif:Flash/exif:Mode",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "xmpMM:DerivedFrom",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:instanceID",
+          "kind": "Simple",
+          "value": "xmp.iid:1234"
+        },
+        {
+          "path": "xmpMM:DerivedFrom/stRef:documentID",
+          "kind": "Simple",
+          "value": "xmp.did:5678"
+        },
+        {
+          "path": "test:Link",
+          "kind": "Simple",
+          "value": "http://example.com/original"
+        },
+        {
+          "path": "test:Note",
+          "kind": "Simple",
+          "value": "Qualified"
+        },
+        {
+          "path": "test:Note/@test:role",
+          "kind": "Simple",
+          "value": "caption"
+        },
+        {
+          "path": "test:Nested",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes",
+          "kind": "Seq",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Sizes[1]",
+          "kind": "Simple",
+          "value": "1"
+        },
+        {
+          "path": "test:Nested/test:Sizes[2]",
+          "kind": "Simple",
+          "value": "2"
+        },
+        {
+          "path": "test:Nested/test:Inner",
+          "kind": "Struct",
+          "value": null
+        },
+        {
+          "path": "test:Nested/test:Inner/test:Deep",
+          "kind": "Simple",
+          "value": "yes"
+        }
+      ],
+      "summary": {
+        "title": "Harbour at dusk",
+        "description": null,
+        "creators": [
+          "Ada Example",
+          "Bob Sample"
+        ],
+        "keywords": [
+          "harbour",
+          "dusk",
+          "boats & <ships>"
+        ],
+        "rights": "\u00a9 2024 Example",
+        "createDate": "2024-03-09T17:45:30.25+10:00",
+        "rating": 4,
+        "creatorTool": "FixtureGen 1.0",
+        "localisedTitle": {
+          "de": "Hafen bei D\u00e4mmerung",
+          "en": "Harbour, late",
+          "fr": "Harbour at dusk"
+        }
+      }
+    },
+    "xmpPacket": "xmp_canonical.xmp"
   },
   {
     "file": "icc_and_exif.jpg",
