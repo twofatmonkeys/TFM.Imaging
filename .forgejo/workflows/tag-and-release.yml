@@ -11,7 +11,8 @@ name: Tag Version & Release
 #                                 default for internal packages.
 #   PublishPrereleaseToNuGetOrg   'true' also pushes alpha and beta packages to nuget.org, but only
 #                                 when PublishToNuGetOrg is 'true' as well.
-#   TargetFrameworks              determines which .NET runtimes get installed for the test run.
+#   TargetFrameworks              determines which .NET runtimes the test run needs. The job
+#                                 image must have them; the run fails early if it does not.
 #
 # Secrets, set on the repository or the organisation in Forgejo:
 #
@@ -64,13 +65,15 @@ concurrency:
 jobs:
   release:
     name: Build, Pack & Release
-    runs-on: ubuntu-latest
+    # The ci-dotnet job image (TwoFatMonkeys/ci-dotnet): every SDK and runtime the packages
+    # target, node for the actions, curl and the Docker CLI. Nothing .NET is installed per run.
+    runs-on: dotnet
     env:
       NUGET_URL: ${{ github.server_url }}/api/packages/${{ github.repository_owner }}/nuget/index.json
       ARTIFACTS: ${{ github.workspace }}/artifacts
-      # nuget.config resolves the Forgejo feed credential from these two variables, which is why
-      # this workflow does not pass source-url to actions/setup-dotnet. That input rewrites
-      # nuget.config on the runner and would drop the package source mapping with it.
+      # nuget.config resolves the Forgejo feed credential from these two variables. Nothing may
+      # rewrite nuget.config on the runner (the source-url input of actions/setup-dotnet would),
+      # or the package source mapping goes with it.
       FORGEJO_USER: ${{ github.repository_owner }}
       FORGEJO_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
       # Version numbers use the business clock, not the runner's UTC clock, so the day of year in a
@@ -125,11 +128,6 @@ jobs:
           # Full history and tags: the revision component of the version is derived from the
           # existing release tags, so a shallow clone would restart the counter at 1 every run.
           fetch-depth: 0
-
-      - name: Setup .NET SDK
-        uses: https://github.com/actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
 
       # Repo settings come from Directory.Build.props, evaluated directly. MSBuild will evaluate a
       # .props file as a project, which gives one unambiguous source for values that are repo wide
@@ -209,18 +207,36 @@ jobs:
           # rather than turned into a nonsense version.
           RUNTIMES=$(echo "${FRAMEWORKS}" | tr ';' '\n' \
             | sed -n 's|^net\([0-9][0-9]*\.[0-9][0-9]*\)$|\1.x|p' | sort -u -V)
-          echo "Runtimes to install: ${RUNTIMES:-(none)}"
+          echo "Runtimes needed:     ${RUNTIMES:-(none)}"
           {
             echo "runtimes<<TFMEOF"
             echo "${RUNTIMES}"
             echo "TFMEOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Install target framework runtimes
+      # The job image carries the runtimes, so nothing is installed. A target framework the image
+      # lacks fails here, by name, instead of as a test host error further on.
+      - name: Check target framework runtimes
         if: steps.tfms.outputs.runtimes != ''
-        uses: https://github.com/actions/setup-dotnet@v6
-        with:
-          dotnet-version: ${{ steps.tfms.outputs.runtimes }}
+        env:
+          RUNTIMES: ${{ steps.tfms.outputs.runtimes }}
+        run: |
+          set -euo pipefail
+
+          INSTALLED=$(dotnet --list-runtimes | awk '$1 == "Microsoft.NETCore.App" { print $2 }' \
+            | cut -d. -f1,2 | sort -u -V)
+          echo "Runtimes in the job image: $(echo "${INSTALLED}" | tr '\n' ' ')"
+
+          MISSING=""
+          for runtime in ${RUNTIMES}; do
+            if ! echo "${INSTALLED}" | grep -qFx "${runtime%.x}"; then
+              MISSING="${MISSING} ${runtime%.x}"
+            fi
+          done
+          if [ -n "${MISSING}" ]; then
+            echo "::error::The job image has no .NET runtime for:${MISSING}. Add the SDK to the ci-dotnet image (TwoFatMonkeys/ci-dotnet), or drop the target framework."
+            exit 1
+          fi
 
       # Version schema: MAJOR.YY.DDD.N, plus -LABEL.M on a prerelease channel
       #   MAJOR  from <VersionMajor> in Directory.Build.props
