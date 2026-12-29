@@ -35,19 +35,19 @@ jobs:
     name: Build & Test
     runs-on: ubuntu-latest
     env:
-      # nuget.config resolves the GitHub Packages credential from these two variables. Read access
-      # is enough here because nothing is published.
-      GITHUB_USER: ${{ github.repository_owner }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # nuget.config resolves the Forgejo feed credential from these two variables. Read access is
+      # enough here because nothing is published. See the same block in tag-and-release.yml.
+      FORGEJO_USER: ${{ github.repository_owner }}
+      FORGEJO_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
     steps:
-      # Action majors are pinned to the ones that declare "using: node24". See the same note in
-      # tag-and-release.yml before bumping any of them.
+      # Actions are referenced by full URL so they resolve the same way whatever the instance's
+      # DEFAULT_ACTIONS_URL is. See the same note in tag-and-release.yml before bumping any of them.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: https://github.com/actions/checkout@v7
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v6
+        uses: https://github.com/actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -88,7 +88,7 @@ jobs:
 
       - name: Install target framework runtimes
         if: steps.tfms.outputs.runtimes != ''
-        uses: actions/setup-dotnet@v6
+        uses: https://github.com/actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ steps.tfms.outputs.runtimes }}
 
@@ -109,16 +109,16 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: test-results
           path: ${{ github.workspace }}/test-results
           if-no-files-found: ignore
 
       # No version is passed, so the packages carry the MAJOR.0.0.0 placeholder a local build gets.
-      # A repo with a package validation baseline restores the baseline packages from GitHub
-      # Packages, which the job's packages: read permission covers. A pull request from a fork gets
-      # no access to that feed and fails at Restore, before this step.
+      # A repo with a package validation baseline restores the baseline packages from the Forgejo
+      # feed, using the credential above. A pull request from a fork gets no secrets and only a
+      # read only token for its own fork, so it fails at Restore, before this step.
       - name: Pack
         run: >
           dotnet pack --configuration Release --no-build

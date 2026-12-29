@@ -24,7 +24,7 @@ number alone.
 
 ## How CI derives it
 
-`.github/workflows/tag-and-release.yml`, step "Compute version", on every push to `master`, `beta`
+`.forgejo/workflows/tag-and-release.yml`, step "Compute version", on every push to `master`, `beta`
 or `alpha`:
 
 1. Read `VersionMajor` off `Directory.Build.props` with `dotnet msbuild -getProperty:VersionMajor`.
@@ -143,10 +143,11 @@ concurrency:
 ```
 
 so two pushes to the same branch landing seconds apart are serialised and the second sees the first
-one's tag.
+one's tag. A Forgejo instance too old to support `concurrency` ignores the block; the losing run then
+has its packages skipped as duplicates and fails at the tag push, so its commit is not released.
 
 The group is per branch, so `master`, `beta` and `alpha` runs can overlap. That is deliberate. A repo
-wide group would serialise them too, but GitHub cancels a pending run when another one queues behind
+wide group would serialise them too, but the concurrency rules cancel a pending run when another one queues behind
 it in the same group, and three pushes across branches would silently drop a publish. Overlapping
 runs cannot collide on a tag, because each channel's tags carry a different suffix. The race that
 remains only affects ordering: a `beta` run that reads `N=4` while `master` is cutting `1.26.325.4`
@@ -176,12 +177,12 @@ change to the public surface, and say what broke in the release notes.
 
 Each stable release creates:
 
-- a tag `v<version>`, on the released commit, carrying the GitHub release and the `.nupkg` files;
+- a tag `v<version>`, on the released commit, carrying the Forgejo release and the `.nupkg` files;
 - a branch `release/v<version>`, pointing at the same commit.
 
-A prerelease creates only the tag, for example `v1.26.325.4-beta.1`, with a GitHub release marked
+A prerelease creates only the tag, for example `v1.26.325.4-beta.1`, with a Forgejo release marked
 as a prerelease. It gets no `release/` branch: the tag already pins the commit, and a branch per
-alpha or beta push would bury the stable release branches. GitHub never marks a prerelease as
+alpha or beta push would bury the stable release branches. Forgejo never marks a prerelease as
 Latest, so the newest stable release stays the one shown as current.
 
 The branch is prefixed rather than named `v<version>` because a branch and a tag sharing a name make

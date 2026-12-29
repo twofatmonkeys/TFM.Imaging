@@ -523,8 +523,18 @@ dotnet build --configuration Release
 dotnet test  --configuration Release --no-build
 ```
 
-Restore needs `GITHUB_USER` and `GITHUB_TOKEN` in the environment because `nuget.config` reads
-the GitHub Packages credential from them. See `docs/publishing.md`.
+Restore needs `FORGEJO_USER` and `FORGEJO_TOKEN` in the environment because `nuget.config` reads
+the Forgejo package registry credential (`git.twofatmonkeys.com`) from them. See
+`docs/publishing.md`.
+
+## Hosting
+
+The repo lives on Forgejo (`git.twofatmonkeys.com`), where CI runs and releases are cut.
+Forgejo requires sign-in for everything, but the package is public on nuget.org, so Forgejo
+push-mirrors every branch and tag to the public `github.com/twofatmonkeys/TFM.Imaging`.
+`RepositoryUrl`, the README links and SourceLink all point at GitHub so outsiders can reach the
+source. Stable releases also push to nuget.org with the organisation's `NUGET_ORG_API_KEY`
+secret.
 
 Warnings become errors only when `ContinuousIntegrationBuild=true`. To reproduce what CI enforces:
 
@@ -541,6 +551,9 @@ dotnet build --configuration Release -p:ContinuousIntegrationBuild=true
   version value in the repo. CI supplies the rest. See `docs/versioning.md`.
 - **Keep the workflow files free of configuration.** They are byte identical in every TFM package
   repo and read what they need from `Directory.Build.props` at run time.
+- **Push to Forgejo only, never to GitHub.** The GitHub repo is a mirror: each sync overwrites its
+  branches and tags with Forgejo's, so a commit pushed straight to GitHub is lost. Its Actions are
+  off, so nothing there builds or publishes.
 - **Cover the failure paths in tests**, not only the happy one: truncated and corrupt files,
   limits, unsupported features.
 - **Update this file and `docs/` in the same commit** as any change to the layout or the public

@@ -5,7 +5,7 @@
 | Thing | Rule | Sample |
 | --- | --- | --- |
 | Repo folder | Exactly the package id. No spaces, no `.NET` suffix. | `TFM.Widgets` |
-| GitHub repo | Same as the folder. | `twofatmonkeys/TFM.Widgets` |
+| Forgejo repo | Same as the folder, on `git.twofatmonkeys.com`. | `twofatmonkeys/TFM.Widgets` |
 | Package id | `TFM.` plus the area. Add a segment for a role. | `TFM.Widgets`, `TFM.Widgets.Abstractions` |
 | Project folder | Exactly the package id. | `src/TFM.Widgets/` |
 | Assembly and root namespace | Exactly the package id. | `TFM.Widgets` |
@@ -71,13 +71,14 @@ If you find yourself copying a property between two csproj files, it belongs one
   warnings but stays runnable, so an SDK bump that adds a new analyzer cannot block someone mid
   change. CI still refuses to publish anything that warns.
 - **`DebugType` is `embedded`, and there is no `.snupkg`.** Symbols travel inside the assembly, so
-  a consumer gets a usable stack trace with no symbol server involved. GitHub Packages does not
-  accept snupkg pushes anyway, and a symbols package built from an embedded pdb build is empty
-  (`NU5017`).
-- **SourceLink is on** via `PublishRepositoryUrl` and `EmbedUntrackedSources`. The .NET SDK provides
-  the GitHub provider, so no package reference is needed. Combined with
+  a consumer gets a usable stack trace with no symbol server involved. A symbols package built from
+  an embedded pdb build is empty (`NU5017`).
+- **SourceLink is on** via `PublishRepositoryUrl` and `EmbedUntrackedSources`. Combined with
   `ContinuousIntegrationBuild=true` in CI, "go to definition" on our types lands on the real source
-  at the exact commit that was published.
+  at the exact commit that was published. TFM.Imaging is public, so unlike the scaffold default
+  (`Microsoft.SourceLink.Gitea` mapping to Forgejo) the root props register
+  `git.twofatmonkeys.com` with the SDK's GitHub provider and map sources to the public GitHub
+  mirror. Nobody needs Forgejo credentials to fetch them.
 - **`Nullable` and `ImplicitUsings` are enabled everywhere.** A package that ships without nullable
   annotations pushes the warnings onto its consumers.
 

@@ -7,11 +7,19 @@ name: Tag Version & Release
 #
 #   VersionMajor                  the major component of the version. See docs/versioning.md.
 #   PublishToNuGetOrg             'true' also pushes stable releases to nuget.org. Anything else
-#                                 publishes to GitHub Packages only, which is the default for
-#                                 internal packages.
+#                                 publishes to the Forgejo package registry only, which is the
+#                                 default for internal packages.
 #   PublishPrereleaseToNuGetOrg   'true' also pushes alpha and beta packages to nuget.org, but only
 #                                 when PublishToNuGetOrg is 'true' as well.
 #   TargetFrameworks              determines which .NET runtimes get installed for the test run.
+#
+# Secrets, set on the repository or the organisation in Forgejo:
+#
+#   PACKAGES_TOKEN                required. A Forgejo access token with write:package, used to
+#                                 restore from and publish to the Forgejo feed. The job's automatic
+#                                 token cannot write packages (it gets a 401), so the publish step
+#                                 fails early without this secret.
+#   NUGET_ORG_API_KEY             required only when this run publishes to nuget.org.
 #
 # The branch decides the release channel. The branch names are a scaffold convention, not a per
 # repo setting:
@@ -35,15 +43,16 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # push the release branch and create the GitHub release
-  packages: write   # push to GitHub Packages
-  id-token: write   # NuGet trusted publishing, used only when PublishToNuGetOrg is true
+  contents: write   # push the tag and release branch, and create the Forgejo release
+  packages: write   # push to the Forgejo package registry
 
 # Two pushes landing seconds apart would otherwise compute the same revision number, and the second
-# release would collide on the tag. Serialising the runs makes the revision counter safe.
+# release would collide on the tag. Serialising the runs makes the revision counter safe. A Forgejo
+# instance too old to support concurrency ignores this block. The losing run then has its packages
+# skipped as duplicates of the winner's and fails at the tag push, so its commit is not released.
 #
 # The group is per branch, not repo wide. A repo wide group would also serialise master against
-# beta, but GitHub cancels a pending run when another one queues behind it in the same group, so
+# beta, but a pending run is cancelled when another one queues behind it in the same group, so
 # three pushes across branches would silently drop a publish. Tags from different channels can
 # never collide because the suffix differs. The race that remains is only about ordering: a beta
 # run reading N=4 while master is cutting 1.26.325.4 produces 1.26.325.4-beta.M after the stable one
@@ -57,23 +66,23 @@ jobs:
     name: Build, Pack & Release
     runs-on: ubuntu-latest
     env:
-      NUGET_URL: https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json
+      NUGET_URL: ${{ github.server_url }}/api/packages/${{ github.repository_owner }}/nuget/index.json
       ARTIFACTS: ${{ github.workspace }}/artifacts
-      # nuget.config resolves the GitHub Packages credential from these two variables, which is why
+      # nuget.config resolves the Forgejo feed credential from these two variables, which is why
       # this workflow does not pass source-url to actions/setup-dotnet. That input rewrites
       # nuget.config on the runner and would drop the package source mapping with it.
-      GITHUB_USER: ${{ github.repository_owner }}
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      FORGEJO_USER: ${{ github.repository_owner }}
+      FORGEJO_TOKEN: ${{ secrets.PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
       # Version numbers use the business clock, not the runner's UTC clock, so the day of year in a
       # version matches the day the release was actually cut.
       TZ: Australia/Sydney
 
     steps:
-      # Every action pinned below declares "using: node24". GitHub hosted runners have defaulted to
-      # Node 24 since 16 June 2026 and Node 20 was removed from them on 23 September 2026, so an
-      # action still on node20 fails outright rather than warning. When bumping an action, check its
-      # action.yml still says node24 before pinning the new major: actions/upload-artifact v5, for
-      # instance, was still node20 and only v6 moved across.
+      # Actions are referenced by full URL so they resolve the same way whatever the instance's
+      # DEFAULT_ACTIONS_URL is. A Forgejo runner runs a JavaScript action with the node binary in
+      # the job image, not the version the action declares, so the image needs a current node.
+      # actions/upload-artifact v4 and later refuse any server that is not github.com, so test
+      # results go through Forgejo's fork of it instead.
 
       # First, before anything is installed, so a run from the wrong ref fails in seconds. The push
       # trigger only fires on the three channel branches, but workflow_dispatch can be started from
@@ -111,14 +120,14 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: https://github.com/actions/checkout@v7
         with:
           # Full history and tags: the revision component of the version is derived from the
           # existing release tags, so a shallow clone would restart the counter at 1 every run.
           fetch-depth: 0
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v6
+        uses: https://github.com/actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -137,7 +146,7 @@ jobs:
             exit 1
           fi
 
-          # Anything absent or not exactly "true" means GitHub Packages only. An undefined property
+          # Anything absent or not exactly "true" means the Forgejo feed only. An undefined property
           # evaluates to an empty string, so a repo that predates this setting simply does not push
           # to the public feed, which is the safe direction to fail in.
           PUBLISH=$(dotnet msbuild Directory.Build.props -getProperty:PublishToNuGetOrg \
@@ -162,9 +171,9 @@ jobs:
           echo "PublishToNuGetOrg:           ${PUBLISH:-(not set)}"
           echo "PublishPrereleaseToNuGetOrg: ${PUBLISH_PRE:-(not set)}"
           if [ "${EFFECTIVE}" = "true" ]; then
-            echo "This run publishes to:       GitHub Packages and nuget.org"
+            echo "This run publishes to:       Forgejo and nuget.org"
           else
-            echo "This run publishes to:       GitHub Packages only"
+            echo "This run publishes to:       Forgejo only"
           fi
           {
             echo "version-major=${MAJOR}"
@@ -209,7 +218,7 @@ jobs:
 
       - name: Install target framework runtimes
         if: steps.tfms.outputs.runtimes != ''
-        uses: actions/setup-dotnet@v6
+        uses: https://github.com/actions/setup-dotnet@v6
         with:
           dotnet-version: ${{ steps.tfms.outputs.runtimes }}
 
@@ -285,7 +294,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: test-results
           path: ${{ github.workspace }}/test-results
@@ -306,36 +315,89 @@ jobs:
 
       # --skip-duplicate: an already published version is skipped on the 409 rather than failing the
       # run. With a computed version that should never happen, but a re-run of an old workflow would.
-      - name: Publish to GitHub Packages
-        run: >
-          dotnet nuget push "${ARTIFACTS}/*.nupkg"
-          --source "${NUGET_URL}"
-          --api-key ${{ secrets.GITHUB_TOKEN }}
-          --skip-duplicate
+      # The automatic token can restore, so FORGEJO_TOKEN falls back to it for the steps above, but
+      # it cannot publish. Check for the real secret here rather than let the push fail with a bare
+      # 401. Nothing has been tagged yet, so a failure at this point consumes no version.
+      - name: Publish to Forgejo
+        env:
+          PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PACKAGES_TOKEN}" ]; then
+            echo "::error::The PACKAGES_TOKEN secret is not set. Add a Forgejo access token with write:package as an organisation or repository secret."
+            exit 1
+          fi
+          dotnet nuget push "${ARTIFACTS}/*.nupkg" \
+            --source "${NUGET_URL}" \
+            --api-key "${PACKAGES_TOKEN}" \
+            --skip-duplicate
 
-      # Trusted publishing: nuget.org exchanges the job's OIDC token for a short lived API key, so
-      # there is no long lived nuget.org secret in the repo.
-      - name: NuGet.org login
-        if: steps.settings.outputs.publish-nuget-org == 'true'
-        id: nuget-login
-        uses: NuGet/login@v1
-        with:
-          # Our nuget.org profile name is the same as the GitHub org name, so derive it rather than
-          # requiring a secret in every repo. A nuget.org username is not confidential anyway: it is
-          # printed under Owners on every package page. The secret is kept only as an override, for
-          # the case where a repo sits under a different GitHub owner than the publishing account.
-          user: ${{ secrets.NUGET_USER || github.repository_owner }}
+      # The registry files a package under the owner, not a repository, so a new package ID stays
+      # off this repo's Packages tab until it is linked. A link covers every version of the
+      # package, so after the first release this finds it linked and does nothing. It reads the
+      # current link first because the link endpoint answers 400 for a package already linked. A
+      # package linked to a different repo is left alone. Linking only affects where the package is
+      # listed, so a failure here is a warning and the release carries on.
+      - name: Link packages to this repository
+        env:
+          PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+          API: ${{ github.server_url }}/api/v1/packages/${{ github.repository_owner }}/nuget
+        run: |
+          set -uo pipefail
+          REPO="${GITHUB_REPOSITORY#*/}"
 
+          for package in "${ARTIFACTS}"/*.nupkg; do
+            FILE=$(basename "${package}")
+            ID=$(basename "${package}" ".${VERSION}.nupkg")
+            if [ "${ID}" = "${FILE}" ]; then
+              echo "::warning::${FILE} does not end in .${VERSION}.nupkg, so its package ID is unknown and it was not linked."
+              continue
+            fi
+
+            if ! INFO=$(curl --fail --silent --show-error --max-time 30 \
+                -H "Authorization: token ${PACKAGES_TOKEN}" "${API}/${ID}/${VERSION}"); then
+              echo "::warning::Could not read ${ID} ${VERSION} from the registry, so it was not linked to ${REPO}."
+              continue
+            fi
+            LINKED=$(printf '%s' "${INFO}" | node -e '
+              let s = "";
+              process.stdin.on("data", d => s += d).on("end", () => {
+                const r = JSON.parse(s).repository;
+                process.stdout.write(r ? r.name : "");
+              });')
+
+            if [ "${LINKED}" = "${REPO}" ]; then
+              echo "${ID}: already linked to ${REPO}"
+            elif [ -n "${LINKED}" ]; then
+              echo "::warning::${ID} is linked to ${LINKED}, not ${REPO}. Left as it is."
+            elif curl --fail --silent --show-error --max-time 30 --output /dev/null -X POST \
+                -H "Authorization: token ${PACKAGES_TOKEN}" "${API}/${ID}/-/link/${REPO}"; then
+              echo "${ID}: linked to ${REPO}"
+            else
+              echo "::warning::Could not link ${ID} to ${REPO}. Link it under the package's settings in Forgejo."
+            fi
+          done
+
+      # nuget.org trusted publishing accepts GitHub Actions OIDC tokens only, so from Forgejo the
+      # push uses an API key. Scope the key on nuget.org to push only, and to the TFM.* glob.
       - name: Publish to NuGet.org
         if: steps.settings.outputs.publish-nuget-org == 'true'
-        run: >
-          dotnet nuget push "${ARTIFACTS}/*.nupkg"
-          --source https://api.nuget.org/v3/index.json
-          --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-          --skip-duplicate
+        env:
+          NUGET_ORG_API_KEY: ${{ secrets.NUGET_ORG_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NUGET_ORG_API_KEY}" ]; then
+            echo "::error::PublishToNuGetOrg is true but the NUGET_ORG_API_KEY secret is not set."
+            exit 1
+          fi
+          dotnet nuget push "${ARTIFACTS}/*.nupkg" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key "${NUGET_ORG_API_KEY}" \
+            --skip-duplicate
 
-      # release/vX.Y.Z.N rather than vX.Y.Z.N: the GitHub release below creates a tag of that name,
-      # and a branch and a tag sharing a name make every later "git checkout vX.Y.Z.N" ambiguous.
+      # release/vX.Y.Z.N rather than vX.Y.Z.N: the release below has a tag of that name, and a
+      # branch and a tag sharing a name make every later "git checkout vX.Y.Z.N" ambiguous.
       # Pushing the ref directly is idempotent, unlike "git checkout -b".
       # Stable releases only: a prerelease is already pinned by its tag, and a branch per alpha or
       # beta push would bury the stable release branches.
@@ -349,30 +411,75 @@ jobs:
             git push origin "HEAD:refs/heads/${BRANCH}"
           fi
 
-      - name: Create GitHub release
+      # Forgejo has no equivalent of GitHub's generated release notes, so the change list is the
+      # commit subjects since the previous release on this channel: the previous stable tag for a
+      # stable release, the previous tag of any kind for a prerelease. node does the JSON, because
+      # every Forgejo runner image already has it for the JavaScript actions above.
+      - name: Create Forgejo release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.channel.outputs.prerelease }}
+          RELEASE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
         run: |
           set -euo pipefail
+
+          if [ "${PRERELEASE}" = "true" ]; then
+            PREVIOUS=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
+          else
+            PREVIOUS=$(git describe --tags --abbrev=0 --match 'v*' --exclude 'v*-*' HEAD 2>/dev/null || true)
+          fi
+
           {
             echo "Packages published from \`${GITHUB_SHA:0:7}\`:"
             echo
             for package in "${ARTIFACTS}"/*.nupkg; do
               echo "- \`$(basename "${package}" .nupkg)\`"
             done
+            echo
+            if [ -n "${PREVIOUS}" ]; then
+              echo "Changes since ${PREVIOUS}:"
+              echo
+              git log --no-merges --format='- %s (%h)' "${PREVIOUS}..HEAD"
+            else
+              echo "Changes (first release, last 50 commits):"
+              echo
+              git log --no-merges --max-count=50 --format='- %s (%h)'
+            fi
           } > release-notes.md
 
-          ARGS=(
-            --repo "${{ github.repository }}"
-            --target "${GITHUB_SHA}"
-            --title "${{ steps.version.outputs.tag }}"
-            --notes-file release-notes.md
-            --generate-notes
-          )
-          # A prerelease is never marked Latest, so the stable release stays the one GitHub shows
-          # as current.
-          if [ "${{ steps.channel.outputs.prerelease }}" = "true" ]; then
-            ARGS+=(--prerelease)
-          fi
+          # The tag is pushed first so the release attaches to an exact commit rather than relying
+          # on how the API resolves target_commitish.
+          git tag "${TAG}" "${GITHUB_SHA}"
+          git push origin "refs/tags/${TAG}"
 
-          gh release create "${{ steps.version.outputs.tag }}" "${ARGS[@]}" "${ARTIFACTS}"/*.nupkg
+          node -e '
+            const fs = require("fs");
+            fs.writeFileSync("release.json", JSON.stringify({
+              tag_name: process.env.TAG,
+              name: process.env.TAG,
+              body: fs.readFileSync("release-notes.md", "utf8"),
+              prerelease: process.env.PRERELEASE === "true",
+            }));'
+
+          curl --fail-with-body --silent --show-error \
+            -X POST "${API}/releases" \
+            -H "Authorization: token ${RELEASE_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data @release.json \
+            --output release-response.json
+
+          RELEASE_ID=$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync("release-response.json", "utf8")).id))')
+          echo "Created release ${TAG} (id ${RELEASE_ID})"
+
+          # The .nupkg files are attached so a package can be retrieved from the release even if
+          # the feed is unavailable.
+          for package in "${ARTIFACTS}"/*.nupkg; do
+            NAME=$(basename "${package}")
+            curl --fail-with-body --silent --show-error \
+              -X POST "${API}/releases/${RELEASE_ID}/assets?name=${NAME}" \
+              -H "Authorization: token ${RELEASE_TOKEN}" \
+              -F "attachment=@${package}" \
+              --output /dev/null
+            echo "Attached ${NAME}"
+          done

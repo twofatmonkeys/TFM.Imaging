@@ -3,8 +3,8 @@
     <File Path=".editorconfig" />
     <File Path=".gitattributes" />
     <File Path=".gitignore" />
-    <File Path=".github/workflows/build.yml" />
-    <File Path=".github/workflows/tag-and-release.yml" />
+    <File Path=".forgejo/workflows/build.yml" />
+    <File Path=".forgejo/workflows/tag-and-release.yml" />
     <File Path="AGENTS.md" />
     <File Path="CLAUDE.md" />
     <File Path="Directory.Build.props" />

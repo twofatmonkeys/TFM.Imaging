@@ -27,7 +27,7 @@
         DDD   - day of year, 1 to 366, no leading zeros.
         N     - revision within that day, starting at 1.
 
-      .github\workflows\tag-and-release.yml computes the whole version on every push to master and
+      .forgejo\workflows\tag-and-release.yml computes the whole version on every push to master and
       passes it in as -p:VersionPrefix, so no file in the repo is edited per release. N comes from
       the highest existing v$(VersionMajor).YY.DDD.* git tag plus one, which makes the tag history
       the source of truth and keeps master free of version bump commits.
@@ -54,16 +54,26 @@
 
   <PropertyGroup Label="Repository">
     <!-- CHANGE ME per repo. PackageProjectUrl deliberately follows RepositoryUrl so there is one
-         URL to update, not two. -->
+         URL to update, not two.
+         TFM.Imaging is public, so this is the GitHub repo, not Forgejo. It is developed and built on
+         Forgejo, which requires sign-in, and Forgejo push-mirrors every commit to GitHub. The
+         README links and SourceLink point at GitHub too, so nuget.org users can reach the source. -->
     <RepositoryUrl>https://github.com/twofatmonkeys/TFM.Imaging</RepositoryUrl>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
     <RepositoryType>git</RepositoryType>
-    <!-- SourceLink. The .NET SDK includes the GitHub provider, so these three properties are all
-         that is needed for "go to definition" to land on the real source for a consumer. -->
+    <!-- SourceLink, so "go to definition" lands on the real source for a consumer. -->
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
+
+  <!-- CI clones from Forgejo, so SourceLink would map the sources to git.twofatmonkeys.com, which
+       nobody outside the organisation can read. Registering that host with the SDK's own GitHub
+       provider and GitHub's raw content URL maps them to the public mirror instead. The mirror
+       carries the same commits, so the hashes in the pdb match. -->
+  <ItemGroup Label="SourceLink">
+    <SourceLinkGitHubHost Include="git.twofatmonkeys.com" ContentUrl="https://raw.githubusercontent.com" />
+  </ItemGroup>
 
   <PropertyGroup Label="Output">
     <!-- Every pack in the repo lands here, local and CI alike, so the publish step can push
@@ -73,13 +83,13 @@
 
   <PropertyGroup Label="Publishing">
     <!--
-      Read by .github\workflows\tag-and-release.yml. Every release publishes to GitHub Packages;
-      this decides whether a stable release from master also pushes to nuget.org.
+      Read by .forgejo\workflows\tag-and-release.yml. Every release publishes to the Forgejo
+      package registry; this decides whether a stable release from master also pushes to nuget.org.
 
-      Turning it on is not sufficient on its own. nuget.org will only accept the push if a trusted
-      publishing policy naming this repository and this workflow already exists, so the real gate is
-      on nuget.org and this is the local switch. Leave it false for internal packages: a package on
-      nuget.org is public and effectively permanent. See docs\publishing.md.
+      Turning it on is not sufficient on its own. The push also needs a NUGET_ORG_API_KEY secret on
+      the Forgejo repo or organisation, so the real gate is that key and this is the local switch.
+      Leave it false for internal packages: a package on nuget.org is public and effectively
+      permanent. See docs\publishing.md.
 
       It lives here rather than in the workflow so that the workflow files stay byte identical in
       every package repo. Anything absent or not exactly "true" means no nuget.org push.
@@ -88,7 +98,7 @@
     <!--
       Whether alpha and beta packages also go to nuget.org. Only takes effect when
       PublishToNuGetOrg is true as well, so an internal package can never reach the public feed
-      through a prerelease branch. Leave it false unless consumers outside GitHub Packages really
+      through a prerelease branch. Leave it false unless consumers outside the Forgejo feed really
       need early builds: every alpha or beta push would add a public, permanent version.
     -->
     <PublishPrereleaseToNuGetOrg>false</PublishPrereleaseToNuGetOrg>

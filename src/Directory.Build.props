@@ -16,8 +16,7 @@
     <PackageIcon>icon.png</PackageIcon>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <!-- No .snupkg. DebugType is embedded in the root props, so the symbols already travel inside
-         the assembly. A separate symbols package would be empty and GitHub Packages does not
-         accept snupkg pushes anyway. -->
+         the assembly, so a separate symbols package would be empty. -->
     <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
 
