@@ -5,7 +5,7 @@
 | Thing | Rule | Sample |
 | --- | --- | --- |
 | Repo folder | Exactly the package id. No spaces, no `.NET` suffix. | `TFM.Widgets` |
-| Forgejo repo | Same as the folder, on `git.twofatmonkeys.com`. | `twofatmonkeys/TFM.Widgets` |
+| Forgejo repo | Same as the folder. | `twofatmonkeys/TFM.Widgets` |
 | Package id | `TFM.` plus the area. Add a segment for a role. | `TFM.Widgets`, `TFM.Widgets.Abstractions` |
 | Project folder | Exactly the package id. | `src/TFM.Widgets/` |
 | Assembly and root namespace | Exactly the package id. | `TFM.Widgets` |
@@ -77,7 +77,7 @@ If you find yourself copying a property between two csproj files, it belongs one
   `ContinuousIntegrationBuild=true` in CI, "go to definition" on our types lands on the real source
   at the exact commit that was published. TFM.Imaging is public, so unlike the scaffold default
   (`Microsoft.SourceLink.Gitea` mapping to Forgejo) the root props register
-  `git.twofatmonkeys.com` with the SDK's GitHub provider and map sources to the public GitHub
+  the Forgejo host with the SDK's GitHub provider and map sources to the public GitHub
   mirror. Nobody needs Forgejo credentials to fetch them.
 - **`Nullable` and `ImplicitUsings` are enabled everywhere.** A package that ships without nullable
   annotations pushes the warnings onto its consumers.

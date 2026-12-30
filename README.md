@@ -16,8 +16,7 @@ RenderedImage thumb = ImageRenderer.Render(upload, new RenderOptions { Resize = 
 dotnet add package TFM.Imaging
 ```
 
-Published to [nuget.org](https://www.nuget.org/packages/TFM.Imaging) and to the private Forgejo
-package registry at `git.twofatmonkeys.com` under `twofatmonkeys`. Targets `net8.0`, `net9.0`, `net10.0` and `net11.0`.
+Published to [nuget.org](https://www.nuget.org/packages/TFM.Imaging). Targets `net8.0`, `net9.0`, `net10.0` and `net11.0`.
 
 ## Usage
 

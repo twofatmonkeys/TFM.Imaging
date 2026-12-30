@@ -67,7 +67,7 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
-  <!-- CI clones from Forgejo, so SourceLink would map the sources to git.twofatmonkeys.com, which
+  <!-- CI clones from Forgejo, so SourceLink would map the sources to our Forgejo host, which
        nobody outside the organisation can read. Registering that host with the SDK's own GitHub
        provider and GitHub's raw content URL maps them to the public mirror instead. The mirror
        carries the same commits, so the hashes in the pdb match. -->

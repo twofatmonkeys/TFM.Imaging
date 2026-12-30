@@ -2,7 +2,7 @@
 
 ## Default: the Forgejo package registry
 
-Every package publishes to `https://git.twofatmonkeys.com/api/packages/twofatmonkeys/nuget/index.json`.
+Every package publishes to our Forgejo instance's NuGet feed, the `forgejo` source in `nuget.config`.
 The workflow builds that URL from `github.server_url` and the repository owner, so it follows the
 repo if it moves.
 

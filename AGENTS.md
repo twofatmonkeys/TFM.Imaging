@@ -524,12 +524,12 @@ dotnet test  --configuration Release --no-build
 ```
 
 Restore needs `FORGEJO_USER` and `FORGEJO_TOKEN` in the environment because `nuget.config` reads
-the Forgejo package registry credential (`git.twofatmonkeys.com`) from them. See
+the Forgejo package registry credential from them. See
 `docs/publishing.md`.
 
 ## Hosting
 
-The repo lives on Forgejo (`git.twofatmonkeys.com`), where CI runs and releases are cut.
+The repo lives on our Forgejo instance, where CI runs and releases are cut.
 Forgejo requires sign-in for everything, but the package is public on nuget.org, so Forgejo
 push-mirrors every branch and tag to the public `github.com/twofatmonkeys/TFM.Imaging`.
 `RepositoryUrl`, the README links and SourceLink all point at GitHub so outsiders can reach the
